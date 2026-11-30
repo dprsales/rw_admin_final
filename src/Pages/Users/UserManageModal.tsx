@@ -134,11 +134,13 @@ const UserManageModal: React.FC<UserManageModalProps> = ({
       onClose();
     },
     onError: (error: any) => {
-      toast.error(
-        error?.message ||
-          error?.response?.data?.message ||
-          'Could not save access',
-      );
+      const raw = error?.response?.data?.message ?? error?.message;
+      const detail = Array.isArray(raw)
+        ? raw.join(', ')
+        : typeof raw === 'string'
+          ? raw
+          : 'Could not save access';
+      toast.error(detail);
     },
   });
 
