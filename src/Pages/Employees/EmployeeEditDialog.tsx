@@ -44,6 +44,8 @@ import {
 import { tokens } from '../../Theme/tokens';
 
 const EMPLOYMENT_STATUSES = ['Prejoining', 'Active', 'Inactive', 'Exited'] as const;
+const EMPLOYMENT_TYPES = ['Full-time', 'Part-time', 'Intern', 'Contract'] as const;
+const OFFER_STATUSES = ['Pending', 'Offer Sent', 'Accepted', 'Declined', 'Joined'] as const;
 
 const EMAIL_PATTERN = /^\S+@\S+\.\S+$/;
 
@@ -90,7 +92,7 @@ const errorMessage = (error: any): string => {
   return message || 'Something went wrong. Please try again.';
 };
 
-type RoleForm = CreateEmployeeInput & { employmentStatus: string };
+type RoleForm = CreateEmployeeInput & { employmentStatus: string; employeeCode: string };
 
 type Props = {
   open: boolean;
@@ -123,6 +125,7 @@ const EmployeeEditDialog: React.FC<Props> = ({ open, employee, onClose }) => {
     if (!open || !employee) return;
     setTab(0);
     setRoleForm({
+      employeeCode: employee.employeeCode || '',
       firstName: employee.firstName || '',
       lastName: employee.lastName || '',
       personalEmail: employee.personalEmail || '',
@@ -130,6 +133,11 @@ const EmployeeEditDialog: React.FC<Props> = ({ open, employee, onClose }) => {
       designation: employee.designation || '',
       department: employee.department || '',
       joiningDate: toDateInputValue(employee.joiningDate),
+      employmentType: employee.employmentType || 'Full-time',
+      managerName: employee.managerName || '',
+      workLocation: employee.workLocation || '',
+      offerStatus: employee.offerStatus || 'Pending',
+      compensationCtc: employee.compensationCtc || '',
       employmentStatus: employee.employmentStatus || 'Prejoining',
     });
     setRoleErrors({});
@@ -143,6 +151,7 @@ const EmployeeEditDialog: React.FC<Props> = ({ open, employee, onClose }) => {
     mutationFn: () => {
       if (!employee || !roleForm) throw new Error('Missing employee');
       return updateEmployee(employee._id, {
+        employeeCode: roleForm.employeeCode.trim().toUpperCase(),
         firstName: roleForm.firstName.trim(),
         lastName: roleForm.lastName.trim(),
         personalEmail: roleForm.personalEmail.trim(),
@@ -150,12 +159,18 @@ const EmployeeEditDialog: React.FC<Props> = ({ open, employee, onClose }) => {
         designation: roleForm.designation.trim(),
         department: roleForm.department.trim(),
         joiningDate: roleForm.joiningDate,
+        employmentType: roleForm.employmentType,
+        managerName: roleForm.managerName?.trim() || '',
+        workLocation: roleForm.workLocation?.trim() || '',
+        offerStatus: roleForm.offerStatus,
+        compensationCtc: roleForm.compensationCtc?.trim() || '',
         employmentStatus: roleForm.employmentStatus,
       });
     },
     onSuccess: () => {
       toast.success('Role details saved');
       queryClient.invalidateQueries({ queryKey: ['employees'] });
+      queryClient.invalidateQueries({ queryKey: ['employee-queues'] });
     },
     onError: (error: any) => toast.error(errorMessage(error)),
   });
@@ -217,6 +232,9 @@ const EmployeeEditDialog: React.FC<Props> = ({ open, employee, onClose }) => {
     { key: 'designation', label: 'Designation' },
     { key: 'department', label: 'Department' },
     { key: 'joiningDate', label: 'Joining date', type: 'date' },
+    { key: 'managerName', label: 'Manager' },
+    { key: 'workLocation', label: 'Work location' },
+    { key: 'compensationCtc', label: 'Offer / CTC (restricted)' },
   ];
 
   const joinScalarFields: { key: keyof JoinFormDraft; label: string; type?: string; multiline?: boolean }[] =
@@ -260,6 +278,9 @@ const EmployeeEditDialog: React.FC<Props> = ({ open, employee, onClose }) => {
   const saveRole = () => {
     if (!roleForm) return;
     const errors: Partial<Record<keyof RoleForm, string>> = {};
+    const code = roleForm.employeeCode.trim().toUpperCase();
+    if (!code) errors.employeeCode = 'Required';
+    else if (!/^RW-\d{4}-\d{4}$/i.test(code)) errors.employeeCode = 'Use format RW-2026-0004';
     if (!roleForm.firstName.trim()) errors.firstName = 'Required';
     if (!roleForm.lastName.trim()) errors.lastName = 'Required';
     if (!roleForm.personalEmail.trim()) errors.personalEmail = 'Required';
@@ -280,7 +301,7 @@ const EmployeeEditDialog: React.FC<Props> = ({ open, employee, onClose }) => {
   const documents: JoinDocumentItem[] = (documentsQuery.data as JoinDocumentsChecklist | undefined)?.documents || [];
 
   return (
-    <Dialog
+      <Dialog
       open={open}
       onClose={onClose}
       fullWidth
@@ -288,12 +309,14 @@ const EmployeeEditDialog: React.FC<Props> = ({ open, employee, onClose }) => {
       disableScrollLock
       // Keep typing available even if a parent menu/popper was just closed.
       disableRestoreFocus
+      disableEnforceFocus
+      keepMounted={false}
     >
       <DialogTitle>
         Edit employee
-        {employee ? (
+        {roleForm?.employeeCode ? (
           <Typography component="span" variant="body2" color="text.secondary" sx={{ ml: 1 }}>
-            {employee.employeeCode}
+            {roleForm.employeeCode}
           </Typography>
         ) : null}
       </DialogTitle>
@@ -319,15 +342,30 @@ const EmployeeEditDialog: React.FC<Props> = ({ open, employee, onClose }) => {
         {employee && roleForm && tab === 0 ? (
           <Stack spacing={2}>
             <Alert severity="info">
-              Super admin can correct role, contact, and employment status here.
+              Admin can correct employee ID, role, contact, and employment status here. New IDs start
+              from RW-YYYY-0004.
             </Alert>
-            <TextField label="Employee ID" value={employee.employeeCode} fullWidth InputProps={{ readOnly: true }} />
+            <TextField
+              label="Employee ID"
+              value={roleForm.employeeCode}
+              onChange={(event) => {
+                setRoleForm((prev) =>
+                  prev ? { ...prev, employeeCode: event.target.value.toUpperCase() } : prev,
+                );
+                setRoleErrors((prev) => ({ ...prev, employeeCode: undefined }));
+              }}
+              error={Boolean(roleErrors.employeeCode)}
+              helperText={roleErrors.employeeCode ?? 'Format: RW-2026-0004'}
+              fullWidth
+              autoFocus
+              inputProps={{ spellCheck: false }}
+            />
             {roleFields.map((field) => (
               <TextField
                 key={field.key}
                 label={field.label}
                 type={field.type ?? 'text'}
-                value={roleForm[field.key]}
+                value={roleForm[field.key] ?? ''}
                 onChange={(event) => {
                   setRoleForm((prev) => (prev ? { ...prev, [field.key]: event.target.value } : prev));
                   setRoleErrors((prev) => ({ ...prev, [field.key]: undefined }));
@@ -338,6 +376,62 @@ const EmployeeEditDialog: React.FC<Props> = ({ open, employee, onClose }) => {
                 InputLabelProps={field.type === 'date' ? { shrink: true } : undefined}
               />
             ))}
+            <FormControl fullWidth>
+              <InputLabel id="edit-employment-type">Employment type</InputLabel>
+              <Select
+                labelId="edit-employment-type"
+                label="Employment type"
+                value={roleForm.employmentType || 'Full-time'}
+                onChange={(event) =>
+                  setRoleForm((prev) =>
+                    prev ? { ...prev, employmentType: String(event.target.value) } : prev,
+                  )
+                }
+                MenuProps={{
+                  disableScrollLock: true,
+                  slotProps: {
+                    backdrop: {
+                      invisible: true,
+                      sx: { backgroundColor: 'transparent', opacity: 1 },
+                    },
+                  },
+                }}
+              >
+                {EMPLOYMENT_TYPES.map((value) => (
+                  <MenuItem key={value} value={value}>
+                    {value}
+                  </MenuItem>
+                ))}
+              </Select>
+            </FormControl>
+            <FormControl fullWidth>
+              <InputLabel id="edit-offer-status">Offer status</InputLabel>
+              <Select
+                labelId="edit-offer-status"
+                label="Offer status"
+                value={roleForm.offerStatus || 'Pending'}
+                onChange={(event) =>
+                  setRoleForm((prev) =>
+                    prev ? { ...prev, offerStatus: String(event.target.value) } : prev,
+                  )
+                }
+                MenuProps={{
+                  disableScrollLock: true,
+                  slotProps: {
+                    backdrop: {
+                      invisible: true,
+                      sx: { backgroundColor: 'transparent', opacity: 1 },
+                    },
+                  },
+                }}
+              >
+                {OFFER_STATUSES.map((value) => (
+                  <MenuItem key={value} value={value}>
+                    {value}
+                  </MenuItem>
+                ))}
+              </Select>
+            </FormControl>
             <FormControl fullWidth>
               <InputLabel id="edit-employment-status">Employment status</InputLabel>
               <Select

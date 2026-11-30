@@ -652,8 +652,18 @@ export interface EmployeeRecord {
   designation: string;
   department: string;
   joiningDate: string;
+  employmentType?: string;
+  managerName?: string;
+  workLocation?: string;
+  offerStatus?: string;
+  compensationCtc?: string;
   onboardingStatus: string;
   employmentStatus: string;
+  submissionVersion?: number;
+  joiningFormPdfGeneratedAt?: string | null;
+  packageSubmittedAt?: string | null;
+  packageReviewedAt?: string | null;
+  packageCorrectionReason?: string;
   createdAt?: string;
   invitationExpiresAt?: string | null;
   invitationExpired?: boolean;
@@ -671,11 +681,106 @@ export interface CreateEmployeeInput {
   designation: string;
   department: string;
   joiningDate: string;
+  employmentType?: string;
+  managerName?: string;
+  workLocation?: string;
+  offerStatus?: string;
+  compensationCtc?: string;
 }
 
 export const getEmployees = async (): Promise<EmployeeRecord[]> => {
   const response = await http.get('/employees');
   return response.data;
+};
+
+export const downloadEmployeesCsv = () => {
+  return http.get('/employees/export/csv', { responseType: 'blob' });
+};
+
+export interface EmployeeWorkQueues {
+  counts: {
+    invitationsPending: number;
+    inProgress: number;
+    awaitingReview: number;
+    correctionsRequired: number;
+    joiningSoon: number;
+    completed: number;
+    total: number;
+  };
+  queues: {
+    invitationsPending: EmployeeRecord[];
+    inProgress: EmployeeRecord[];
+    awaitingReview: EmployeeRecord[];
+    correctionsRequired: EmployeeRecord[];
+    joiningSoon: EmployeeRecord[];
+  };
+}
+
+export const getEmployeeWorkQueues = async (): Promise<EmployeeWorkQueues> => {
+  const response = await http.get('/employees/queues');
+  return response.data;
+};
+
+export interface EmployeeAuditEvent {
+  _id: string;
+  action: string;
+  meta?: Record<string, unknown>;
+  createdAt: string;
+}
+
+export const getEmployeeAudit = async (
+  employeeId: string,
+  limit = 100,
+): Promise<EmployeeAuditEvent[]> => {
+  const response = await http.get(`/employees/${employeeId}/audit`, { params: { limit } });
+  return response.data;
+};
+
+export const downloadEmployeeJoiningFormPdf = (employeeId: string) => {
+  return http.get(`/employees/${employeeId}/joining-form/pdf`, { responseType: 'blob' });
+};
+
+export interface OnboardingConfigDocument {
+  type: string;
+  label: string;
+  required: boolean;
+  skipIfFresher?: boolean;
+}
+
+export interface OnboardingConfigPolicy {
+  policyId: string;
+  version: string;
+  title: string;
+  summary: string;
+  body: string;
+  published?: boolean;
+}
+
+export interface OnboardingConfigDeclaration {
+  version: string;
+  title: string;
+  body: string;
+}
+
+export interface EmployeeOnboardingConfig {
+  key: string;
+  documents: OnboardingConfigDocument[];
+  policies: OnboardingConfigPolicy[];
+  declaration: OnboardingConfigDeclaration;
+  updatedAt?: string;
+}
+
+export const getEmployeeOnboardingConfig = async (): Promise<EmployeeOnboardingConfig> => {
+  const response = await http.get('/employees/onboarding-config');
+  return response.data;
+};
+
+export const updateEmployeeOnboardingConfig = (data: {
+  documents: OnboardingConfigDocument[];
+  policies: OnboardingConfigPolicy[];
+  declaration: OnboardingConfigDeclaration;
+}) => {
+  return http.put('/employees/onboarding-config', data);
 };
 
 export const createEmployee = (data: CreateEmployeeInput) => {
@@ -684,6 +789,7 @@ export const createEmployee = (data: CreateEmployeeInput) => {
 
 export interface UpdateEmployeeInput extends Partial<CreateEmployeeInput> {
   employmentStatus?: string;
+  employeeCode?: string;
 }
 
 export const updateEmployee = (employeeId: string, data: UpdateEmployeeInput) => {
@@ -795,6 +901,9 @@ export type EmployeePackageReview = {
   packageSubmittedAt: string | null;
   packageReviewedAt: string | null;
   packageCorrectionReason: string;
+  submissionVersion?: number;
+  joiningFormPdfReady?: boolean;
+  joiningFormPdfGeneratedAt?: string | null;
   canStartReview: boolean;
   canApprove: boolean;
   canReturn: boolean;

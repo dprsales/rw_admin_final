@@ -38,13 +38,17 @@ import {
 import {
   DeleteOutline,
   DescriptionOutlined,
+  Download,
   EditOutlined,
+  History,
   MoreVert,
   PersonAddAlt1,
+  PictureAsPdfOutlined,
   RateReviewOutlined,
   Replay,
   Search,
   SendOutlined,
+  SettingsOutlined,
 } from '@mui/icons-material';
 import PictureAsPdfOutlinedIcon from '@mui/icons-material/PictureAsPdfOutlined';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -56,16 +60,21 @@ import {
   createEmployee,
   deleteEmployee,
   deleteEmployeeDocument,
+  downloadEmployeeJoiningFormPdf,
+  downloadEmployeesCsv,
   fetchEmployeeDocumentBlob,
+  getEmployeeAudit,
   getEmployeeDocuments,
   getEmployeePackageReview,
   getEmployees,
+  getEmployeeWorkQueues,
   rejectEmployeeDocument,
   returnEmployeePackage,
   resendEmployeeJoinLink,
   sendEmployeeInvitation,
   startEmployeePackageReview,
   type CreateEmployeeInput,
+  type EmployeeAuditEvent,
   type EmployeePackageReview,
   type EmployeeRecord,
   type JoinDocumentItem,
@@ -78,6 +87,7 @@ import { useTableSort, SortableHeadCell, type SortAccessors } from '../../Compon
 import { tokens } from '../../Theme/tokens';
 import { roleSatisfies } from '../../utils/roles';
 import EmployeeEditDialog from './EmployeeEditDialog';
+import OnboardingConfigDialog from './OnboardingConfigDialog';
 
 const EMPTY_FORM: CreateEmployeeInput = {
   firstName: '',
@@ -87,7 +97,23 @@ const EMPTY_FORM: CreateEmployeeInput = {
   designation: '',
   department: '',
   joiningDate: '',
+  employmentType: 'Full-time',
+  managerName: '',
+  workLocation: '',
+  offerStatus: 'Pending',
+  compensationCtc: '',
 };
+
+const EMPLOYMENT_TYPES = ['Full-time', 'Part-time', 'Intern', 'Contract'] as const;
+const OFFER_STATUSES = ['Pending', 'Offer Sent', 'Accepted', 'Declined', 'Joined'] as const;
+const QUEUE_FILTERS = [
+  { key: 'all', label: 'All' },
+  { key: 'invitationsPending', label: 'Invites pending' },
+  { key: 'inProgress', label: 'In progress' },
+  { key: 'awaitingReview', label: 'Awaiting review' },
+  { key: 'correctionsRequired', label: 'Corrections' },
+  { key: 'joiningSoon', label: 'Joining soon' },
+] as const;
 
 const EMAIL_PATTERN = /^\S+@\S+\.\S+$/;
 
@@ -139,6 +165,9 @@ const fields: { key: keyof CreateEmployeeInput; label: string; type?: string }[]
   { key: 'designation', label: 'Designation' },
   { key: 'department', label: 'Department' },
   { key: 'joiningDate', label: 'Joining date', type: 'date' },
+  { key: 'managerName', label: 'Manager' },
+  { key: 'workLocation', label: 'Work location' },
+  { key: 'compensationCtc', label: 'Offer / CTC (restricted)' },
 ];
 
 const isImageMime = (mime: string) => mime.startsWith('image/');
@@ -575,6 +604,32 @@ const PackageReviewDialog = ({
                     label={`Submitted ${formatDate(review.packageSubmittedAt)}`}
                   />
                 )}
+                {review.submissionVersion ? (
+                  <Chip size="small" variant="outlined" label={`Snapshot v${review.submissionVersion}`} />
+                ) : null}
+                {review.joiningFormPdfReady ? (
+                  <Button
+                    size="small"
+                    startIcon={<PictureAsPdfOutlined />}
+                    onClick={async () => {
+                      try {
+                        const response = await downloadEmployeeJoiningFormPdf(employeeId);
+                        const url = URL.createObjectURL(response.data);
+                        const link = document.createElement('a');
+                        link.href = url;
+                        link.download = `${review.employeeCode}-joining-form.pdf`;
+                        document.body.appendChild(link);
+                        link.click();
+                        link.remove();
+                        URL.revokeObjectURL(url);
+                      } catch (error: any) {
+                        toast.error(errorMessage(error));
+                      }
+                    }}
+                  >
+                    Joining form PDF
+                  </Button>
+                ) : null}
               </Stack>
 
               {review.packageCorrectionReason && (
@@ -748,11 +803,15 @@ const Employees: React.FC = () => {
   const [formErrors, setFormErrors] = useState<FormErrors>({});
   const [reviewEmployee, setReviewEmployee] = useState<EmployeeRecord | null>(null);
   const [packageEmployee, setPackageEmployee] = useState<EmployeeRecord | null>(null);
+  const [auditEmployee, setAuditEmployee] = useState<EmployeeRecord | null>(null);
+  const [configOpen, setConfigOpen] = useState(false);
+  const [exporting, setExporting] = useState(false);
   const [searchText, setSearchText] = useState('');
   const [onboardingFilter, setOnboardingFilter] = useState('all');
+  const [queueFilter, setQueueFilter] = useState<(typeof QUEUE_FILTERS)[number]['key']>('all');
   const [currentPage, setCurrentPage] = useState(1);
   const queryClient = useQueryClient();
-  const canManageRecords = roleSatisfies(Cookies.get('user_type'), 'super_admin');
+  const canManageRecords = roleSatisfies(Cookies.get('user_type'), 'admin');
 
   const closeRowMenu = () => {
     setMenuAnchor(null);
@@ -773,6 +832,53 @@ const Employees: React.FC = () => {
     queryKey: ['employees'],
     queryFn: getEmployees,
   });
+
+  const queuesQuery = useQuery({
+    queryKey: ['employee-queues'],
+    queryFn: getEmployeeWorkQueues,
+  });
+
+  const auditQuery = useQuery({
+    queryKey: ['employee-audit', auditEmployee?._id],
+    queryFn: () => getEmployeeAudit(auditEmployee!._id),
+    enabled: Boolean(auditEmployee?._id),
+  });
+
+  const handleCsvExport = async () => {
+    setExporting(true);
+    try {
+      const response = await downloadEmployeesCsv();
+      const url = URL.createObjectURL(response.data);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `employees-${new Date().toISOString().slice(0, 10)}.csv`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(url);
+      toast.success('CSV exported');
+    } catch (requestError: any) {
+      toast.error(errorMessage(requestError));
+    } finally {
+      setExporting(false);
+    }
+  };
+
+  const downloadJoiningPdf = async (employee: EmployeeRecord) => {
+    try {
+      const response = await downloadEmployeeJoiningFormPdf(employee._id);
+      const url = URL.createObjectURL(response.data);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `${employee.employeeCode}-joining-form.pdf`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(url);
+    } catch (requestError: any) {
+      toast.error(errorMessage(requestError));
+    }
+  };
 
   const inviteMutation = useMutation({
     mutationFn: sendEmployeeInvitation,
@@ -823,9 +929,17 @@ const Employees: React.FC = () => {
     () => Array.from(new Set(rows.map((employee) => employee.onboardingStatus).filter(Boolean))),
     [rows],
   );
+  const queueIdSet = useMemo(() => {
+    const queues = queuesQuery.data?.queues;
+    if (!queues || queueFilter === 'all') return null;
+    const list = queues[queueFilter as keyof typeof queues] || [];
+    return new Set(list.map((row) => row._id));
+  }, [queuesQuery.data, queueFilter]);
+
   const filteredRows = useMemo(() => {
     const query = searchText.trim().toLowerCase();
     return rows.filter((employee) => {
+      if (queueIdSet && !queueIdSet.has(employee._id)) return false;
       if (onboardingFilter !== 'all' && employee.onboardingStatus !== onboardingFilter) return false;
       if (!query) return true;
       return [
@@ -907,12 +1021,47 @@ const Employees: React.FC = () => {
         actions={
           <>
             <Chip label={`${rows.length} total`} sx={{ bgcolor: tokens.goldSoft, color: tokens.goldText, fontWeight: 600 }} />
+            <Button
+              onClick={handleCsvExport}
+              disabled={exporting || rows.length === 0}
+              startIcon={<Download />}
+              variant="outlined"
+            >
+              {exporting ? 'Exporting…' : 'Export CSV'}
+            </Button>
+            {canManageRecords ? (
+              <Button onClick={() => setConfigOpen(true)} startIcon={<SettingsOutlined />} variant="outlined">
+                Joining settings
+              </Button>
+            ) : null}
             <Button onClick={openCreate} startIcon={<PersonAddAlt1 />} variant="contained">
               Add employee
             </Button>
           </>
         }
       />
+
+      <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap sx={{ mb: 2 }}>
+        {QUEUE_FILTERS.map((item) => {
+          const count =
+            item.key === 'all'
+              ? queuesQuery.data?.counts.total ?? rows.length
+              : queuesQuery.data?.counts[item.key as keyof NonNullable<typeof queuesQuery.data>['counts']] ?? 0;
+          return (
+            <Chip
+              key={item.key}
+              label={`${item.label} (${count})`}
+              clickable
+              color={queueFilter === item.key ? 'primary' : 'default'}
+              variant={queueFilter === item.key ? 'filled' : 'outlined'}
+              onClick={() => {
+                setQueueFilter(item.key);
+                setCurrentPage(1);
+              }}
+            />
+          );
+        })}
+      </Stack>
 
       <Paper
         sx={{
@@ -1201,6 +1350,31 @@ const Employees: React.FC = () => {
                             />
                           </MenuItem>
                         ) : null}
+                        <MenuItem onClick={() => runMenuAction(() => setAuditEmployee(menuEmployee))}>
+                          <MenuActionIcon soft={tokens.overlayStrong} color={tokens.textMuted}>
+                            <History />
+                          </MenuActionIcon>
+                          <ListItemText
+                            primary="Audit history"
+                            secondary="Invites, uploads, reviews, and reminders"
+                          />
+                        </MenuItem>
+                        {menuEmployee.joiningFormPdfGeneratedAt ||
+                        (menuEmployee.submissionVersion && menuEmployee.submissionVersion > 0) ? (
+                          <MenuItem onClick={() => runMenuAction(() => downloadJoiningPdf(menuEmployee))}>
+                            <MenuActionIcon soft={tokens.dangerSoft} color={tokens.dangerText}>
+                              <PictureAsPdfOutlined />
+                            </MenuActionIcon>
+                            <ListItemText
+                              primary="Joining form PDF"
+                              secondary={
+                                menuEmployee.submissionVersion
+                                  ? `Stored snapshot v${menuEmployee.submissionVersion}`
+                                  : 'Open the submitted joining PDF'
+                              }
+                            />
+                          </MenuItem>
+                        ) : null}
                         {canManageRecords ? (
                           <>
                             <Divider sx={{ my: 0.75, borderColor: tokens.border }} />
@@ -1265,7 +1439,7 @@ const Employees: React.FC = () => {
                 key={field.key}
                 label={field.label}
                 type={field.type ?? 'text'}
-                value={form[field.key]}
+                value={form[field.key] || ''}
                 onChange={(event) => updateField(field.key, event.target.value)}
                 error={Boolean(formErrors[field.key])}
                 helperText={formErrors[field.key] ?? ' '}
@@ -1273,6 +1447,36 @@ const Employees: React.FC = () => {
                 InputLabelProps={field.type === 'date' ? { shrink: true } : undefined}
               />
             ))}
+            <FormControl fullWidth>
+              <InputLabel id="create-employment-type">Employment type</InputLabel>
+              <Select
+                labelId="create-employment-type"
+                label="Employment type"
+                value={form.employmentType || 'Full-time'}
+                onChange={(event) => updateField('employmentType', String(event.target.value))}
+              >
+                {EMPLOYMENT_TYPES.map((value) => (
+                  <MenuItem key={value} value={value}>
+                    {value}
+                  </MenuItem>
+                ))}
+              </Select>
+            </FormControl>
+            <FormControl fullWidth>
+              <InputLabel id="create-offer-status">Offer status</InputLabel>
+              <Select
+                labelId="create-offer-status"
+                label="Offer status"
+                value={form.offerStatus || 'Pending'}
+                onChange={(event) => updateField('offerStatus', String(event.target.value))}
+              >
+                {OFFER_STATUSES.map((value) => (
+                  <MenuItem key={value} value={value}>
+                    {value}
+                  </MenuItem>
+                ))}
+              </Select>
+            </FormControl>
           </Stack>
         </DialogContent>
         <DialogActions sx={{ px: 3, pb: 2 }}>
@@ -1290,6 +1494,66 @@ const Employees: React.FC = () => {
         employee={editingEmployee}
         onClose={() => setEditingEmployee(null)}
       />
+
+      <OnboardingConfigDialog open={configOpen} onClose={() => setConfigOpen(false)} />
+
+      <Dialog
+        open={Boolean(auditEmployee)}
+        onClose={() => setAuditEmployee(null)}
+        fullWidth
+        maxWidth="sm"
+      >
+        <DialogTitle>
+          Audit history
+          {auditEmployee ? ` · ${auditEmployee.firstName} ${auditEmployee.lastName}` : ''}
+        </DialogTitle>
+        <Divider />
+        <DialogContent>
+          {auditQuery.isPending && (
+            <Stack alignItems="center" py={4}>
+              <CircularProgress size={28} />
+            </Stack>
+          )}
+          {auditQuery.error && <Alert severity="error">{errorMessage(auditQuery.error)}</Alert>}
+          {auditQuery.data && auditQuery.data.length === 0 && (
+            <Typography color="text.secondary">No audit events yet.</Typography>
+          )}
+          {auditQuery.data && auditQuery.data.length > 0 && (
+            <Stack spacing={1.25} sx={{ pt: 1 }}>
+              {auditQuery.data.map((event: EmployeeAuditEvent) => (
+                <Box
+                  key={event._id}
+                  sx={{
+                    p: 1.5,
+                    borderRadius: 2,
+                    border: `1px solid ${tokens.border}`,
+                    bgcolor: tokens.panelAlt,
+                  }}
+                >
+                  <Typography fontWeight={650}>{event.action.replace(/_/g, ' ')}</Typography>
+                  <Typography variant="body2" color="text.secondary">
+                    {formatDate(event.createdAt)} ·{' '}
+                    {new Date(event.createdAt).toLocaleTimeString(undefined, {
+                      hour: '2-digit',
+                      minute: '2-digit',
+                    })}
+                  </Typography>
+                  {event.meta && Object.keys(event.meta).length > 0 ? (
+                    <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 0.5 }}>
+                      {Object.entries(event.meta)
+                        .map(([key, value]) => `${key}: ${String(value)}`)
+                        .join(' · ')}
+                    </Typography>
+                  ) : null}
+                </Box>
+              ))}
+            </Stack>
+          )}
+        </DialogContent>
+        <DialogActions sx={{ px: 3, pb: 2 }}>
+          <Button onClick={() => setAuditEmployee(null)}>Close</Button>
+        </DialogActions>
+      </Dialog>
 
       <ConfirmDialog
         open={Boolean(deleteTarget)}
