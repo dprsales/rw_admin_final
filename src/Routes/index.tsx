@@ -12,6 +12,7 @@ import ProjectDetails from "../Pages/AllProjects/ProjectDetails/ProjectDetailsPa
 import Leads from "../Pages/Leads/LeadsPage";
 import Applications from "../Pages/Applications/Applications";
 import ChannelPartners from "../Pages/ChannelPartners/ChannelPartners";
+import ServiceBriefs from "../Pages/ServiceBriefs/ServiceBriefs";
 import Vendors, { VendorFormPage } from "../Pages/Vendors/Vendors";
 import VendorPartners from "../Pages/VendorPartners/VendorPartners";
 import Users from "../Pages/Users/Users";
@@ -191,6 +192,10 @@ const router = createBrowserRouter([
       {
         path: "/channel-partners",
         element: <ProtectedRoute allow="/channel-partners" component={<ChannelPartners />} />,
+      },
+      {
+        path: "/service-briefs",
+        element: <ProtectedRoute allow="/service-briefs" component={<ServiceBriefs />} />,
       },
       {
         path: "/vendors",

@@ -305,6 +305,63 @@ export const sendLeadWhatsapp = async (leadId: string, campaign: string) => {
   };
 };
 
+// Brand consulting briefs (separate collection)
+export const getBrandConsultingEnquiries = async () => {
+  const response = await http.get('/brand-consulting-enquiry');
+  return response.data?.data ?? response.data ?? [];
+};
+
+export const getBrandConsultingEnquiry = async (id: string) => {
+  const response = await http.get(`/brand-consulting-enquiry/${encodeURIComponent(id)}`);
+  return response.data;
+};
+
+export const updateBrandConsultingEnquiry = (id: string, data: Record<string, unknown>) => {
+  return http.patch(`/brand-consulting-enquiry/${encodeURIComponent(id)}`, data);
+};
+
+export const deleteBrandConsultingEnquiry = (id: string) => {
+  return http.delete(`/brand-consulting-enquiry/${encodeURIComponent(id)}`);
+};
+
+// Social media briefs (separate collection)
+export const getSocialMediaEnquiries = async () => {
+  const response = await http.get('/social-media-enquiry');
+  return response.data?.data ?? response.data ?? [];
+};
+
+export const getSocialMediaEnquiry = async (id: string) => {
+  const response = await http.get(`/social-media-enquiry/${encodeURIComponent(id)}`);
+  return response.data;
+};
+
+export const updateSocialMediaEnquiry = (id: string, data: Record<string, unknown>) => {
+  return http.patch(`/social-media-enquiry/${encodeURIComponent(id)}`, data);
+};
+
+export const deleteSocialMediaEnquiry = (id: string) => {
+  return http.delete(`/social-media-enquiry/${encodeURIComponent(id)}`);
+};
+
+// Internal brand consulting site-visit checklists
+export const getBrandConsultingChecklists = async () => {
+  const response = await http.get('/brand-consulting-checklist');
+  return response.data?.data ?? response.data ?? [];
+};
+
+export const getBrandConsultingChecklist = async (id: string) => {
+  const response = await http.get(`/brand-consulting-checklist/${encodeURIComponent(id)}`);
+  return response.data;
+};
+
+export const updateBrandConsultingChecklist = (id: string, data: Record<string, unknown>) => {
+  return http.patch(`/brand-consulting-checklist/${encodeURIComponent(id)}`, data);
+};
+
+export const deleteBrandConsultingChecklist = (id: string) => {
+  return http.delete(`/brand-consulting-checklist/${encodeURIComponent(id)}`);
+};
+
 // Career applications
 export const getApplications = async () => {
   const response = await http.get('/applications');
