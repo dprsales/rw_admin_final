@@ -9,6 +9,7 @@ import {
   type CrmRole,
 } from './crmRoles';
 import { SAMPLE_PEOPLE, projectName } from './crmSampleOrg';
+import CrmEmpty from './CrmEmpty';
 
 function currentCrmRole(): CrmRole {
   const stored = Cookies.get('crm_role');
@@ -54,46 +55,55 @@ const CrmTeam: React.FC = () => {
         </Link>
       </div>
 
-      <div className="crm-org-grid" role="list">
-        {SAMPLE_PEOPLE.map((person) => (
-          <Link
-            key={person.id}
-            to={`/crm/team/${person.id}`}
-            className="crm-org-card"
-            role="listitem"
-          >
-            <header className="crm-org-card__head">
-              <div>
-                <h2>{person.name}</h2>
-                <p>{person.roleLabel}</p>
-              </div>
-              <span
-                className={`crm-org-card__badge${person.overdue >= 5 ? ' is-bad' : ''}`}
-              >
-                {person.overdue} overdue
-              </span>
-            </header>
-            <dl className="crm-org-card__stats">
-              <div>
-                <dt>Open</dt>
-                <dd>{person.openLeads}</dd>
-              </div>
-              <div>
-                <dt>Hot</dt>
-                <dd>{person.hot}</dd>
-              </div>
-              <div>
-                <dt>Projects</dt>
-                <dd>{person.projects.length}</dd>
-              </div>
-            </dl>
-            <p className="crm-org-card__meta">
-              {person.projects.map((id) => projectName(id)).join(' · ')}
-            </p>
-            <span className="crm-org-card__cta">Open person →</span>
-          </Link>
-        ))}
-      </div>
+      {SAMPLE_PEOPLE.length === 0 ? (
+        <CrmEmpty
+          title="No people on this desk yet"
+          hint="CRM Admin sets reports-to and project access in Settings. Then names appear here."
+          actionTo="/crm/settings"
+          actionLabel="Open settings"
+        />
+      ) : (
+        <div className="crm-org-grid" role="list">
+          {SAMPLE_PEOPLE.map((person) => (
+            <Link
+              key={person.id}
+              to={`/crm/team/${person.id}`}
+              className="crm-org-card"
+              role="listitem"
+            >
+              <header className="crm-org-card__head">
+                <div>
+                  <h2>{person.name}</h2>
+                  <p>{person.roleLabel}</p>
+                </div>
+                <span
+                  className={`crm-org-card__badge${person.overdue >= 5 ? ' is-bad' : ''}`}
+                >
+                  {person.overdue} overdue
+                </span>
+              </header>
+              <dl className="crm-org-card__stats">
+                <div>
+                  <dt>Open</dt>
+                  <dd>{person.openLeads}</dd>
+                </div>
+                <div>
+                  <dt>Hot</dt>
+                  <dd>{person.hot}</dd>
+                </div>
+                <div>
+                  <dt>Projects</dt>
+                  <dd>{person.projects.length}</dd>
+                </div>
+              </dl>
+              <p className="crm-org-card__meta">
+                {person.projects.map((id) => projectName(id)).join(' · ')}
+              </p>
+              <span className="crm-org-card__cta">Open person →</span>
+            </Link>
+          ))}
+        </div>
+      )}
     </div>
   );
 };

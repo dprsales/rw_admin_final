@@ -9,6 +9,7 @@ import {
   type CrmRole,
 } from './crmRoles';
 import { personName, sampleProject } from './crmSampleOrg';
+import CrmEmpty from './CrmEmpty';
 
 function currentCrmRole(): CrmRole {
   const stored = Cookies.get('crm_role');
@@ -42,13 +43,12 @@ const CrmProjectDetail: React.FC = () => {
           </span>
           <span className="crm-crumbs__current">Not found</span>
         </nav>
-        <div className="crm-stub-box">
-          <strong>Project not in sample</strong>
-          That id is not on the Day 20 stub list.
-        </div>
-        <Link to="/crm/projects" className="crm-btn" style={{ marginTop: 16 }}>
-          Back to Projects
-        </Link>
+        <CrmEmpty
+          title="Project not in sample"
+          hint="That id is not on the stub project list. Open Projects and pick a card."
+          actionTo="/crm/projects"
+          actionLabel="Back to Projects"
+        />
       </div>
     );
   }
@@ -127,13 +127,22 @@ const CrmProjectDetail: React.FC = () => {
               <p>People on this mandate</p>
             </div>
           </header>
-          <ul className="crm-link-list">
-            {project.people.map((id) => (
-              <li key={id}>
-                <Link to={`/crm/team/${id}`}>{personName(id)}</Link>
-              </li>
-            ))}
-          </ul>
+          {project.people.length === 0 ? (
+            <CrmEmpty
+              title="No one assigned yet"
+              hint="Put salespeople on this mandate from CRM Admin Settings or Team."
+              actionTo="/crm/team"
+              actionLabel="Open team"
+            />
+          ) : (
+            <ul className="crm-link-list">
+              {project.people.map((id) => (
+                <li key={id}>
+                  <Link to={`/crm/team/${id}`}>{personName(id)}</Link>
+                </li>
+              ))}
+            </ul>
+          )}
           {project.unassigned > 0 && (
             <p className="crm-org-card__meta" style={{ marginTop: 12 }}>
               {project.unassigned} leads still in the open pool for this project (sample).
@@ -148,14 +157,23 @@ const CrmProjectDetail: React.FC = () => {
               <p>Sample funnel on this mandate</p>
             </div>
           </header>
-          <ul className="crm-mini-table">
-            {project.stages.map((row) => (
-              <li key={row.label}>
-                <span>{row.label}</span>
-                <span>{row.count}</span>
-              </li>
-            ))}
-          </ul>
+          {project.stages.length === 0 ? (
+            <CrmEmpty
+              title="No stage counts yet"
+              hint="When live, New Lead through Booked counts for this project will show here."
+              actionTo="/crm/leads"
+              actionLabel="Open leads"
+            />
+          ) : (
+            <ul className="crm-mini-table">
+              {project.stages.map((row) => (
+                <li key={row.label}>
+                  <span>{row.label}</span>
+                  <span>{row.count}</span>
+                </li>
+              ))}
+            </ul>
+          )}
         </section>
 
         <section className="crm-chart-card">
@@ -165,11 +183,20 @@ const CrmProjectDetail: React.FC = () => {
               <p>Sample feed</p>
             </div>
           </header>
-          <ul className="crm-feed">
-            {project.recent.map((text) => (
-              <li key={text}>{text}</li>
-            ))}
-          </ul>
+          {project.recent.length === 0 ? (
+            <CrmEmpty
+              title="No recent work yet"
+              hint="Calls and stage moves on this mandate will list here once the desk is live."
+              actionTo="/crm/leads"
+              actionLabel="Open leads"
+            />
+          ) : (
+            <ul className="crm-feed">
+              {project.recent.map((text) => (
+                <li key={text}>{text}</li>
+              ))}
+            </ul>
+          )}
         </section>
       </div>
     </div>

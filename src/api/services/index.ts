@@ -343,6 +343,25 @@ export const deleteSocialMediaEnquiry = (id: string) => {
   return http.delete(`/social-media-enquiry/${encodeURIComponent(id)}`);
 };
 
+// Happening Hyderabad LinkedIn feature enquiries (separate collection)
+export const getHappeningHyderabadEnquiries = async () => {
+  const response = await http.get('/happening-hyderabad-enquiry');
+  return response.data?.data ?? response.data ?? [];
+};
+
+export const getHappeningHyderabadEnquiry = async (id: string) => {
+  const response = await http.get(`/happening-hyderabad-enquiry/${encodeURIComponent(id)}`);
+  return response.data;
+};
+
+export const updateHappeningHyderabadEnquiry = (id: string, data: Record<string, unknown>) => {
+  return http.patch(`/happening-hyderabad-enquiry/${encodeURIComponent(id)}`, data);
+};
+
+export const deleteHappeningHyderabadEnquiry = (id: string) => {
+  return http.delete(`/happening-hyderabad-enquiry/${encodeURIComponent(id)}`);
+};
+
 // Internal brand consulting site-visit checklists
 export const getBrandConsultingChecklists = async () => {
   const response = await http.get('/brand-consulting-checklist');

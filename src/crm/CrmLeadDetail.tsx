@@ -12,6 +12,7 @@ import {
   stubCrmRoleFromUserType,
   type CrmRole,
 } from './crmRoles';
+import CrmEmpty from './CrmEmpty';
 
 type Temp = 'hot' | 'warm' | 'cold';
 
@@ -308,15 +309,12 @@ const CrmLeadDetail: React.FC = () => {
           <span className="crm-crumbs__sep" aria-hidden="true">/</span>
           <span className="crm-crumbs__current">Not found</span>
         </nav>
-        <div className="crm-hero">
-          <div>
-            <h1 className="crm-title">Lead not found</h1>
-            <p className="crm-sub">This sample id is not on the Day 19 list. Open a lead from the list or My Day.</p>
-          </div>
-          <Link to="/crm/leads" className="crm-btn crm-btn--ghost">
-            Back to leads
-          </Link>
-        </div>
+        <CrmEmpty
+          title="Lead not found"
+          hint="This sample id is not on the Day 19 list. Open a lead from the list or My Day."
+          actionTo="/crm/leads"
+          actionLabel="Back to leads"
+        />
       </div>
     );
   }

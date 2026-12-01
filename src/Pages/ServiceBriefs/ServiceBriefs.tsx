@@ -4,8 +4,9 @@ import PageHeader from '../../Components/PageHeader';
 import BrandConsultingEnquiriesPanel from './BrandConsultingEnquiriesPanel';
 import SocialMediaEnquiriesPanel from './SocialMediaEnquiriesPanel';
 import BrandConsultingChecklistsPanel from './BrandConsultingChecklistsPanel';
+import HappeningHyderabadEnquiriesPanel from './HappeningHyderabadEnquiriesPanel';
 
-type BriefTab = 'brand' | 'social' | 'checklist';
+type BriefTab = 'brand' | 'social' | 'hh' | 'checklist';
 
 const ServiceBriefs: React.FC = () => {
   const [tab, setTab] = useState<BriefTab>('brand');
@@ -14,7 +15,7 @@ const ServiceBriefs: React.FC = () => {
     <Box sx={{ p: { xs: 1, sm: 2 } }}>
       <PageHeader
         title="Service briefs"
-        description="Full control over Brand Consulting briefs, Social Media briefs, and internal brand site-visit checklists."
+        description="Brand Consulting, Social Media, Happening Hyderabad feature requests, and internal brand checklists."
         crumbs={[{ label: 'Service briefs' }]}
       />
 
@@ -27,11 +28,13 @@ const ServiceBriefs: React.FC = () => {
       >
         <Tab value="brand" label="Brand Consulting" />
         <Tab value="social" label="Social Media" />
+        <Tab value="hh" label="Happening Hyderabad" />
         <Tab value="checklist" label="Brand checklist" />
       </Tabs>
 
       {tab === 'brand' && <BrandConsultingEnquiriesPanel />}
       {tab === 'social' && <SocialMediaEnquiriesPanel />}
+      {tab === 'hh' && <HappeningHyderabadEnquiriesPanel />}
       {tab === 'checklist' && <BrandConsultingChecklistsPanel />}
     </Box>
   );

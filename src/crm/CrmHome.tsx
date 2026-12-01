@@ -11,6 +11,7 @@ import {
   stubCrmRoleFromUserType,
   type CrmRole,
 } from './crmRoles';
+import CrmEmpty from './CrmEmpty';
 
 function isLeadership(role: CrmRole) {
   return role === 'sales_manager' || role === 'sales_team_lead' || role === 'crm_admin';
@@ -172,11 +173,13 @@ function DayPanel({
   count,
   rows,
   tone,
+  emptyHint,
 }: {
   title: string;
   count: number;
   rows: SampleRow[];
   tone?: 'danger' | 'hot' | 'neutral';
+  emptyHint: string;
 }) {
   return (
     <section className={`crm-panel crm-panel--day${tone ? ` crm-panel--${tone}` : ''}`}>
@@ -185,7 +188,12 @@ function DayPanel({
         <span className="crm-panel__count">{count} sample</span>
       </div>
       {rows.length === 0 ? (
-        <div className="crm-panel__empty">Nothing in this bucket yet.</div>
+        <CrmEmpty
+          title={`No ${title.toLowerCase()} right now`}
+          hint={emptyHint}
+          actionTo="/crm/leads"
+          actionLabel="Open leads"
+        />
       ) : (
         <div className="crm-day-list">
           {rows.map((row) => (
@@ -250,15 +258,15 @@ const CrmHome: React.FC = () => {
           <div className="crm-panel__head">Team strip · stub</div>
           <div className="crm-strip">
             <div className="crm-strip__cell">
-              <strong>—</strong>
+              <strong>-</strong>
               <span>People overdue</span>
             </div>
             <div className="crm-strip__cell">
-              <strong>—</strong>
+              <strong>-</strong>
               <span>Fresh uncalled</span>
             </div>
             <div className="crm-strip__cell">
-              <strong>—</strong>
+              <strong>-</strong>
               <span>Visits today</span>
             </div>
             <div className="crm-strip__cell crm-strip__cell--link">
@@ -292,10 +300,32 @@ const CrmHome: React.FC = () => {
       </div>
 
       <div className="crm-day-grid">
-        <DayPanel title="Overdue follow-ups" count={overdue} rows={SAMPLE_OVERDUE} tone="danger" />
-        <DayPanel title="Due today" count={today} rows={SAMPLE_TODAY} />
-        <DayPanel title="Hot leads" count={hot} rows={SAMPLE_HOT} tone="hot" />
-        <DayPanel title="New / not contacted" count={fresh} rows={SAMPLE_NEW} />
+        <DayPanel
+          title="Overdue follow-ups"
+          count={overdue}
+          rows={SAMPLE_OVERDUE}
+          tone="danger"
+          emptyHint="Nothing overdue in this sample. When live, clear missed follow-ups from your leads list."
+        />
+        <DayPanel
+          title="Due today"
+          count={today}
+          rows={SAMPLE_TODAY}
+          emptyHint="No next actions timed for today in this sample. Check all leads or set a follow-up."
+        />
+        <DayPanel
+          title="Hot leads"
+          count={hot}
+          rows={SAMPLE_HOT}
+          tone="hot"
+          emptyHint="No hot leads in this bucket. Warm or cold leads still sit under Open leads."
+        />
+        <DayPanel
+          title="New / not contacted"
+          count={fresh}
+          rows={SAMPLE_NEW}
+          emptyHint="No fresh unworked leads here. Open leads to see New Lead and Attempted."
+        />
       </div>
     </div>
   );

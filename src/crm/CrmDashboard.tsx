@@ -23,6 +23,7 @@ import {
   stubCrmRoleFromUserType,
   type CrmRole,
 } from './crmRoles';
+import CrmEmpty from './CrmEmpty';
 
 /** Sample-only figures for leadership UI. Live APIs wire later. */
 const KPI = [
@@ -439,23 +440,32 @@ const CrmDashboard: React.FC = () => {
               <p>So you do not have to ask around (sample)</p>
             </div>
           </header>
-          <ul className="crm-attention">
-            {ATTENTION.map((row) => (
-              <li key={row.id} className={`crm-attention__item crm-attention__item--${row.tone}`}>
-                <div>
-                  <strong>{row.who}</strong>
-                  <span>{row.what}</span>
-                  <em>
-                    {row.project} · {row.when}
-                  </em>
-                </div>
-                <Link to="/crm/leads" className="crm-btn crm-btn--soft crm-btn--open">
-                  <ArrowForwardRoundedIcon fontSize="small" aria-hidden="true" />
-                  Review
-                </Link>
-              </li>
-            ))}
-          </ul>
+          {ATTENTION.length === 0 ? (
+            <CrmEmpty
+              title="Nothing needs attention"
+              hint="When live, overdue and idle hot leads will show here for a quick review."
+              actionTo="/crm/leads"
+              actionLabel="Open leads"
+            />
+          ) : (
+            <ul className="crm-attention">
+              {ATTENTION.map((row) => (
+                <li key={row.id} className={`crm-attention__item crm-attention__item--${row.tone}`}>
+                  <div>
+                    <strong>{row.who}</strong>
+                    <span>{row.what}</span>
+                    <em>
+                      {row.project} · {row.when}
+                    </em>
+                  </div>
+                  <Link to="/crm/leads" className="crm-btn crm-btn--soft crm-btn--open">
+                    <ArrowForwardRoundedIcon fontSize="small" aria-hidden="true" />
+                    Review
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
         </section>
 
         <section className="crm-chart-card">
@@ -465,37 +475,46 @@ const CrmDashboard: React.FC = () => {
               <p>Health and next moves (sample)</p>
             </div>
           </header>
-          <div className="crm-pulse-grid">
-            {PROJECT_PULSE.map((p) => (
-              <Link
-                key={p.id}
-                to={`/crm/projects/${p.id}`}
-                className="crm-pulse crm-pulse--link"
-              >
-                <header>
-                  <h3>{p.name}</h3>
-                  <span className={`crm-pulse__health${p.health < 55 ? ' is-low' : p.health >= 70 ? ' is-good' : ''}`}>
-                    {p.health}
-                  </span>
-                </header>
-                <dl className="crm-pulse__stats">
-                  <div>
-                    <dt>Open</dt>
-                    <dd>{p.open}</dd>
-                  </div>
-                  <div>
-                    <dt>Hot</dt>
-                    <dd>{p.hot}</dd>
-                  </div>
-                  <div>
-                    <dt>Overdue</dt>
-                    <dd>{p.overdue}</dd>
-                  </div>
-                </dl>
-                <p className="crm-pulse__next">{p.next}</p>
-              </Link>
-            ))}
-          </div>
+          {PROJECT_PULSE.length === 0 ? (
+            <CrmEmpty
+              title="No projects on the pulse yet"
+              hint="Grant project access in Settings, then open Projects to assign people."
+              actionTo="/crm/projects"
+              actionLabel="Open projects"
+            />
+          ) : (
+            <div className="crm-pulse-grid">
+              {PROJECT_PULSE.map((p) => (
+                <Link
+                  key={p.id}
+                  to={`/crm/projects/${p.id}`}
+                  className="crm-pulse crm-pulse--link"
+                >
+                  <header>
+                    <h3>{p.name}</h3>
+                    <span className={`crm-pulse__health${p.health < 55 ? ' is-low' : p.health >= 70 ? ' is-good' : ''}`}>
+                      {p.health}
+                    </span>
+                  </header>
+                  <dl className="crm-pulse__stats">
+                    <div>
+                      <dt>Open</dt>
+                      <dd>{p.open}</dd>
+                    </div>
+                    <div>
+                      <dt>Hot</dt>
+                      <dd>{p.hot}</dd>
+                    </div>
+                    <div>
+                      <dt>Overdue</dt>
+                      <dd>{p.overdue}</dd>
+                    </div>
+                  </dl>
+                  <p className="crm-pulse__next">{p.next}</p>
+                </Link>
+              ))}
+            </div>
+          )}
         </section>
 
         <section className="crm-chart-card">
@@ -505,14 +524,23 @@ const CrmDashboard: React.FC = () => {
               <p>Recent desk moves (sample)</p>
             </div>
           </header>
-          <ol className="crm-feed">
-            {FEED.map((row) => (
-              <li key={row.t + row.text}>
-                <time>{row.t}</time>
-                <p>{row.text}</p>
-              </li>
-            ))}
-          </ol>
+          {FEED.length === 0 ? (
+            <CrmEmpty
+              title="No desk moves yet"
+              hint="Calls, visits, and stage changes will land here once the live desk is wired."
+              actionTo="/crm/team"
+              actionLabel="Open team"
+            />
+          ) : (
+            <ol className="crm-feed">
+              {FEED.map((row) => (
+                <li key={row.t + row.text}>
+                  <time>{row.t}</time>
+                  <p>{row.text}</p>
+                </li>
+              ))}
+            </ol>
+          )}
         </section>
       </div>
     </div>

@@ -2816,3 +2816,103 @@ body.crm-nav-lock {
     grid-template-columns: 1fr;
   }
 }
+
+/* Day 22: empty states + light mobile polish */
+
+.crm-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 20px 16px;
+  border-radius: var(--crm-radius);
+  background: var(--crm-panel-alt);
+  border: 1px dashed var(--crm-line-strong);
+}
+
+.crm-empty__title {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--crm-ink);
+}
+
+.crm-empty__hint {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--crm-muted);
+  max-width: 36rem;
+}
+
+.crm-empty__cta {
+  margin-top: 4px;
+}
+
+.crm-leads-empty .crm-empty {
+  border: 0;
+  background: transparent;
+  align-items: center;
+  text-align: center;
+  width: 100%;
+}
+
+.crm-leads-empty .crm-empty__hint {
+  max-width: 28rem;
+}
+
+.crm-panel--day .crm-empty {
+  margin: 4px 0 2px;
+  border: 0;
+  background: transparent;
+  padding: 12px 4px 8px;
+}
+
+@media (max-width: 767.98px) {
+  .crm-hero {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 12px;
+  }
+
+  .crm-hero__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .crm-hero__actions .crm-btn {
+    flex: 1 1 auto;
+    min-height: 44px;
+    justify-content: center;
+  }
+
+  .crm-day-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .crm-detail-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .crm-dash-lower {
+    grid-template-columns: 1fr;
+  }
+
+  .crm-org-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .crm-page {
+    padding-bottom: calc(var(--crm-dock-h) + 16px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .crm-empty {
+    padding: 16px 12px;
+  }
+
+  .crm-empty__cta {
+    min-height: 44px;
+    display: inline-flex;
+    align-items: center;
+  }
+}

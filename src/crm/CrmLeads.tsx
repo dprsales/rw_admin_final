@@ -12,6 +12,7 @@ import {
   stubCrmRoleFromUserType,
   type CrmRole,
 } from './crmRoles';
+import CrmEmpty from './CrmEmpty';
 
 type Temp = 'hot' | 'warm' | 'cold';
 
@@ -299,7 +300,12 @@ const CrmLeads: React.FC = () => {
               {rows.length === 0 ? (
                 <tr>
                   <td colSpan={8} className="crm-leads-empty">
-                    No sample leads match this filter.
+                    <CrmEmpty
+                      title="No leads match this filter"
+                      hint="Clear search or switch the temperature / overdue chip to see sample rows again."
+                      actionTo="/crm"
+                      actionLabel="Back to My Day"
+                    />
                   </td>
                 </tr>
               ) : (
@@ -340,7 +346,14 @@ const CrmLeads: React.FC = () => {
 
         <ul className="crm-leads-cards" aria-label="Leads on phone">
           {rows.length === 0 ? (
-            <li className="crm-leads-empty">No sample leads match this filter.</li>
+            <li className="crm-leads-empty">
+              <CrmEmpty
+                title="No leads match this filter"
+                hint="Clear search or switch the temperature / overdue chip to see sample rows again."
+                actionTo="/crm"
+                actionLabel="Back to My Day"
+              />
+            </li>
           ) : (
             rows.map((row) => (
               <li key={row.id} className="crm-leads-card">

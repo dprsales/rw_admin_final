@@ -9,6 +9,7 @@ import {
   type CrmRole,
 } from './crmRoles';
 import { projectName, samplePerson } from './crmSampleOrg';
+import CrmEmpty from './CrmEmpty';
 
 function currentCrmRole(): CrmRole {
   const stored = Cookies.get('crm_role');
@@ -42,13 +43,12 @@ const CrmPersonDetail: React.FC = () => {
           </span>
           <span className="crm-crumbs__current">Not found</span>
         </nav>
-        <div className="crm-stub-box">
-          <strong>Person not in sample</strong>
-          That id is not on the Day 20 stub list.
-        </div>
-        <Link to="/crm/team" className="crm-btn" style={{ marginTop: 16 }}>
-          Back to Team
-        </Link>
+        <CrmEmpty
+          title="Person not in sample"
+          hint="That id is not on the stub team list. Open Team and pick a card."
+          actionTo="/crm/team"
+          actionLabel="Back to Team"
+        />
       </div>
     );
   }
@@ -123,13 +123,22 @@ const CrmPersonDetail: React.FC = () => {
               <p>Mandates this person works</p>
             </div>
           </header>
-          <ul className="crm-link-list">
-            {person.projects.map((id) => (
-              <li key={id}>
-                <Link to={`/crm/projects/${id}`}>{projectName(id)}</Link>
-              </li>
-            ))}
-          </ul>
+          {person.projects.length === 0 ? (
+            <CrmEmpty
+              title="No projects assigned"
+              hint="Grant this person project access from CRM Admin Settings."
+              actionTo="/crm/settings"
+              actionLabel="Open settings"
+            />
+          ) : (
+            <ul className="crm-link-list">
+              {person.projects.map((id) => (
+                <li key={id}>
+                  <Link to={`/crm/projects/${id}`}>{projectName(id)}</Link>
+                </li>
+              ))}
+            </ul>
+          )}
         </section>
 
         <section className="crm-chart-card crm-chart-card--wide">
@@ -139,14 +148,23 @@ const CrmPersonDetail: React.FC = () => {
               <p>What they worked · layout only</p>
             </div>
           </header>
-          <ul className="crm-week-log">
-            {person.weekLog.map((row) => (
-              <li key={row.day}>
-                <strong>{row.day}</strong>
-                <span>{row.summary}</span>
-              </li>
-            ))}
-          </ul>
+          {person.weekLog.length === 0 ? (
+            <CrmEmpty
+              title="No week log yet"
+              hint="When live, calls and visits for this person will list here day by day."
+              actionTo="/crm"
+              actionLabel="Open My Day"
+            />
+          ) : (
+            <ul className="crm-week-log">
+              {person.weekLog.map((row) => (
+                <li key={row.day}>
+                  <strong>{row.day}</strong>
+                  <span>{row.summary}</span>
+                </li>
+              ))}
+            </ul>
+          )}
         </section>
       </div>
     </div>
