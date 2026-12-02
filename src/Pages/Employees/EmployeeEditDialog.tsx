@@ -254,7 +254,6 @@ const EmployeeEditDialog: React.FC<Props> = ({ open, employee, onClose }) => {
         { key: 'hometown', label: 'Hometown' },
         { key: 'languagesKnown', label: 'Languages known' },
         { key: 'totalExperienceYears', label: 'Total experience (years)' },
-        { key: 'noticePeriodDays', label: 'Notice period (days)' },
         { key: 'passportNumber', label: 'Passport number' },
         { key: 'drivingLicenseNumber', label: 'Driving licence' },
         { key: 'uanNumber', label: 'UAN' },
@@ -600,8 +599,6 @@ const EmployeeEditDialog: React.FC<Props> = ({ open, employee, onClose }) => {
                             ['designation', 'Designation'],
                             ['fromDate', 'From'],
                             ['toDate', 'To'],
-                            ['lastCtc', 'Last CTC'],
-                            ['reasonForLeaving', 'Reason for leaving'],
                           ] as const
                         ).map(([key, label]) => (
                           <Grid item xs={12} sm={6} key={key}>

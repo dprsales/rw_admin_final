@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   Alert,
   Box,
@@ -121,7 +121,7 @@ const STEP_HELP: Record<string, string> = {
   Education: 'Add every relevant qualification, starting with the highest.',
   'Work history':
     'List previous jobs from latest to oldest, or mark yourself as a fresher.',
-  References: 'Add at least one professional reference (manager, HR, or similar).',
+  References: 'Optional. Add a manager or HR contact if you have one. You can skip this section.',
   Bank: 'Salary account details. Double-check IFSC and account number.',
   Documents: 'Upload clear PDF or image files. Preview before you finish.',
   Policies: 'Read each workplace policy in full, then accept it.',
@@ -149,10 +149,8 @@ const FORM_ISSUE_LABELS: Record<string, string> = {
   emergencyContactPhone: 'Emergency contact phone',
   emergencyContactRelation: 'Emergency relation',
   totalExperienceYears: 'Total experience',
-  noticePeriodDays: 'Notice period',
   education: 'Education with year and marks',
   previousEmployment: 'Work history from latest to oldest, or mark fresher',
-  references: 'At least one full professional reference',
   bankAccountHolderName: 'Bank account holder name',
   bankName: 'Bank name',
   bankAccountNumber: 'Bank account number',
@@ -183,16 +181,6 @@ const QUALIFICATION_OPTIONS = [
   'Professional certification',
   'Other',
 ];
-const NOTICE_OPTIONS = [
-  'Immediate',
-  '15 days',
-  '30 days',
-  '45 days',
-  '60 days',
-  '90 days',
-  'Serving notice',
-];
-
 const emptyEducation = (): JoinEducationRow => ({
   qualification: '',
   institution: '',
@@ -238,7 +226,6 @@ const emptyForm = {
   hometown: '',
   languagesKnown: '',
   totalExperienceYears: '',
-  noticePeriodDays: '',
   passportNumber: '',
   drivingLicenseNumber: '',
   uanNumber: '',
@@ -253,12 +240,117 @@ const emptyForm = {
   education: [emptyEducation()],
   isFresher: false,
   previousEmployment: [emptyEmployment()],
-      references: [emptyReference()],
+  references: [emptyReference()],
   bankAccountHolderName: '',
   bankName: '',
   bankAccountNumber: '',
   bankIfsc: '',
   bankBranch: '',
+};
+
+type JoinLocalDraft = {
+  updatedAt: string;
+  form: typeof emptyForm;
+  activeStep: number;
+  completedSteps: number[];
+};
+
+const joinLocalKey = (inviteToken: string) => `rw_join_local_draft_v1:${inviteToken}`;
+
+const readJoinLocalDraft = (inviteToken: string): JoinLocalDraft | null => {
+  if (!inviteToken || typeof localStorage === 'undefined') return null;
+  try {
+    const raw = localStorage.getItem(joinLocalKey(inviteToken));
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as JoinLocalDraft;
+    if (!parsed?.form || !parsed?.updatedAt) return null;
+    return {
+      updatedAt: parsed.updatedAt,
+      form: { ...emptyForm, ...parsed.form },
+      activeStep: Number.isInteger(parsed.activeStep) ? parsed.activeStep : 0,
+      completedSteps: Array.isArray(parsed.completedSteps)
+        ? parsed.completedSteps.filter((step) => Number.isInteger(step))
+        : [],
+    };
+  } catch {
+    return null;
+  }
+};
+
+const writeJoinLocalDraft = (inviteToken: string, draft: JoinLocalDraft) => {
+  if (!inviteToken || typeof localStorage === 'undefined') return;
+  try {
+    localStorage.setItem(joinLocalKey(inviteToken), JSON.stringify(draft));
+  } catch {
+    // Quota / private mode: ignore. Server draft still works on Save / Next.
+  }
+};
+
+const clearJoinLocalDraft = (inviteToken: string) => {
+  if (!inviteToken || typeof localStorage === 'undefined') return;
+  try {
+    localStorage.removeItem(joinLocalKey(inviteToken));
+  } catch {
+    // ignore
+  }
+};
+
+const mapServerDraftToForm = (draft: JoinFormDraft): typeof emptyForm => ({
+  phone: draft.phone || '',
+  dateOfBirth: draft.dateOfBirth || '',
+  gender: draft.gender || '',
+  alternatePhone: draft.alternatePhone || '',
+  fatherName: draft.fatherName || '',
+  motherName: draft.motherName || '',
+  maritalStatus: draft.maritalStatus || '',
+  spouseName: draft.spouseName || '',
+  bloodGroup: draft.bloodGroup || '',
+  nationality: draft.nationality || 'Indian',
+  currentCity: draft.currentCity || '',
+  hometown: draft.hometown || '',
+  languagesKnown: draft.languagesKnown || '',
+  totalExperienceYears: draft.totalExperienceYears || '',
+  passportNumber: draft.passportNumber || '',
+  drivingLicenseNumber: draft.drivingLicenseNumber || '',
+  uanNumber: draft.uanNumber || '',
+  pfNumber: draft.pfNumber || '',
+  esiNumber: draft.esiNumber || '',
+  linkedInUrl: draft.linkedInUrl || '',
+  currentAddress: draft.currentAddress || '',
+  permanentAddress: draft.permanentAddress || '',
+  emergencyContactName: draft.emergencyContactName || '',
+  emergencyContactPhone: draft.emergencyContactPhone || '',
+  emergencyContactRelation: draft.emergencyContactRelation || '',
+  education: draft.education?.length ? draft.education : [emptyEducation()],
+  isFresher: Boolean(draft.isFresher),
+  previousEmployment: draft.previousEmployment?.length
+    ? draft.previousEmployment
+    : [emptyEmployment()],
+  references: draft.references?.length ? draft.references : [emptyReference()],
+  bankAccountHolderName: draft.bankAccountHolderName || '',
+  bankName: draft.bankName || '',
+  bankAccountNumber: draft.bankAccountNumber || '',
+  bankIfsc: draft.bankIfsc || '',
+  bankBranch: draft.bankBranch || '',
+});
+
+const formLooksFilled = (form: typeof emptyForm) => {
+  const scalars = Object.entries(form).filter(
+    ([key, value]) =>
+      key !== 'education' &&
+      key !== 'previousEmployment' &&
+      key !== 'references' &&
+      key !== 'isFresher' &&
+      key !== 'nationality',
+  );
+  if (scalars.some(([, value]) => filled(String(value ?? '')))) return true;
+  if (form.isFresher) return true;
+  if (form.education.some((row) => Object.values(row).some((value) => filled(value)))) return true;
+  if (form.previousEmployment.some((row) => Object.values(row).some((value) => filled(value)))) {
+    return true;
+  }
+  if (form.references.some((row) => Object.values(row).some((value) => filled(value)))) return true;
+  return false;
 };
 
 const filled = (value?: string | boolean | null) => Boolean(String(value ?? '').trim());
@@ -283,7 +375,6 @@ const FIELD_LABELS: Record<string, string> = {
   emergencyContactPhone: 'emergency contact phone',
   emergencyContactRelation: 'emergency contact relation',
   totalExperienceYears: 'total experience',
-  noticePeriodDays: 'notice period',
   education: 'education details',
   previousEmployment: 'work history',
   references: 'professional reference',
@@ -363,7 +454,6 @@ const collectStepErrors = (
   }
   if (stepIndex === 1) {
     need('totalExperienceYears', filled(form.totalExperienceYears));
-    need('noticePeriodDays', filled(form.noticePeriodDays));
   }
   if (stepIndex === 2) {
     const eduOk = form.education.some(
@@ -381,25 +471,11 @@ const collectStepErrors = (
         filled(row.companyName) &&
         filled(row.designation) &&
         filled(row.fromDate) &&
-        filled(row.toDate) &&
-        filled(row.lastCtc) &&
-        filled(row.reasonForLeaving),
+        filled(row.toDate),
     );
     need('previousEmployment', jobOk, 'Add one job, or mark yourself as a fresher.');
   }
-  if (stepIndex === 4) {
-    const refOk = form.references.some(
-      (row) =>
-        filled(row.name) &&
-        filled(row.phone) &&
-        filled(row.relation) &&
-        filled(row.organization) &&
-        filled(row.designation) &&
-        filled(row.email) &&
-        filled(row.yearsKnown),
-    );
-    need('references', refOk, 'Add one professional reference to continue.');
-  }
+  // Step 4 (references) is optional on joining.
   if (stepIndex === 5) {
     need('bankAccountHolderName', filled(form.bankAccountHolderName));
     need('bankName', filled(form.bankName));
@@ -447,8 +523,6 @@ const rowHasEmployment = (row: (typeof emptyForm)['previousEmployment'][number])
   filled(row.designation) ||
   filled(row.fromDate) ||
   filled(row.toDate) ||
-  filled(row.lastCtc) ||
-  filled(row.reasonForLeaving) ||
   filled(row.referenceName) ||
   filled(row.referencePhone);
 
@@ -494,7 +568,6 @@ const buildJoinSavePayload = (
     hometown: form.hometown || undefined,
     languagesKnown: form.languagesKnown || undefined,
     totalExperienceYears: form.totalExperienceYears || undefined,
-    noticePeriodDays: form.noticePeriodDays || undefined,
     passportNumber: form.passportNumber || undefined,
     drivingLicenseNumber: form.drivingLicenseNumber || undefined,
     uanNumber: form.uanNumber || undefined,
@@ -945,7 +1018,10 @@ const Join: React.FC = () => {
   const [savedAt, setSavedAt] = useState<string | null>(null);
   const [activeStep, setActiveStep] = useState(0);
   const [completedSteps, setCompletedSteps] = useState<number[]>([]);
-  const [restoredStep, setRestoredStep] = useState(false);
+  const [hydrated, setHydrated] = useState(false);
+  const [startFreshOpen, setStartFreshOpen] = useState(false);
+  const [localSavedAt, setLocalSavedAt] = useState<string | null>(null);
+  const skipServerHydrate = useRef(false);
   const [advancing, setAdvancing] = useState(false);
   const [stepErrors, setStepErrors] = useState<Record<string, string>>({});
   const queryClient = useQueryClient();
@@ -1042,59 +1118,65 @@ const Join: React.FC = () => {
   const [ackingPolicyId, setAckingPolicyId] = useState('');
   const [declarationChecked, setDeclarationChecked] = useState(false);
 
+  // One-time hydrate: prefer this-device draft when it is newer than the server draft.
   useEffect(() => {
     const draft = formQuery.data as JoinFormDraft | undefined;
-    if (!draft) return;
-    setForm({
-      phone: draft.phone || '',
-      dateOfBirth: draft.dateOfBirth || '',
-      gender: draft.gender || '',
-      alternatePhone: draft.alternatePhone || '',
-      fatherName: draft.fatherName || '',
-      motherName: draft.motherName || '',
-      maritalStatus: draft.maritalStatus || '',
-      spouseName: draft.spouseName || '',
-      bloodGroup: draft.bloodGroup || '',
-      nationality: draft.nationality || 'Indian',
-      currentCity: draft.currentCity || '',
-      hometown: draft.hometown || '',
-      languagesKnown: draft.languagesKnown || '',
-      totalExperienceYears: draft.totalExperienceYears || '',
-      noticePeriodDays: draft.noticePeriodDays || '',
-      passportNumber: draft.passportNumber || '',
-      drivingLicenseNumber: draft.drivingLicenseNumber || '',
-      uanNumber: draft.uanNumber || '',
-      pfNumber: draft.pfNumber || '',
-      esiNumber: draft.esiNumber || '',
-      linkedInUrl: draft.linkedInUrl || '',
-      currentAddress: draft.currentAddress || '',
-      permanentAddress: draft.permanentAddress || '',
-      emergencyContactName: draft.emergencyContactName || '',
-      emergencyContactPhone: draft.emergencyContactPhone || '',
-      emergencyContactRelation: draft.emergencyContactRelation || '',
-      education: draft.education?.length ? draft.education : [emptyEducation()],
-      isFresher: Boolean(draft.isFresher),
-      previousEmployment: draft.previousEmployment?.length
-        ? draft.previousEmployment
-        : [emptyEmployment()],
-      references: draft.references?.length ? draft.references : [emptyReference()],
-      bankAccountHolderName: draft.bankAccountHolderName || '',
-      bankName: draft.bankName || '',
-      bankAccountNumber: draft.bankAccountNumber || '',
-      bankIfsc: draft.bankIfsc || '',
-      bankBranch: draft.bankBranch || '',
-    });
-    setSavedAt(draft.formDraftSavedAt || draft.personalSectionSavedAt);
-    const savedSteps = Array.from(
+    if (!draft || !accessToken || hydrated) return;
+    if (skipServerHydrate.current) {
+      skipServerHydrate.current = false;
+      setHydrated(true);
+      return;
+    }
+
+    const serverForm = mapServerDraftToForm(draft);
+    const serverSteps = Array.from(
       new Set((draft.joinCompletedSteps || []).filter((step) => Number.isInteger(step))),
     ).sort((a, b) => a - b);
-    setCompletedSteps(savedSteps);
-    if (!restoredStep) {
-      const nextOpen = STEPS.findIndex((_, index) => !savedSteps.includes(index));
+    const serverAt = Date.parse(String(draft.formDraftSavedAt || draft.personalSectionSavedAt || '')) || 0;
+    const local = readJoinLocalDraft(token);
+    const localAt = local ? Date.parse(local.updatedAt) || 0 : 0;
+    const useLocal =
+      Boolean(local) &&
+      formLooksFilled(local!.form) &&
+      (localAt >= serverAt || !formLooksFilled(serverForm));
+
+    if (useLocal && local) {
+      setForm(local.form);
+      setActiveStep(Math.min(Math.max(0, local.activeStep), STEPS.length - 1));
+      setCompletedSteps(
+        local.completedSteps.length
+          ? Array.from(new Set(local.completedSteps)).sort((a, b) => a - b)
+          : serverSteps,
+      );
+      setLocalSavedAt(local.updatedAt);
+      setStatusMessage('Restored your progress on this device.');
+    } else {
+      setForm(serverForm);
+      setCompletedSteps(serverSteps);
+      const nextOpen = STEPS.findIndex((_, index) => !serverSteps.includes(index));
       setActiveStep(nextOpen >= 0 ? nextOpen : Math.max(0, STEPS.length - 1));
-      setRestoredStep(true);
+      setLocalSavedAt(null);
     }
-  }, [formQuery.data, restoredStep]);
+
+    setSavedAt(draft.formDraftSavedAt || draft.personalSectionSavedAt);
+    setHydrated(true);
+  }, [formQuery.data, accessToken, hydrated, token]);
+
+  // Keep typing safe across refresh / brief offline. Does not replace Save draft to the server.
+  useEffect(() => {
+    if (!hydrated || !token || !accessToken) return;
+    const timer = window.setTimeout(() => {
+      const updatedAt = new Date().toISOString();
+      writeJoinLocalDraft(token, {
+        updatedAt,
+        form,
+        activeStep,
+        completedSteps,
+      });
+      setLocalSavedAt(updatedAt);
+    }, 450);
+    return () => window.clearTimeout(timer);
+  }, [form, activeStep, completedSteps, hydrated, token, accessToken]);
 
   const sendOtp = useMutation({
     mutationFn: () => requestJoinOtp(token),
@@ -1126,6 +1208,29 @@ const Join: React.FC = () => {
     setCompletedSteps(savedSteps);
     queryClient.setQueryData(['join-form', accessToken], draft);
     queryClient.invalidateQueries({ queryKey: ['join-readiness', accessToken] });
+    if (token) {
+      const updatedAt = new Date().toISOString();
+      writeJoinLocalDraft(token, {
+        updatedAt,
+        form,
+        activeStep,
+        completedSteps: savedSteps,
+      });
+      setLocalSavedAt(updatedAt);
+    }
+  };
+
+  const confirmStartFresh = () => {
+    clearJoinLocalDraft(token);
+    skipServerHydrate.current = true;
+    setForm({ ...emptyForm });
+    setActiveStep(0);
+    setCompletedSteps([]);
+    setStepErrors({});
+    setLocalSavedAt(null);
+    setStatusMessage('Form cleared on this device. Start again when you are ready.');
+    setStartFreshOpen(false);
+    toast.success('Form cleared on this device');
   };
 
   const saveForm = useMutation({
@@ -1319,7 +1424,6 @@ const Join: React.FC = () => {
           <StepIssuesAlert />
           <Grid container spacing={2}>
             <Grid item xs={12} sm={6}><Field label="Total experience (years)" value={form.totalExperienceYears} onChange={(e) => setField('totalExperienceYears', e.target.value)} inputProps={{ inputMode: 'decimal' }} required error={fieldError('totalExperienceYears')} helperText={fieldHelper('totalExperienceYears', 'Use 0 if fresher')} /></Grid>
-            <Grid item xs={12} sm={6}><OptionSelect label="Notice period" value={form.noticePeriodDays} options={NOTICE_OPTIONS} onChange={(v) => setField('noticePeriodDays', v)} required error={fieldError('noticePeriodDays')} helperText={fieldHelper('noticePeriodDays')} /></Grid>
             <Grid item xs={12}><Field label="LinkedIn URL" value={form.linkedInUrl} onChange={(e) => setField('linkedInUrl', e.target.value)} helperText="Optional" /></Grid>
             <Grid item xs={12} sm={6}><Field label="Passport number" value={form.passportNumber} onChange={(e) => setField('passportNumber', e.target.value)} helperText="Optional" /></Grid>
             <Grid item xs={12} sm={6}><Field label="Driving licence number" value={form.drivingLicenseNumber} onChange={(e) => setField('drivingLicenseNumber', e.target.value)} helperText="Optional" /></Grid>
@@ -1402,8 +1506,6 @@ const Join: React.FC = () => {
                       <Grid item xs={12} sm={6}><Field label="Designation" value={row.designation} onChange={(e) => updateEmployment(index, 'designation', e.target.value)} required /></Grid>
                       <Grid item xs={12} sm={6}><Field label="From" type="month" value={row.fromDate} onChange={(e) => updateEmployment(index, 'fromDate', e.target.value)} InputLabelProps={{ shrink: true }} required /></Grid>
                       <Grid item xs={12} sm={6}><Field label="To" type="month" value={row.toDate} onChange={(e) => updateEmployment(index, 'toDate', e.target.value)} InputLabelProps={{ shrink: true }} required /></Grid>
-                      <Grid item xs={12} sm={6}><Field label="Last CTC" value={row.lastCtc} onChange={(e) => updateEmployment(index, 'lastCtc', e.target.value)} required /></Grid>
-                      <Grid item xs={12} sm={6}><Field label="Reason for leaving" value={row.reasonForLeaving} onChange={(e) => updateEmployment(index, 'reasonForLeaving', e.target.value)} required /></Grid>
                       <Grid item xs={12} sm={6}><Field label="Manager / reference name" value={row.referenceName} onChange={(e) => updateEmployment(index, 'referenceName', e.target.value)} helperText="Optional" /></Grid>
                       <Grid item xs={12} sm={6}><Field label="Manager / reference phone" value={row.referencePhone} onChange={(e) => updateEmployment(index, 'referencePhone', e.target.value)} helperText="Optional" /></Grid>
                     </Grid>
@@ -1434,29 +1536,28 @@ const Join: React.FC = () => {
             </Alert>
           ) : null}
           <Typography variant="body2" color="text.secondary">
-            At least one professional reference is required (manager, HR, team lead, or client).
-            Friends and personal contacts are not accepted.
+            Optional. Add a manager, HR, or team lead if you have one. You can skip this section and
+            continue.
           </Typography>
           {form.references.map((row, index) => (
             <RepeatCard key={`ref-${index}`} title={`Professional reference ${index + 1}`}>
               <Stack spacing={2}>
                 <Grid container spacing={2}>
-                  <Grid item xs={12} sm={6}><Field label="Full name" value={row.name} onChange={(e) => updateReference(index, 'name', e.target.value)} required /></Grid>
+                  <Grid item xs={12} sm={6}><Field label="Full name" value={row.name} onChange={(e) => updateReference(index, 'name', e.target.value)} helperText="Optional" /></Grid>
                   <Grid item xs={12} sm={6}>
                     <OptionSelect
                       label="Professional relation"
                       value={row.relation}
                       options={REFERENCE_RELATION_OPTIONS}
                       onChange={(v) => updateReference(index, 'relation', v)}
-                      required
                     />
                   </Grid>
-                  <Grid item xs={12} sm={6}><Field label="Phone" value={row.phone} onChange={(e) => updateReference(index, 'phone', e.target.value)} required /></Grid>
-                  <Grid item xs={12} sm={6}><Field label="Email" type="email" value={row.email} onChange={(e) => updateReference(index, 'email', e.target.value)} required /></Grid>
-                  <Grid item xs={12} sm={6}><Field label="Organization" value={row.organization} onChange={(e) => updateReference(index, 'organization', e.target.value)} required /></Grid>
-                  <Grid item xs={12} sm={6}><Field label="Designation" value={row.designation} onChange={(e) => updateReference(index, 'designation', e.target.value)} required /></Grid>
+                  <Grid item xs={12} sm={6}><Field label="Phone" value={row.phone} onChange={(e) => updateReference(index, 'phone', e.target.value)} helperText="Optional" /></Grid>
+                  <Grid item xs={12} sm={6}><Field label="Email" type="email" value={row.email} onChange={(e) => updateReference(index, 'email', e.target.value)} helperText="Optional" /></Grid>
+                  <Grid item xs={12} sm={6}><Field label="Organization" value={row.organization} onChange={(e) => updateReference(index, 'organization', e.target.value)} helperText="Optional" /></Grid>
+                  <Grid item xs={12} sm={6}><Field label="Designation" value={row.designation} onChange={(e) => updateReference(index, 'designation', e.target.value)} helperText="Optional" /></Grid>
                   <Grid item xs={12} sm={8}><Field label="Address" value={row.address} onChange={(e) => updateReference(index, 'address', e.target.value)} helperText="Optional" /></Grid>
-                  <Grid item xs={12} sm={4}><Field label="Years known" value={row.yearsKnown} onChange={(e) => updateReference(index, 'yearsKnown', e.target.value)} inputProps={{ inputMode: 'numeric' }} required /></Grid>
+                  <Grid item xs={12} sm={4}><Field label="Years known" value={row.yearsKnown} onChange={(e) => updateReference(index, 'yearsKnown', e.target.value)} inputProps={{ inputMode: 'numeric' }} helperText="Optional" /></Grid>
                 </Grid>
                 {form.references.length > 1 && (
                   <Button sx={OutlineButtonSx} onClick={() => setForm((c) => ({ ...c, references: c.references.filter((_, i) => i !== index) }))}>
@@ -1834,7 +1935,7 @@ const Join: React.FC = () => {
         title: 'Form details',
         ready: Boolean(readiness?.form.ready),
         detail: readiness?.form.ready
-          ? 'Personal, work, references, and bank details look complete.'
+          ? 'Personal, work, and bank details look complete.'
           : `Still needed: ${(readiness?.form.issues || [])
               .map((issue) => FORM_ISSUE_LABELS[issue] || issue)
               .join(', ')}.`,
@@ -2113,8 +2214,8 @@ const Join: React.FC = () => {
                   Hello, {data.firstName}
                 </Typography>
                 <Typography variant="body2" sx={{ color: JOIN.muted, mt: 0.75, maxWidth: 62 * 8 }}>
-                  Complete each section carefully. You can save a draft and return with the same
-                  invitation link.
+                  Complete each section carefully. Your answers stay on this phone or laptop if you
+                  refresh. Use Start fresh only if you want a blank form.
                 </Typography>
               </Box>
 
@@ -2186,8 +2287,8 @@ const Join: React.FC = () => {
                     severity="success"
                     sx={{ borderRadius: 2, bgcolor: tokens.successSoft, border: `1px solid ${tokens.success}` }}
                   >
-                    Email verified. Progress through the sections below. Save whenever you need a
-                    break.
+                    Email verified. Your typing is kept on this device if you refresh or lose
+                    internet. Use Save draft to store it on our side too.
                   </Alert>
 
                   {formQuery.isPending ? (
@@ -2202,13 +2303,25 @@ const Join: React.FC = () => {
                           justifyContent="space-between"
                           alignItems="center"
                           mb={1}
+                          gap={1}
+                          flexWrap="wrap"
                         >
                           <Typography variant="caption" sx={{ color: JOIN.muted, fontWeight: 600 }}>
                             {completedCount} of {STEPS.length} sections done
                           </Typography>
-                          <Typography variant="caption" sx={{ color: JOIN.primary, fontWeight: 700 }}>
-                            {Math.round(progressValue)}% complete
-                          </Typography>
+                          <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap">
+                            {(localSavedAt || savedAt) && (
+                              <Typography variant="caption" sx={{ color: JOIN.muted }}>
+                                Kept on this device
+                                {localSavedAt
+                                  ? ` · ${new Date(localSavedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`
+                                  : ''}
+                              </Typography>
+                            )}
+                            <Typography variant="caption" sx={{ color: JOIN.primary, fontWeight: 700 }}>
+                              {Math.round(progressValue)}% complete
+                            </Typography>
+                          </Stack>
                         </Stack>
                         <LinearProgress
                           variant="determinate"
@@ -2248,13 +2361,35 @@ const Join: React.FC = () => {
                             </Step>
                           ))}
                         </Stepper>
-                        <Typography
-                          variant="subtitle1"
-                          fontWeight={700}
-                          sx={{ display: { md: 'none' }, color: JOIN.ink }}
+                        <Stack
+                          direction="row"
+                          justifyContent="space-between"
+                          alignItems="center"
+                          spacing={1}
+                          sx={{ display: { md: 'none' }, mt: 0.5 }}
                         >
-                          {STEPS[activeStep]}
-                        </Typography>
+                          <Typography variant="subtitle1" fontWeight={700} sx={{ color: JOIN.ink }}>
+                            {STEPS[activeStep]}
+                          </Typography>
+                          <Button
+                            size="small"
+                            variant="text"
+                            onClick={() => setStartFreshOpen(true)}
+                            sx={{ color: JOIN.muted, textTransform: 'none', fontWeight: 600, minHeight: 40 }}
+                          >
+                            Start fresh
+                          </Button>
+                        </Stack>
+                        <Box sx={{ display: { xs: 'none', md: 'flex' }, justifyContent: 'flex-end', mt: 1 }}>
+                          <Button
+                            size="small"
+                            variant="text"
+                            onClick={() => setStartFreshOpen(true)}
+                            sx={{ color: JOIN.muted, textTransform: 'none', fontWeight: 600 }}
+                          >
+                            Start fresh
+                          </Button>
+                        </Box>
                       </Box>
 
                       <Divider sx={{ borderColor: JOIN.border }} />
@@ -2361,6 +2496,16 @@ const Join: React.FC = () => {
           )}
         </Paper>
       </Box>
+
+      <ConfirmDialog
+        open={startFreshOpen}
+        title="Start fresh?"
+        description="This clears the form on this device so you can begin again. It does not delete files you already uploaded."
+        confirmLabel="Start fresh"
+        tone="danger"
+        onClose={() => setStartFreshOpen(false)}
+        onConfirm={confirmStartFresh}
+      />
     </Box>
   );
 };

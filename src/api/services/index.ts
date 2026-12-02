@@ -1080,8 +1080,8 @@ export interface JoinEmploymentRow {
   designation: string;
   fromDate: string;
   toDate: string;
-  lastCtc: string;
-  reasonForLeaving: string;
+  lastCtc?: string;
+  reasonForLeaving?: string;
   referenceName: string;
   referencePhone: string;
 }
@@ -1115,7 +1115,7 @@ export interface JoinFormDraft {
   hometown: string;
   languagesKnown: string;
   totalExperienceYears: string;
-  noticePeriodDays: string;
+  noticePeriodDays?: string;
   passportNumber: string;
   drivingLicenseNumber: string;
   uanNumber: string;
