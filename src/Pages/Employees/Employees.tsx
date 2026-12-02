@@ -205,7 +205,7 @@ const MenuActionIcon = ({
 const statusChipColor = (status: string): 'default' | 'success' | 'warning' | 'info' | 'error' => {
   if (status === 'Approved' || status === 'Locked') return 'success';
   if (status === 'Re-upload Required') return 'warning';
-  if (status === 'Missing') return 'default';
+  if (status === 'Missing' || status === 'Skipped') return 'default';
   return 'info';
 };
 
@@ -343,12 +343,17 @@ const HrDocumentRow = ({
             />
           </Stack>
           <Typography variant="body2" color="text.secondary">
-            {hasFile
-              ? `${doc.originalFileName || 'File'}${doc.version ? ` · v${doc.version}` : ''}`
-              : 'Candidate has not uploaded this file yet'}
+            {doc.status === 'Skipped'
+              ? `Skipped${doc.skipReason ? `: ${doc.skipReason}` : ''}`
+              : hasFile
+                ? `${doc.originalFileName || 'File'}${doc.version ? ` · v${doc.version}` : ''}`
+                : 'Candidate has not uploaded this file yet'}
           </Typography>
           {doc.rejectionReason && (
             <Alert severity="warning">Last rejection: {doc.rejectionReason}</Alert>
+          )}
+          {doc.status === 'Skipped' && doc.skipReason && (
+            <Alert severity="info">Skip reason: {doc.skipReason}</Alert>
           )}
           <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
             {hasFile && previewUrl && (

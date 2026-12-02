@@ -1222,6 +1222,7 @@ export type JoinDocumentItem = {
   documentType: string;
   label: string;
   required: boolean;
+  allowSkip?: boolean;
   status: string;
   version: number;
   originalFileName: string;
@@ -1229,6 +1230,7 @@ export type JoinDocumentItem = {
   sizeBytes: number;
   uploadedAt: string | null;
   rejectionReason?: string;
+  skipReason?: string;
   reviewedAt?: string | null;
 };
 
@@ -1274,6 +1276,19 @@ export const deleteJoinDocument = async (
   documentType: string,
 ): Promise<JoinDocumentsChecklist> => {
   const response = await joinHttp.delete(`/join/documents/${documentType}`, joinAuth(accessToken));
+  return response.data;
+};
+
+export const skipJoinDocument = async (
+  accessToken: string,
+  documentType: string,
+  reason: string,
+): Promise<JoinDocumentsChecklist> => {
+  const response = await joinHttp.post(
+    `/join/documents/${documentType}/skip`,
+    { reason },
+    joinAuth(accessToken),
+  );
   return response.data;
 };
 

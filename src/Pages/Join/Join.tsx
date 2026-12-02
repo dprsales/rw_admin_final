@@ -50,6 +50,7 @@ import {
   resolveInvitation,
   resumeJoinSession,
   saveJoinForm,
+  skipJoinDocument,
   submitJoinPackage,
   uploadJoinDocument,
   verifyJoinOtp,
@@ -729,19 +730,24 @@ const DocumentPreviewCard = ({
   accessToken,
   busy,
   deleting,
+  skipping,
   onUpload,
   onDelete,
+  onSkip,
 }: {
   doc: JoinDocumentItem;
   accessToken: string;
   busy: boolean;
   deleting: boolean;
+  skipping?: boolean;
   onUpload: (file: File) => void;
   onDelete: () => void;
+  onSkip?: (reason: string) => void;
 }) => {
   const inputId = `join-doc-${doc.documentType}`;
   const hasFile = (doc.sizeBytes || 0) > 0 && Boolean(doc.mimeType);
   const needsReupload = doc.status === 'Re-upload Required';
+  const isSkipped = doc.status === 'Skipped';
   const [previewUrl, setPreviewUrl] = useState('');
   const [previewMime, setPreviewMime] = useState(doc.mimeType || '');
   const [previewError, setPreviewError] = useState('');
@@ -749,6 +755,9 @@ const DocumentPreviewCard = ({
   const [dialogOpen, setDialogOpen] = useState(false);
   const [pendingFile, setPendingFile] = useState<File | null>(null);
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
+  const [skipOpen, setSkipOpen] = useState(false);
+  const [skipReason, setSkipReason] = useState('');
+  const [skipError, setSkipError] = useState('');
 
   useEffect(() => {
     let cancelled = false;
@@ -791,23 +800,30 @@ const DocumentPreviewCard = ({
 
   const locked = doc.status === 'Locked' || doc.status === 'Approved';
   const isOptional = !doc.required;
+  const canSkip = Boolean(doc.allowSkip && onSkip && !locked && !isSkipped);
   const statusLabel = needsReupload
     ? 'Re-upload Required'
-    : hasFile
-      ? doc.status
-      : isOptional
-        ? 'Optional'
-        : 'Required';
+    : isSkipped
+      ? 'Skipped'
+      : hasFile
+        ? doc.status
+        : isOptional
+          ? 'Optional'
+          : doc.allowSkip
+            ? 'Required or skip'
+            : 'Required';
   const chipColor =
     doc.status === 'Approved' || doc.status === 'Locked'
       ? 'success'
-      : needsReupload
-        ? 'warning'
-        : hasFile
-          ? 'info'
-          : isOptional
-            ? 'default'
-            : 'warning';
+      : isSkipped
+        ? 'default'
+        : needsReupload
+          ? 'warning'
+          : hasFile
+            ? 'info'
+            : isOptional
+              ? 'default'
+              : 'warning';
 
   return (
     <Paper
@@ -895,18 +911,66 @@ const DocumentPreviewCard = ({
               <Chip size="small" color={chipColor} label={statusLabel} role="status" />
             </Stack>
             <Typography variant="body2" color="text.secondary" mt={0.5}>
-              {hasFile
-                ? `${doc.originalFileName || 'Uploaded file'}${doc.version ? ` · v${doc.version}` : ''}`
-                : needsReupload
-                  ? 'Previous file removed. Upload a new file.'
-                  : isOptional
-                    ? 'Optional. PDF, JPG, or PNG up to 5 MB'
-                    : 'PDF, JPG, or PNG up to 5 MB'}
+              {isSkipped
+                ? `Skipped${doc.skipReason ? `: ${doc.skipReason}` : ''}`
+                : hasFile
+                  ? `${doc.originalFileName || 'Uploaded file'}${doc.version ? ` · v${doc.version}` : ''}`
+                  : needsReupload
+                    ? 'Previous file removed. Upload a new file.'
+                    : isOptional
+                      ? 'Optional. PDF, JPG, or PNG up to 5 MB'
+                      : 'PDF, JPG, or PNG up to 5 MB'}
             </Typography>
             {needsReupload && doc.rejectionReason && (
               <Alert severity="warning" sx={{ mt: 1 }} role="alert">
                 Re-upload needed: {doc.rejectionReason}
               </Alert>
+            )}
+            {skipOpen && (
+              <Stack spacing={1} mt={1.25}>
+                <Field
+                  label="Reason for skipping"
+                  value={skipReason}
+                  onChange={(e) => {
+                    setSkipReason(e.target.value);
+                    if (skipError) setSkipError('');
+                  }}
+                  multiline
+                  minRows={2}
+                  required
+                  error={Boolean(skipError)}
+                  helperText={skipError || 'Tell HR why you cannot upload bank proof right now.'}
+                />
+                <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
+                  <Button
+                    variant="contained"
+                    disabled={skipping || busy || deleting}
+                    sx={PrimaryButtonSx}
+                    onClick={() => {
+                      const reason = skipReason.trim();
+                      if (reason.length < 5) {
+                        setSkipError('Please write a short reason (at least a few words).');
+                        return;
+                      }
+                      onSkip?.(reason);
+                    }}
+                  >
+                    {skipping ? 'Saving…' : 'Confirm skip'}
+                  </Button>
+                  <Button
+                    variant="outlined"
+                    disabled={skipping}
+                    sx={OutlineButtonSx}
+                    onClick={() => {
+                      setSkipOpen(false);
+                      setSkipReason('');
+                      setSkipError('');
+                    }}
+                  >
+                    Cancel
+                  </Button>
+                </Stack>
+              </Stack>
             )}
           </Box>
 
@@ -924,7 +988,7 @@ const DocumentPreviewCard = ({
             <Button
               variant="contained"
               component="label"
-              disabled={busy || deleting || locked}
+              disabled={busy || deleting || locked || skipping}
               sx={{
                 ...PrimaryButtonSx,
                 ...(needsReupload
@@ -932,7 +996,15 @@ const DocumentPreviewCard = ({
                   : {}),
               }}
             >
-              {busy ? 'Uploading…' : needsReupload ? 'Re-upload' : hasFile ? 'Replace' : 'Upload'}
+              {busy
+                ? 'Uploading…'
+                : needsReupload
+                  ? 'Re-upload'
+                  : hasFile
+                    ? 'Replace'
+                    : isSkipped
+                      ? 'Upload instead'
+                      : 'Upload'}
               <input
                 id={inputId}
                 hidden
@@ -950,11 +1022,21 @@ const DocumentPreviewCard = ({
                 }}
               />
             </Button>
+            {canSkip && !hasFile && !skipOpen && (
+              <Button
+                variant="outlined"
+                disabled={busy || deleting || skipping}
+                sx={OutlineButtonSx}
+                onClick={() => setSkipOpen(true)}
+              >
+                Skip
+              </Button>
+            )}
             {hasFile && !locked && (
               <Button
                 variant="outlined"
                 color="warning"
-                disabled={busy || deleting}
+                disabled={busy || deleting || skipping}
                 sx={OutlineButtonSx}
                 onClick={() => setDeleteConfirmOpen(true)}
               >
@@ -1135,6 +1217,7 @@ const Join: React.FC = () => {
 
   const [uploadingType, setUploadingType] = useState('');
   const [deletingType, setDeletingType] = useState('');
+  const [skippingType, setSkippingType] = useState('');
   const [ackingPolicyId, setAckingPolicyId] = useState('');
   const [declarationChecked, setDeclarationChecked] = useState(false);
 
@@ -1303,6 +1386,23 @@ const Join: React.FC = () => {
     },
     onError: (error: any) => {
       setDeletingType('');
+      toast.error(errorMessage(error));
+    },
+  });
+
+  const skipDocument = useMutation({
+    mutationFn: ({ documentType, reason }: { documentType: string; reason: string }) =>
+      skipJoinDocument(accessToken, documentType, reason),
+    onSuccess: (checklist) => {
+      setSkippingType('');
+      const message = `Documents updated: ${checklist.uploadedCount} of ${checklist.requiredCount} required files ready.`;
+      setStatusMessage(message);
+      toast.success('Skip saved with your reason');
+      queryClient.setQueryData(['join-documents', accessToken], checklist);
+      queryClient.invalidateQueries({ queryKey: ['join-readiness', accessToken] });
+    },
+    onError: (error: any) => {
+      setSkippingType('');
       toast.error(errorMessage(error));
     },
   });
@@ -1628,19 +1728,21 @@ const Join: React.FC = () => {
       return (
         <Stack spacing={2}>
           <Typography variant="body2" color="text.secondary">
-            Upload PDF, JPG, or PNG files up to 5 MB. Required items must be uploaded to continue.
-            Bank proof can be a cancelled cheque, passbook first page, or bank statement. Resume is
-            optional. Relieving and experience letters are needed only if you are not a fresher.
-            NDNC signature is collected on the next step.
+            Upload PDF, JPG, or PNG files up to 5 MB. Aadhaar covers address, so no separate address
+            proof is needed. Bank proof can be a cancelled cheque, passbook, or statement. If you
+            cannot upload bank proof, choose Skip and write the reason. Resume is optional.
+            Relieving and experience letters are needed only if you are not a fresher. NDNC
+            signature is collected on the next step.
           </Typography>
           {checklist && (
             <Typography variant="body2" fontWeight={600} role="status" aria-atomic="true">
-              {idUploaded} of {idRequired.length} identity documents uploaded
+              {idUploaded} of {idRequired.length} identity documents ready
             </Typography>
           )}
           {idDocuments.map((doc) => {
             const busy = uploadingType === doc.documentType && uploadDocument.isPending;
             const deleting = deletingType === doc.documentType && deleteDocument.isPending;
+            const skipping = skippingType === doc.documentType && skipDocument.isPending;
             return (
               <DocumentPreviewCard
                 key={`${doc.documentType}-${doc.version}-${doc.status}`}
@@ -1648,6 +1750,7 @@ const Join: React.FC = () => {
                 accessToken={accessToken}
                 busy={busy}
                 deleting={deleting}
+                skipping={skipping}
                 onUpload={(file) => {
                   setUploadingType(doc.documentType);
                   uploadDocument.mutate({ documentType: doc.documentType, file });
@@ -1656,6 +1759,14 @@ const Join: React.FC = () => {
                   setDeletingType(doc.documentType);
                   deleteDocument.mutate(doc.documentType);
                 }}
+                onSkip={
+                  doc.allowSkip
+                    ? (reason) => {
+                        setSkippingType(doc.documentType);
+                        skipDocument.mutate({ documentType: doc.documentType, reason });
+                      }
+                    : undefined
+                }
               />
             );
           })}
@@ -2070,11 +2181,14 @@ const Join: React.FC = () => {
         (doc) => doc.status === 'Missing' || doc.status === 'Re-upload Required',
       );
       if (missing.length) {
+        const bankMissing = missing.some((doc) => doc.documentType === 'bank_proof');
         return {
           documents:
             missing.length === 1
-              ? 'Upload the missing document to continue.'
-              : `Upload ${missing.length} missing documents to continue.`,
+              ? bankMissing
+                ? 'Upload bank proof, or skip it with a reason.'
+                : 'Upload the missing document to continue.'
+              : `Upload or skip ${missing.length} remaining documents to continue.`,
         };
       }
       return {};
