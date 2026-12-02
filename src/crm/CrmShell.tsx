@@ -16,10 +16,14 @@ import type { SvgIconComponent } from '@mui/icons-material';
 import { rwGoldLogo } from '../assets';
 import {
   CRM_ROLE_LABELS,
+  CRM_ROLES,
+  crmHomeRoute,
+  crmNavHint,
   crmNavKeysForRole,
   isCrmRole,
   stubCrmRoleFromUserType,
   type CrmNavKey,
+  type CrmRole,
 } from './crmRoles';
 import './crm.css';
 
@@ -30,7 +34,6 @@ const NAV_BY_KEY: Record<
     label: string;
     short: string;
     end?: boolean;
-    hint: string;
     Icon: SvgIconComponent;
   }
 > = {
@@ -38,7 +41,6 @@ const NAV_BY_KEY: Record<
     to: '/crm/dashboard',
     label: 'Dashboard',
     short: 'Dash',
-    hint: 'Team pulse',
     Icon: SpaceDashboardRoundedIcon,
   },
   my_day: {
@@ -46,42 +48,36 @@ const NAV_BY_KEY: Record<
     label: 'My Day',
     short: 'Day',
     end: true,
-    hint: "Today's work",
     Icon: TodayRoundedIcon,
   },
   leads: {
     to: '/crm/leads',
     label: 'Leads',
     short: 'Leads',
-    hint: 'My list',
     Icon: PeopleAltRoundedIcon,
   },
   pipeline: {
     to: '/crm/pipeline',
     label: 'Pipeline',
     short: 'Pipe',
-    hint: 'By stage',
     Icon: ViewKanbanRoundedIcon,
   },
   team: {
     to: '/crm/team',
     label: 'Team',
     short: 'Team',
-    hint: 'People',
     Icon: GroupsRoundedIcon,
   },
   projects: {
     to: '/crm/projects',
     label: 'Projects',
     short: 'Proj',
-    hint: 'Mandates',
     Icon: ApartmentRoundedIcon,
   },
   settings: {
     to: '/crm/settings',
     label: 'Settings',
     short: 'Set',
-    hint: 'CRM Admin',
     Icon: SettingsRoundedIcon,
   },
 };
@@ -133,11 +129,20 @@ const CrmShell: React.FC = () => {
     navigate('/', { replace: true });
   };
 
+  /** Stub preview until hierarchy APIs: walk each seat without re-login (shell review). */
+  const previewSeat = (next: CrmRole) => {
+    Cookies.set('crm_role', next);
+    navigate(crmHomeRoute(next), { replace: true });
+  };
+
+  const homeTo = crmHomeRoute(crmRole);
+
   const renderNavLinks = (mode: 'side' | 'dock') =>
     (mode === 'dock' ? dockKeys : navKeys).map((key) => {
       const item = NAV_BY_KEY[key];
       const active = navActive(location.pathname, item.to, item.end);
       const Icon = item.Icon;
+      const hint = crmNavHint(key, crmRole);
       return (
         <Link
           key={`${mode}-${item.to}`}
@@ -159,7 +164,7 @@ const CrmShell: React.FC = () => {
               </span>
               <span className="crm-nav__copy">
                 <span className="crm-nav__title">{item.label}</span>
-                <span className="crm-nav__hint">{item.hint}</span>
+                <span className="crm-nav__hint">{hint}</span>
               </span>
             </>
           )}
@@ -181,7 +186,7 @@ const CrmShell: React.FC = () => {
           {navOpen ? <CloseRoundedIcon fontSize="small" /> : <MenuRoundedIcon fontSize="small" />}
         </button>
 
-        <Link to="/crm" className="crm-top__brand" aria-label="My Day home">
+        <Link to={homeTo} className="crm-top__brand" aria-label="Sales desk home">
           <img src={rwGoldLogo} alt="" className="crm-top__logo" />
           <div className="crm-top__grow">
             <p className="crm-top__kicker">Team RW · Sales CRM</p>
@@ -199,12 +204,27 @@ const CrmShell: React.FC = () => {
             type="search"
             placeholder="Search phone or name"
             disabled
-            title="Search wires with the leads API"
+            title="Search wires when live leads are connected"
           />
         </label>
 
+        <label className="crm-top__seat" title="Preview seat until live CRM roles ship">
+          <span className="crm-sr">Preview seat</span>
+          <select
+            className="crm-top__seat-select"
+            value={crmRole}
+            onChange={(e) => previewSeat(e.target.value as CrmRole)}
+            aria-label="Preview desk seat"
+          >
+            {CRM_ROLES.map((role) => (
+              <option key={role} value={role}>
+                {CRM_ROLE_LABELS[role]}
+              </option>
+            ))}
+          </select>
+        </label>
+
         <span className="crm-pill crm-pill--desk">Desk</span>
-        <span className="crm-pill crm-pill--role">{CRM_ROLE_LABELS[crmRole]}</span>
         <button type="button" className="crm-pill crm-pill--btn" onClick={logout}>
           <LogoutRoundedIcon fontSize="inherit" aria-hidden="true" />
           <span>Sign out</span>

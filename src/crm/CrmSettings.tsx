@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Link, Navigate } from 'react-router-dom';
 import Cookies from 'js-cookie';
 import {
@@ -16,6 +16,23 @@ function currentCrmRole(): CrmRole {
   if (isCrmRole(stored)) return stored;
   return stubCrmRoleFromUserType(Cookies.get('user_type'));
 }
+
+type SettingsSection =
+  | 'roles'
+  | 'people'
+  | 'actions'
+  | 'templates'
+  | 'lost'
+  | 'targets';
+
+const NAV: { id: SettingsSection; label: string; hint: string }[] = [
+  { id: 'roles', label: 'Roles & visibility', hint: 'Seats and what each seat can see' },
+  { id: 'people', label: 'People & access', hint: 'Reports-to and project grants' },
+  { id: 'actions', label: 'Leadership actions', hint: 'Assign, clear owner, grant project' },
+  { id: 'templates', label: 'WhatsApp templates', hint: 'Desk campaign keys' },
+  { id: 'lost', label: 'Lost reasons', hint: 'Locked list for Booked / Lost' },
+  { id: 'targets', label: 'Team targets', hint: 'Calls, visits, bookings (sample)' },
+];
 
 const ROLE_WALL: { role: CrmRole; sees: string }[] = [
   {
@@ -47,10 +64,10 @@ const REPORTS_TO = [
 ];
 
 const TEMPLATES = [
-  { key: 'ack_coaching', label: 'Coaching received', status: 'Live' },
-  { key: 'ack_consulting', label: 'Consulting received', status: 'Pending' },
-  { key: 'nurture_1', label: 'Nurture soft 1', status: 'Draft' },
-  { key: 'nurture_2', label: 'Nurture soft 2', status: 'Draft' },
+  { key: 'ack_coaching', label: 'Coaching received', status: 'Live' as const },
+  { key: 'ack_consulting', label: 'Consulting received', status: 'Pending' as const },
+  { key: 'nurture_1', label: 'Nurture soft 1', status: 'Draft' as const },
+  { key: 'nurture_2', label: 'Nurture soft 2', status: 'Draft' as const },
 ];
 
 const LOST_REASONS = [
@@ -74,10 +91,26 @@ const TEAM_TARGETS = [
 ];
 
 const LEADERSHIP_MOVES = [
-  'Grant which projects a person may work',
-  'Assign or reassign a lead (including take it yourself)',
-  'Clear owner → unassigned pool',
-  'Set CRM role and reports-to (hierarchy later goes live)',
+  {
+    title: 'Grant project access',
+    detail: 'Choose which mandates a person may work.',
+    action: 'Grant project (later)',
+  },
+  {
+    title: 'Assign or reassign a lead',
+    detail: 'Move ownership, including taking a lead yourself.',
+    action: 'Assign lead (later)',
+  },
+  {
+    title: 'Clear owner',
+    detail: 'Send the lead back to the unassigned pool.',
+    action: 'Clear owner (later)',
+  },
+  {
+    title: 'Set CRM role & reports-to',
+    detail: 'Seat and hierarchy. Live wiring comes later.',
+    action: 'Edit role (later)',
+  },
 ];
 
 function pct(actual: number, target: number) {
@@ -86,20 +119,21 @@ function pct(actual: number, target: number) {
 }
 
 /**
- * Day 21: CRM Admin Settings stub.
- * Roles, reports-to, project access, templates, lost reasons, sample targets, role wall.
- * Not the ops Users screen. Sample data only until hierarchy APIs.
+ * CRM Admin Settings: category rail + preference panels (settings-page pattern).
+ * Sample / stub until hierarchy APIs. Not ops Users.
  */
 const CrmSettings: React.FC = () => {
   const crmRole = currentCrmRole();
   const home = crmHomeRoute(crmRole);
   const homeLabel = home.includes('dashboard') ? 'Dashboard' : 'My Day';
+  const [section, setSection] = useState<SettingsSection>('roles');
 
   if (crmRole !== 'crm_admin') {
     return <Navigate to={home} replace />;
   }
 
   const salesPeople = SAMPLE_PEOPLE.filter((p) => p.role === 'salesperson');
+  const active = NAV.find((n) => n.id === section) ?? NAV[0];
 
   return (
     <div className="crm-page crm-page--wide">
@@ -111,152 +145,136 @@ const CrmSettings: React.FC = () => {
         <span className="crm-crumbs__current">Settings</span>
       </nav>
 
-      <div className="crm-hero">
+      <header className="crm-settings-hero">
         <div>
-          <p className="crm-kicker">CRM Admin · Day 21 stub</p>
-          <h1 className="crm-title">CRM Admin</h1>
+          <p className="crm-kicker">CRM Admin</p>
+          <h1 className="crm-title">Settings</h1>
           <p className="crm-sub">
-            Roles, access, templates, and sample targets for the sales desk. This is not the ops
-            Users screen. One staff login; CRM role decides the desk. Live hierarchy APIs come
-            later.
+            Configure the sales desk. Ops People and HR stay at /users. Live hierarchy comes later.
           </p>
         </div>
-        <Link to="/crm/dashboard" className="crm-btn crm-btn--ghost">
-          Dashboard
-        </Link>
-      </div>
+      </header>
 
-      <section className="crm-admin-wall" aria-label="Role wall">
-        <header>
-          <h2>On-screen role wall</h2>
-          <p>Visibility rolls up. Never sideways.</p>
-        </header>
-        <ul className="crm-admin-wall__list">
-          {ROLE_WALL.map((row) => (
-            <li key={row.role}>
-              <strong>{CRM_ROLE_LABELS[row.role]}</strong>
-              <span>{row.sees}</span>
-            </li>
+      <div className="crm-settings-shell">
+        <nav className="crm-settings-nav" aria-label="Settings categories">
+          {NAV.map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              className={`crm-settings-nav__item${section === item.id ? ' is-active' : ''}`}
+              aria-current={section === item.id ? 'page' : undefined}
+              onClick={() => setSection(item.id)}
+            >
+              <span className="crm-settings-nav__label">{item.label}</span>
+              <span className="crm-settings-nav__hint">{item.hint}</span>
+            </button>
           ))}
-        </ul>
-      </section>
+        </nav>
 
-      <div className="crm-admin-grid">
-        <section className="crm-chart-card">
-          <header className="crm-chart-card__head">
-            <div>
-              <h2>CRM roles</h2>
-              <p>Four seats on this desk (sample)</p>
-            </div>
+        <div className="crm-settings-panel" role="region" aria-labelledby="crm-settings-panel-title">
+          <header className="crm-settings-panel__head">
+            <h2 id="crm-settings-panel-title">{active.label}</h2>
+            <p>{active.hint}</p>
           </header>
-          <ul className="crm-admin-chips">
-            {CRM_ROLES.map((role) => (
-              <li key={role}>
-                <span className="crm-admin-chip">{CRM_ROLE_LABELS[role]}</span>
-              </li>
-            ))}
-          </ul>
-          <p className="crm-admin-note">
-            Ops create the staff account. CRM Admin runs sales org from here when APIs wire.
-          </p>
-        </section>
 
-        <section className="crm-chart-card">
-          <header className="crm-chart-card__head">
-            <div>
-              <h2>Reports-to</h2>
-              <p>Sample hierarchy for Day 21</p>
+          {section === 'roles' && (
+            <div className="crm-settings-panel__body">
+              <p className="crm-settings-callout">
+                Visibility rolls up. Never sideways. Ops create the staff login; CRM Admin sets the
+                desk seat.
+              </p>
+              <ul className="crm-pref-list">
+                {ROLE_WALL.map((row) => (
+                  <li key={row.role} className="crm-pref">
+                    <div className="crm-pref__copy">
+                      <strong>{CRM_ROLE_LABELS[row.role]}</strong>
+                      <span>{row.sees}</span>
+                    </div>
+                    <span className="crm-pref__value">Seat</span>
+                  </li>
+                ))}
+              </ul>
+              <div className="crm-pref-footer">
+                <span className="crm-pref-footer__label">Seats on this desk</span>
+                <ul className="crm-admin-chips">
+                  {CRM_ROLES.map((role) => (
+                    <li key={role}>
+                      <span className="crm-admin-chip">{CRM_ROLE_LABELS[role]}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
             </div>
-          </header>
-          <table className="crm-admin-table">
-            <thead>
-              <tr>
-                <th>Person</th>
-                <th>Reports to</th>
-              </tr>
-            </thead>
-            <tbody>
-              {REPORTS_TO.map((row) => (
-                <tr key={row.person}>
-                  <td>{row.person}</td>
-                  <td>{row.reportsTo}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </section>
+          )}
 
-        <section className="crm-chart-card">
-          <header className="crm-chart-card__head">
-            <div>
-              <h2>Project access</h2>
-              <p>Which mandates each person may work (sample)</p>
-            </div>
-          </header>
-          <ul className="crm-admin-access">
-            {salesPeople.map((person) => (
-              <li key={person.id}>
-                <div>
-                  <strong>{person.name}</strong>
-                  <span>{person.roleLabel}</span>
-                </div>
-                <p>{person.projects.map((id) => projectName(id)).join(' · ')}</p>
-                <Link to={`/crm/team/${person.id}`} className="crm-admin-link">
-                  Open person
-                </Link>
-              </li>
-            ))}
-          </ul>
-          <p className="crm-admin-note">
-            Leadership grants project access here. Projects hub:{' '}
-            {SAMPLE_PROJECTS.map((p) => p.name).join(', ')}.
-          </p>
-        </section>
+          {section === 'people' && (
+            <div className="crm-settings-panel__body">
+              <h3 className="crm-settings-group">Reports-to</h3>
+              <p className="crm-settings-group__hint">Preview hierarchy until live roles ship.</p>
+              <ul className="crm-pref-list">
+                {REPORTS_TO.map((row) => (
+                  <li key={row.person} className="crm-pref">
+                    <div className="crm-pref__copy">
+                      <strong>{row.person}</strong>
+                      <span>Reports to</span>
+                    </div>
+                    <select className="crm-pref__control" disabled value={row.reportsTo} aria-label={`${row.person} reports to`}>
+                      <option>{row.reportsTo}</option>
+                    </select>
+                  </li>
+                ))}
+              </ul>
 
-        <section className="crm-chart-card">
-          <header className="crm-chart-card__head">
-            <div>
-              <h2>Leadership moves</h2>
-              <p>What CRM Admin / team lead can do (stub copy)</p>
+              <h3 className="crm-settings-group">Project access</h3>
+              <p className="crm-settings-group__hint">
+                Which mandates each person may work. Hub: {SAMPLE_PROJECTS.map((p) => p.name).join(', ')}.
+              </p>
+              <ul className="crm-pref-list">
+                {salesPeople.map((person) => (
+                  <li key={person.id} className="crm-pref">
+                    <div className="crm-pref__copy">
+                      <strong>{person.name}</strong>
+                      <span>{person.projects.map((id) => projectName(id)).join(' · ')}</span>
+                    </div>
+                    <Link to={`/crm/team/${person.id}`} className="crm-btn crm-btn--soft crm-btn--sm">
+                      Open person
+                    </Link>
+                  </li>
+                ))}
+              </ul>
             </div>
-          </header>
-          <ul className="crm-admin-moves">
-            {LEADERSHIP_MOVES.map((line) => (
-              <li key={line}>{line}</li>
-            ))}
-          </ul>
-          <div className="crm-admin-actions">
-            <button type="button" className="crm-btn crm-btn--soft" disabled>
-              Assign lead (later)
-            </button>
-            <button type="button" className="crm-btn crm-btn--soft" disabled>
-              Clear owner (later)
-            </button>
-            <button type="button" className="crm-btn crm-btn--soft" disabled>
-              Grant project (later)
-            </button>
-          </div>
-        </section>
+          )}
 
-        <section className="crm-chart-card">
-          <header className="crm-chart-card__head">
-            <div>
-              <h2>WhatsApp templates</h2>
-              <p>Desk campaign keys (sample status)</p>
+          {section === 'actions' && (
+            <div className="crm-settings-panel__body">
+              <p className="crm-settings-callout">
+                Stub controls for CRM Admin / team lead. Buttons stay off until APIs wire.
+              </p>
+              <ul className="crm-pref-list">
+                {LEADERSHIP_MOVES.map((row) => (
+                  <li key={row.title} className="crm-pref">
+                    <div className="crm-pref__copy">
+                      <strong>{row.title}</strong>
+                      <span>{row.detail}</span>
+                    </div>
+                    <button type="button" className="crm-btn crm-btn--soft crm-btn--sm" disabled>
+                      {row.action}
+                    </button>
+                  </li>
+                ))}
+              </ul>
             </div>
-          </header>
-          <table className="crm-admin-table">
-            <thead>
-              <tr>
-                <th>Template</th>
-                <th>Status</th>
-              </tr>
-            </thead>
-            <tbody>
-              {TEMPLATES.map((row) => (
-                <tr key={row.key}>
-                  <td>{row.label}</td>
-                  <td>
+          )}
+
+          {section === 'templates' && (
+            <div className="crm-settings-panel__body">
+              <ul className="crm-pref-list">
+                {TEMPLATES.map((row) => (
+                  <li key={row.key} className="crm-pref">
+                    <div className="crm-pref__copy">
+                      <strong>{row.label}</strong>
+                      <span className="crm-pref__key">{row.key}</span>
+                    </div>
                     <span
                       className={`crm-admin-status${
                         row.status === 'Live'
@@ -268,68 +286,72 @@ const CrmSettings: React.FC = () => {
                     >
                       {row.status}
                     </span>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </section>
-
-        <section className="crm-chart-card">
-          <header className="crm-chart-card__head">
-            <div>
-              <h2>Lost reasons</h2>
-              <p>Locked list for Booked / Lost (sample)</p>
+                  </li>
+                ))}
+              </ul>
             </div>
-          </header>
-          <ul className="crm-admin-chips">
-            {LOST_REASONS.map((reason) => (
-              <li key={reason}>
-                <span className="crm-admin-chip crm-admin-chip--muted">{reason}</span>
-              </li>
-            ))}
-          </ul>
-        </section>
+          )}
 
-        <section className="crm-chart-card crm-chart-card--wide">
-          <header className="crm-chart-card__head">
-            <div>
-              <h2>Team targets</h2>
-              <p>Calls / visits / bookings (sample). Live targets Day 107.</p>
+          {section === 'lost' && (
+            <div className="crm-settings-panel__body">
+              <p className="crm-settings-callout">
+                Locked list for Booked / Lost. Sales pick from these reasons only.
+              </p>
+              <ul className="crm-admin-chips crm-admin-chips--wrap">
+                {LOST_REASONS.map((reason) => (
+                  <li key={reason}>
+                    <span className="crm-admin-chip crm-admin-chip--muted">{reason}</span>
+                  </li>
+                ))}
+              </ul>
             </div>
-          </header>
-          <div className="crm-bullets">
-            {TEAM_TARGETS.map((row) => {
-              const p = pct(row.actual, row.target);
-              return (
-                <div key={row.label} className="crm-bullet">
-                  <div className="crm-bullet__meta">
-                    <span>
-                      {row.label} · {row.unit}
-                    </span>
-                    <strong>
-                      {row.actual}/{row.target}
-                    </strong>
-                  </div>
-                  <div className="crm-bullet__track" aria-hidden="true">
-                    <div
-                      className={`crm-bullet__fill${
-                        p >= 85 ? ' is-good' : p < 55 ? ' is-low' : ''
-                      }`}
-                      style={{ width: `${p}%` }}
-                    />
-                  </div>
-                  <p className="crm-bullet__pct">{p}% of target</p>
-                </div>
-              );
-            })}
-          </div>
-        </section>
+          )}
+
+          {section === 'targets' && (
+            <div className="crm-settings-panel__body">
+              <p className="crm-settings-callout">Sample preview. Live targets Day 107.</p>
+              <ul className="crm-pref-list">
+                {TEAM_TARGETS.map((row) => {
+                  const p = pct(row.actual, row.target);
+                  return (
+                    <li key={row.label} className="crm-pref crm-pref--stack">
+                      <div className="crm-pref__row">
+                        <div className="crm-pref__copy">
+                          <strong>
+                            {row.label}
+                            <span className="crm-pref__unit"> · {row.unit}</span>
+                          </strong>
+                          <span>
+                            {row.actual} / {row.target} ({p}%)
+                          </span>
+                        </div>
+                        <input
+                          className="crm-pref__control crm-pref__control--num"
+                          type="number"
+                          disabled
+                          value={row.target}
+                          aria-label={`${row.label} target`}
+                        />
+                      </div>
+                      <div className="crm-bullet__track" aria-hidden="true">
+                        <div
+                          className={`crm-bullet__fill${
+                            p >= 85 ? ' is-good' : p < 55 ? ' is-low' : ''
+                          }`}
+                          style={{ width: `${p}%` }}
+                        />
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          )}
+        </div>
       </div>
 
       <p className="crm-admin-foot">
-        Day 21 shell only. Assign, reports-to, and targets wire after Day 24 APIs. Ops People and
-        access stays at /users.
+        Preview settings only. Assign, reports-to, and targets wire with live APIs.
       </p>
     </div>
   );

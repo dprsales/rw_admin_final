@@ -227,8 +227,8 @@ const CrmLeads: React.FC = () => {
           <h1 className="crm-title">Lead list</h1>
           <p className="crm-sub">
             {ownOnly
-              ? 'Your leads only. Layout sample for Day 18. Live data wires on Day 24+.'
-              : 'Desk list for your scope. Layout sample for Day 18. Live data wires on Day 24+.'}
+              ? 'Your leads only. Preview layout until live data connects.'
+              : 'Desk list for your scope. Preview layout until live data connects.'}
           </p>
         </div>
         <div className="crm-hero__actions">
@@ -242,7 +242,7 @@ const CrmLeads: React.FC = () => {
       </div>
 
       <p className="crm-banner" role="note">
-        Sample list. {ownOnly ? 'Peer leads are hidden for salesperson.' : 'Includes sample peers for leadership layout.'}{' '}
+        Preview list. {ownOnly ? 'Peer leads stay hidden for salesperson.' : 'Includes peers for leadership layout.'}{' '}
         Columns: name, project, temperature, stage, source, next follow-up, lead age.
       </p>
 

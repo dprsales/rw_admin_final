@@ -4,6 +4,7 @@ import Cookies from 'js-cookie';
 import {
   CRM_ROLE_LABELS,
   crmHomeRoute,
+  isCrmLeadership,
   isCrmRole,
   stubCrmRoleFromUserType,
   type CrmRole,
@@ -17,11 +18,7 @@ function currentCrmRole(): CrmRole {
   return stubCrmRoleFromUserType(Cookies.get('user_type'));
 }
 
-function isLeadership(role: CrmRole) {
-  return role === 'sales_manager' || role === 'sales_team_lead' || role === 'crm_admin';
-}
-
-/** Day 20: person detail stub (role, projects, overdue, week log, open their My Day). */
+/** Person detail (role, projects, overdue, week log). Salesperson never lands here. */
 const CrmPersonDetail: React.FC = () => {
   const { personId } = useParams();
   const crmRole = currentCrmRole();
@@ -29,7 +26,7 @@ const CrmPersonDetail: React.FC = () => {
   const homeLabel = home.includes('dashboard') ? 'Dashboard' : 'My Day';
   const person = samplePerson(personId);
 
-  if (!isLeadership(crmRole)) {
+  if (!isCrmLeadership(crmRole)) {
     return <Navigate to="/crm" replace />;
   }
 
@@ -74,7 +71,7 @@ const CrmPersonDetail: React.FC = () => {
           </p>
           <h1 className="crm-title">{person.name}</h1>
           <p className="crm-sub">
-            {person.roleLabel} · sample desk view. Live “open someone’s day” wires on Days 52–53.
+            {person.roleLabel} · preview desk view. Live “open someone’s day” comes later.
           </p>
         </div>
         <div className="crm-hero__actions">

@@ -47,6 +47,19 @@ export interface HappeningHyderabadEnquiryRow {
   createdAt: string;
 }
 
+function asRecord(value: unknown): Record<string, unknown> {
+  return value && typeof value === 'object' && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : {};
+}
+
+function briefText(value: unknown): string {
+  if (value == null) return '';
+  if (typeof value === 'boolean') return value ? 'Yes' : 'No';
+  if (Array.isArray(value)) return value.filter(Boolean).join(', ');
+  return String(value).trim();
+}
+
 function briefBlock(detail: HappeningHyderabadEnquiryRow): string {
   const brief = detail.brief;
   if (!brief || !Object.keys(brief).length) return '';
@@ -55,6 +68,16 @@ function briefBlock(detail: HappeningHyderabadEnquiryRow): string {
   } catch {
     return '';
   }
+}
+
+function directorFields(detail: HappeningHyderabadEnquiryRow) {
+  const director = asRecord(detail.brief?.director);
+  return {
+    includeDirector: briefText(director.includeDirector) || 'No',
+    directorName: briefText(director.directorName),
+    directorDesignation: briefText(director.directorDesignation),
+    tagOnPost: briefText(director.tagOnPost),
+  };
 }
 
 const HappeningHyderabadEnquiriesPanel: React.FC = () => {
@@ -163,6 +186,24 @@ const HappeningHyderabadEnquiriesPanel: React.FC = () => {
               <Detail label="Promote" value={detail.promoteGoal} />
               <Detail label="Preferred month" value={detail.preferredMonth || '—'} />
               <Detail label="Message" value={detail.message || '—'} />
+              {(() => {
+                const director = directorFields(detail);
+                return (
+                  <>
+                    <Detail label="Director feature" value={director.includeDirector} />
+                    {director.directorName ? (
+                      <Detail label="Person to feature" value={director.directorName} />
+                    ) : null}
+                    {director.directorDesignation ? (
+                      <Detail label="Designation" value={director.directorDesignation} />
+                    ) : null}
+                    <Detail
+                      label="Whom to tag on the post"
+                      value={director.tagOnPost || '—'}
+                    />
+                  </>
+                );
+              })()}
               {briefBlock(detail) ? (
                 <Detail label="Requirement pack (JSON)" value={briefBlock(detail)} />
               ) : null}

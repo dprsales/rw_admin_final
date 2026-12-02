@@ -351,8 +351,112 @@ const collectStepErrors = (
 
 const errorMessage = (error: any): string => {
   const message = error?.response?.data?.message;
-  if (Array.isArray(message)) return message.join(' ');
+  if (Array.isArray(message)) {
+    const useful = message
+      .map((item) => String(item))
+      .filter((item) => !/\b(education|previousEmployment|references)\.\d+\./i.test(item));
+    if (!useful.length) {
+      return 'Please complete the required fields on this section, then try again.';
+    }
+    return useful.join('\n');
+  }
   return message || 'Something went wrong. Please try again.';
+};
+
+const rowHasEducation = (row: (typeof emptyForm)['education'][number]) =>
+  filled(row.qualification) ||
+  filled(row.institution) ||
+  filled(row.yearOfPassing) ||
+  filled(row.percentageOrCgpa) ||
+  filled(row.specialization);
+
+const rowHasEmployment = (row: (typeof emptyForm)['previousEmployment'][number]) =>
+  filled(row.companyName) ||
+  filled(row.designation) ||
+  filled(row.fromDate) ||
+  filled(row.toDate) ||
+  filled(row.lastCtc) ||
+  filled(row.reasonForLeaving) ||
+  filled(row.referenceName) ||
+  filled(row.referencePhone);
+
+const rowHasReference = (row: (typeof emptyForm)['references'][number]) =>
+  filled(row.name) ||
+  filled(row.relation) ||
+  filled(row.phone) ||
+  filled(row.email) ||
+  filled(row.organization) ||
+  filled(row.designation) ||
+  filled(row.address) ||
+  filled(row.yearsKnown);
+
+/**
+ * Step-aware draft payload:
+ * - only current-step completeness is gated in the UI
+ * - later list sections are omitted until that step (so step 1 never trips education errors)
+ * - blank placeholder rows are dropped
+ */
+const buildJoinSavePayload = (
+  form: typeof emptyForm,
+  options?: { completedStep?: number; activeStep?: number },
+) => {
+  const step =
+    typeof options?.activeStep === 'number'
+      ? options.activeStep
+      : typeof options?.completedStep === 'number'
+        ? options.completedStep
+        : 99;
+
+  const payload: Record<string, unknown> = {
+    phone: form.phone,
+    dateOfBirth: form.dateOfBirth || undefined,
+    gender: form.gender || undefined,
+    alternatePhone: form.alternatePhone || undefined,
+    fatherName: form.fatherName || undefined,
+    motherName: form.motherName || undefined,
+    maritalStatus: form.maritalStatus || undefined,
+    spouseName: form.spouseName || undefined,
+    bloodGroup: form.bloodGroup || undefined,
+    nationality: form.nationality || undefined,
+    currentCity: form.currentCity || undefined,
+    hometown: form.hometown || undefined,
+    languagesKnown: form.languagesKnown || undefined,
+    totalExperienceYears: form.totalExperienceYears || undefined,
+    noticePeriodDays: form.noticePeriodDays || undefined,
+    passportNumber: form.passportNumber || undefined,
+    drivingLicenseNumber: form.drivingLicenseNumber || undefined,
+    uanNumber: form.uanNumber || undefined,
+    pfNumber: form.pfNumber || undefined,
+    esiNumber: form.esiNumber || undefined,
+    linkedInUrl: form.linkedInUrl || undefined,
+    currentAddress: form.currentAddress || undefined,
+    permanentAddress: form.permanentAddress || undefined,
+    emergencyContactName: form.emergencyContactName || undefined,
+    emergencyContactPhone: form.emergencyContactPhone || undefined,
+    emergencyContactRelation: form.emergencyContactRelation || undefined,
+    isFresher: form.isFresher,
+    bankAccountHolderName: form.bankAccountHolderName || undefined,
+    bankName: form.bankName || undefined,
+    bankAccountNumber: form.bankAccountNumber || undefined,
+    bankIfsc: form.bankIfsc || undefined,
+    bankBranch: form.bankBranch || undefined,
+  };
+
+  const education = form.education.filter(rowHasEducation);
+  const previousEmployment = form.isFresher ? [] : form.previousEmployment.filter(rowHasEmployment);
+  const references = form.references.filter(rowHasReference);
+
+  if (step >= 2 || education.length) payload.education = education;
+  if (step >= 3 || form.isFresher || previousEmployment.length) {
+    payload.previousEmployment = previousEmployment;
+  }
+  if (step >= 4 || references.length) payload.references = references;
+
+  if (typeof options?.completedStep === 'number') {
+    payload.completedStep = options.completedStep;
+  }
+
+  return payload;
 };
 
 const OptionSelect = ({
@@ -955,10 +1059,13 @@ const Join: React.FC = () => {
 
   const saveForm = useMutation({
     mutationFn: (completedStep?: number) =>
-      saveJoinForm(accessToken, {
-        ...form,
-        ...(typeof completedStep === 'number' ? { completedStep } : {}),
-      }),
+      saveJoinForm(
+        accessToken,
+        buildJoinSavePayload(form, {
+          completedStep,
+          activeStep: typeof completedStep === 'number' ? completedStep : activeStep,
+        }) as Parameters<typeof saveJoinForm>[1],
+      ),
     onSuccess: (draft, completedStep) => {
       applyProgressDraft(draft);
       setStatusMessage(
@@ -1823,6 +1930,7 @@ const Join: React.FC = () => {
   const progressValue = (completedCount / STEPS.length) * 100;
 
   const goNextSection = async () => {
+    // Only the active section is gated. Later steps are never validated here.
     const errors = collectGateErrors(activeStep);
     if (Object.keys(errors).length) {
       setStepErrors(errors);
@@ -1847,8 +1955,8 @@ const Join: React.FC = () => {
         queryClient.invalidateQueries({ queryKey: ['join-readiness', accessToken] });
       }
       setActiveStep((step) => Math.min(STEPS.length - 1, step + 1));
-    } catch (error: any) {
-      toast.error(errorMessage(error));
+    } catch {
+      // saveForm.onError already shows a short toast; stay on this section
     } finally {
       setAdvancing(false);
     }

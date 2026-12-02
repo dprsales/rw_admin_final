@@ -4,6 +4,7 @@ import Cookies from 'js-cookie';
 import {
   CRM_ROLE_LABELS,
   crmHomeRoute,
+  isCrmLeadership,
   isCrmRole,
   stubCrmRoleFromUserType,
   type CrmRole,
@@ -17,17 +18,13 @@ function currentCrmRole(): CrmRole {
   return stubCrmRoleFromUserType(Cookies.get('user_type'));
 }
 
-function isLeadership(role: CrmRole) {
-  return role === 'sales_manager' || role === 'sales_team_lead' || role === 'crm_admin';
-}
-
-/** Day 20: Team list cards → person detail stubs. Salesperson never lands here. */
+/** Team list cards → person detail. Salesperson never lands here. */
 const CrmTeam: React.FC = () => {
   const crmRole = currentCrmRole();
   const home = crmHomeRoute(crmRole);
   const homeLabel = home.includes('dashboard') ? 'Dashboard' : 'My Day';
 
-  if (!isLeadership(crmRole)) {
+  if (!isCrmLeadership(crmRole)) {
     return <Navigate to="/crm" replace />;
   }
 
@@ -46,8 +43,8 @@ const CrmTeam: React.FC = () => {
           <p className="crm-kicker">Team · {CRM_ROLE_LABELS[crmRole]}</p>
           <h1 className="crm-title">People on your desk</h1>
           <p className="crm-sub">
-            Sample cards for Day 20. Open someone to see role, projects, overdue, and their week
-            log. Live hierarchy APIs come later.
+            Open someone to see role, projects, overdue, and their week log. Live hierarchy comes
+            later. Salespeople never see this screen.
           </p>
         </div>
         <Link to="/crm/dashboard" className="crm-btn crm-btn--ghost">

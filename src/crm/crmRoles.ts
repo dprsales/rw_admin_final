@@ -1,5 +1,5 @@
 /**
- * Day 15 stub CRM roles. Real crmRole / reportsTo APIs come later.
+ * Stub CRM roles until hierarchy APIs ship.
  * Presentation + home redirect only; API still uses user_type.
  */
 
@@ -32,7 +32,13 @@ export function isCrmRole(value: unknown): value is CrmRole {
   return typeof value === 'string' && (CRM_ROLES as readonly string[]).includes(value);
 }
 
-/** After CRM login, land on the role’s stub home. */
+/** Manager / team lead / CRM Admin seats (not salesperson). */
+export function isCrmLeadership(crmRole: unknown): boolean {
+  const role = isCrmRole(crmRole) ? crmRole : 'salesperson';
+  return role === 'sales_manager' || role === 'sales_team_lead' || role === 'crm_admin';
+}
+
+/** After CRM login, land on the role’s home. */
 export function crmHomeRoute(crmRole: unknown): string {
   const role = isCrmRole(crmRole) ? crmRole : 'salesperson';
   switch (role) {
@@ -61,7 +67,7 @@ export function crmHomeBlurb(crmRole: unknown): string {
   }
 }
 
-/** Day 16: which nav items each seat sees. No HR / payments on this desk. */
+/** Nav items each seat sees. No HR / payments on this desk. */
 export type CrmNavKey =
   | 'dashboard'
   | 'my_day'
@@ -85,4 +91,27 @@ export function crmNavKeysForRole(crmRole: unknown): CrmNavKey[] {
     default:
       return ['my_day', 'leads', 'pipeline'];
   }
+}
+
+/** Short sidebar / dock hints (role-aware where it matters). */
+export function crmNavHint(key: CrmNavKey, crmRole: unknown): string {
+  const role = isCrmRole(crmRole) ? crmRole : 'salesperson';
+  if (key === 'leads') {
+    return role === 'salesperson' ? 'My list' : 'Desk list';
+  }
+  if (key === 'dashboard') {
+    if (role === 'crm_admin') return 'Whole desk';
+    if (role === 'sales_manager') return 'Your lines';
+    return 'Team pulse';
+  }
+  const defaults: Record<CrmNavKey, string> = {
+    dashboard: 'Team pulse',
+    my_day: "Today's work",
+    leads: 'My list',
+    pipeline: 'By stage',
+    team: 'People',
+    projects: 'Mandates',
+    settings: 'CRM Admin',
+  };
+  return defaults[key];
 }

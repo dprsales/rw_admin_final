@@ -15,8 +15,11 @@ import {
   homeRoute,
 } from "../../utils/roles";
 import {
+  CRM_ROLE_LABELS,
+  CRM_ROLES,
   crmHomeRoute,
   stubCrmRoleFromUserType,
+  type CrmRole,
 } from "../../crm/crmRoles";
 import "./staff-auth.css";
 
@@ -30,10 +33,13 @@ const Login: React.FC = () => {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
+  const [crmSeat, setCrmSeat] = useState<"auto" | CrmRole>("auto");
   const [error, setError] = useState("");
   const rootRef = useRef<HTMLDivElement>(null);
   const cardRef = useRef<HTMLDivElement>(null);
   const bgRef = useRef<HTMLDivElement>(null);
+  const crmSeatRef = useRef(crmSeat);
+  crmSeatRef.current = crmSeat;
 
   useEffect(() => {
     if (!serviceParam) {
@@ -79,7 +85,11 @@ const Login: React.FC = () => {
           return;
         }
 
-        const crmRole = stubCrmRoleFromUserType(userType);
+        const seatPick = crmSeatRef.current;
+        const crmRole =
+          wantsCrm && seatPick !== "auto"
+            ? seatPick
+            : stubCrmRoleFromUserType(userType);
         Cookies.set("access_token", access_token);
         Cookies.set("user_type", userType);
         Cookies.set("user_name", user_profile.name);
@@ -222,11 +232,32 @@ const Login: React.FC = () => {
           <h1 className="rw-auth__title">{wantsCrm ? "Sales CRM" : "Ops Admin"}</h1>
           <p className="rw-auth__lede">
             {wantsCrm
-              ? "Sign in to your sales desk. My Day, leads, and Team."
+              ? "Sign in to your sales desk. My Day, leads, and Team. No HR or payments here."
               : "Sign in to company systems. Projects, people, and tools."}
           </p>
 
           <form onSubmit={onSubmit}>
+            {wantsCrm ? (
+              <div className="rw-auth__field">
+                <label className="rw-auth__label" htmlFor="login-crm-seat">
+                  Desk seat (preview until live roles)
+                </label>
+                <select
+                  id="login-crm-seat"
+                  className="rw-auth__input"
+                  value={crmSeat}
+                  onChange={(e) => setCrmSeat(e.target.value as "auto" | CrmRole)}
+                >
+                  <option value="auto">From account (auto)</option>
+                  {CRM_ROLES.map((role) => (
+                    <option key={role} value={role}>
+                      {CRM_ROLE_LABELS[role]}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            ) : null}
+
             <div className="rw-auth__field">
               <label className="rw-auth__label" htmlFor="login-email">
                 Email

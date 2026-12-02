@@ -311,7 +311,7 @@ const CrmLeadDetail: React.FC = () => {
         </nav>
         <CrmEmpty
           title="Lead not found"
-          hint="This sample id is not on the Day 19 list. Open a lead from the list or My Day."
+          hint="This preview id is not on the list. Open a lead from Leads or My Day."
           actionTo="/crm/leads"
           actionLabel="Back to leads"
         />
@@ -334,7 +334,7 @@ const CrmLeadDetail: React.FC = () => {
             <p className="crm-kicker">Role wall · {CRM_ROLE_LABELS[crmRole]}</p>
             <h1 className="crm-title">You cannot open this lead</h1>
             <p className="crm-sub">
-              Salespeople only see their own leads. Pasting another person’s lead id stays blocked (API will enforce this on Day 24+).
+              Salespeople only see their own leads. Pasting another person’s lead id stays blocked here and will stay blocked in the API.
             </p>
           </div>
           <Link to="/crm/leads" className="crm-btn">
@@ -425,7 +425,7 @@ const CrmLeadDetail: React.FC = () => {
       </div>
 
       <p className="crm-banner" role="note">
-        Day 19 layout sample. Call uses your phone dialer. No Outpero on this desk. Knowlarity bridge is Days 68–75.
+        Preview layout. Call uses your phone dialer. No Outpero on this desk. Knowlarity bridge comes later.
         Outcome save is local only until APIs wire.
       </p>
 
@@ -486,7 +486,7 @@ const CrmLeadDetail: React.FC = () => {
           <section className="crm-panel">
             <div className="crm-panel__head">Call outcome</div>
             <p className="crm-lead-copy">
-              After you finish the phone call, tap what happened. This is a stub save for Day 19.
+              After you finish the phone call, tap what happened. Preview save only until live APIs.
             </p>
             <div className="crm-outcome-grid" role="group" aria-label="Call outcome">
               {OUTCOMES.map((outcome) => (

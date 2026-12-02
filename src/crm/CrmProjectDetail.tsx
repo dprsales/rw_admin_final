@@ -4,6 +4,7 @@ import Cookies from 'js-cookie';
 import {
   CRM_ROLE_LABELS,
   crmHomeRoute,
+  isCrmLeadership,
   isCrmRole,
   stubCrmRoleFromUserType,
   type CrmRole,
@@ -17,11 +18,7 @@ function currentCrmRole(): CrmRole {
   return stubCrmRoleFromUserType(Cookies.get('user_type'));
 }
 
-function isLeadership(role: CrmRole) {
-  return role === 'sales_manager' || role === 'sales_team_lead' || role === 'crm_admin';
-}
-
-/** Day 20: project detail stub (people, stages, recent, unassigned). */
+/** Project detail (people, stages, recent, unassigned). Salesperson never lands here. */
 const CrmProjectDetail: React.FC = () => {
   const { projectId } = useParams();
   const crmRole = currentCrmRole();
@@ -29,7 +26,7 @@ const CrmProjectDetail: React.FC = () => {
   const homeLabel = home.includes('dashboard') ? 'Dashboard' : 'My Day';
   const project = sampleProject(projectId);
 
-  if (!isLeadership(crmRole)) {
+  if (!isCrmLeadership(crmRole)) {
     return <Navigate to="/crm" replace />;
   }
 
@@ -72,7 +69,7 @@ const CrmProjectDetail: React.FC = () => {
           <p className="crm-kicker">Project · {CRM_ROLE_LABELS[crmRole]}</p>
           <h1 className="crm-title">{project.name}</h1>
           <p className="crm-sub">
-            Sample mandate home. Live project pages land on Days 77–83.
+            Preview mandate home. Live project pages come after go-live wiring.
           </p>
         </div>
         <div className="crm-hero__actions">

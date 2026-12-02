@@ -7,15 +7,12 @@ import OpenInNewRoundedIcon from '@mui/icons-material/OpenInNewRounded';
 import {
   CRM_ROLE_LABELS,
   crmHomeBlurb,
+  isCrmLeadership,
   isCrmRole,
   stubCrmRoleFromUserType,
   type CrmRole,
 } from './crmRoles';
 import CrmEmpty from './CrmEmpty';
-
-function isLeadership(role: CrmRole) {
-  return role === 'sales_manager' || role === 'sales_team_lead' || role === 'crm_admin';
-}
 
 type Temp = 'hot' | 'warm' | 'cold';
 
@@ -231,16 +228,16 @@ const CrmHome: React.FC = () => {
           <p className="crm-kicker">My Day · {CRM_ROLE_LABELS[crmRole]}</p>
           <h1 className="crm-title">Today's desk</h1>
           <p className="crm-sub">
-            Hi {name}. {crmHomeBlurb(crmRole)} Sample rows below show the layout only.
+            Hi {name}. {crmHomeBlurb(crmRole)} Preview rows below show the layout only.
           </p>
         </div>
         <div className="crm-hero__actions">
-          {isLeadership(crmRole) && (
+          {isCrmLeadership(crmRole) && (
             <Link to="/crm/dashboard" className="crm-btn">
               Dashboard
             </Link>
           )}
-          <Link to="/crm/leads" className={isLeadership(crmRole) ? 'crm-btn crm-btn--ghost' : 'crm-btn'}>
+          <Link to="/crm/leads" className={isCrmLeadership(crmRole) ? 'crm-btn crm-btn--ghost' : 'crm-btn'}>
             Open leads
           </Link>
           <Link to="/crm/pipeline" className="crm-btn crm-btn--soft">
@@ -250,12 +247,12 @@ const CrmHome: React.FC = () => {
       </div>
 
       <p className="crm-banner" role="note">
-        Layout sample. Counts and names are not live data yet.
+        Preview layout. Counts and names are not live data yet.
       </p>
 
       {(crmRole === 'sales_manager' || crmRole === 'sales_team_lead') && (
         <div className="crm-panel" style={{ marginBottom: 16 }}>
-          <div className="crm-panel__head">Team strip · stub</div>
+          <div className="crm-panel__head">Team strip (preview)</div>
           <div className="crm-strip">
             <div className="crm-strip__cell">
               <strong>-</strong>

@@ -19,6 +19,7 @@ import {
 } from 'recharts';
 import {
   CRM_ROLE_LABELS,
+  isCrmLeadership,
   isCrmRole,
   stubCrmRoleFromUserType,
   type CrmRole,
@@ -127,16 +128,12 @@ function currentCrmRole(): CrmRole {
   return stubCrmRoleFromUserType(Cookies.get('user_type'));
 }
 
-function isLeadership(role: CrmRole) {
-  return role === 'sales_manager' || role === 'sales_team_lead' || role === 'crm_admin';
-}
-
 function pct(actual: number, target: number) {
   return Math.min(100, Math.round((actual / target) * 100));
 }
 
 /**
- * Leadership command centre (sample data).
+ * Leadership command centre (preview data).
  * Managers, team leads, and CRM Admin see desk-wide pulse before APIs land.
  */
 const CrmDashboard: React.FC = () => {
@@ -149,7 +146,7 @@ const CrmDashboard: React.FC = () => {
     return 'Your team overview';
   }, [crmRole]);
 
-  if (!isLeadership(crmRole)) {
+  if (!isCrmLeadership(crmRole)) {
     return <Navigate to="/crm" replace />;
   }
 

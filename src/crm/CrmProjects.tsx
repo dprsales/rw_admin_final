@@ -4,6 +4,7 @@ import Cookies from 'js-cookie';
 import {
   CRM_ROLE_LABELS,
   crmHomeRoute,
+  isCrmLeadership,
   isCrmRole,
   stubCrmRoleFromUserType,
   type CrmRole,
@@ -17,17 +18,13 @@ function currentCrmRole(): CrmRole {
   return stubCrmRoleFromUserType(Cookies.get('user_type'));
 }
 
-function isLeadership(role: CrmRole) {
-  return role === 'sales_manager' || role === 'sales_team_lead' || role === 'crm_admin';
-}
-
-/** Day 20: Projects list cards → project detail stubs. Salesperson never lands here. */
+/** Projects list cards → project detail. Salesperson never lands here. */
 const CrmProjects: React.FC = () => {
   const crmRole = currentCrmRole();
   const home = crmHomeRoute(crmRole);
   const homeLabel = home.includes('dashboard') ? 'Dashboard' : 'My Day';
 
-  if (!isLeadership(crmRole)) {
+  if (!isCrmLeadership(crmRole)) {
     return <Navigate to="/crm" replace />;
   }
 
@@ -46,8 +43,8 @@ const CrmProjects: React.FC = () => {
           <p className="crm-kicker">Projects · {CRM_ROLE_LABELS[crmRole]}</p>
           <h1 className="crm-title">Mandates in play</h1>
           <p className="crm-sub">
-            Sample cards for Day 20. Open a project for who is assigned, stage counts, recent work,
-            and unassigned. Live project home is Days 77+.
+            Open a project for who is assigned, stage counts, recent work, and unassigned.
+            Salespeople never see this screen.
           </p>
         </div>
         <Link to="/crm/dashboard" className="crm-btn crm-btn--ghost">

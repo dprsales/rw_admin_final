@@ -11,6 +11,7 @@ import AllProjects from "../Pages/AllProjects/ProjectsPage";
 import ProjectDetails from "../Pages/AllProjects/ProjectDetails/ProjectDetailsPage";
 import Leads from "../Pages/Leads/LeadsPage";
 import Applications from "../Pages/Applications/Applications";
+import ApplicationDetail from "../Pages/Applications/ApplicationDetail";
 import ChannelPartners from "../Pages/ChannelPartners/ChannelPartners";
 import ServiceBriefs from "../Pages/ServiceBriefs/ServiceBriefs";
 import Vendors, { VendorFormPage } from "../Pages/Vendors/Vendors";
@@ -150,7 +151,7 @@ const router = createBrowserRouter([
         element: (
           <CrmStubPage
             title="Pipeline"
-            blurb="Stage columns from New Lead to Booked. Shell route is live; board layout comes later."
+            blurb="Stage columns from New Lead to Booked. Route is ready; the board layout fills in after live leads connect."
           />
         ),
       },
@@ -188,6 +189,10 @@ const router = createBrowserRouter([
       {
         path: "/applications",
         element: <ProtectedRoute allow="/applications" component={<Applications />} />,
+      },
+      {
+        path: "/applications/:id",
+        element: <ProtectedRoute allow="/applications" component={<ApplicationDetail />} />,
       },
       {
         path: "/channel-partners",
