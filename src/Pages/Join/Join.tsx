@@ -80,6 +80,7 @@ const fieldSx = {
   '& .MuiOutlinedInput-root': {
     bgcolor: tokens.input,
     borderRadius: 1.5,
+    minHeight: { xs: 48, md: 44 },
     transition: 'box-shadow 180ms ease, border-color 180ms ease',
     '& fieldset': { borderColor: JOIN.border },
     '&:hover fieldset': { borderColor: tokens.border },
@@ -88,12 +89,23 @@ const fieldSx = {
     },
     '&.Mui-focused fieldset': { borderColor: JOIN.primary, borderWidth: 1.5 },
   },
+  '& .MuiInputBase-input': {
+    py: { xs: 1.35, md: 1.15 },
+  },
+  '& .MuiFormHelperText-root': {
+    mx: 0.5,
+    mt: 0.75,
+    mb: 0,
+    lineHeight: 1.35,
+  },
   '& .MuiInputLabel-root.Mui-focused': { color: JOIN.primary },
 };
 
+const fieldGridSpacing = { xs: 2.25, sm: 2 } as const;
+
 const cardSx = {
-  p: { xs: 2.5, md: 3 },
-  borderRadius: 2.5,
+  p: { xs: 2, sm: 2.5, md: 3 },
+  borderRadius: { xs: 2, md: 2.5 },
   border: `1px solid ${JOIN.border}`,
   boxShadow: '0 10px 30px rgba(0, 0, 0, 0.4)',
   bgcolor: JOIN.card,
@@ -522,9 +534,7 @@ const rowHasEmployment = (row: (typeof emptyForm)['previousEmployment'][number])
   filled(row.companyName) ||
   filled(row.designation) ||
   filled(row.fromDate) ||
-  filled(row.toDate) ||
-  filled(row.referenceName) ||
-  filled(row.referencePhone);
+  filled(row.toDate);
 
 const rowHasReference = (row: (typeof emptyForm)['references'][number]) =>
   filled(row.name) ||
@@ -628,6 +638,7 @@ const OptionSelect = ({
       label={label}
       value={value || ''}
       onChange={(event) => onChange(String(event.target.value))}
+      sx={{ minHeight: { xs: 48, md: 44 } }}
     >
       <MenuItem value="">
         <em>Select</em>
@@ -641,7 +652,7 @@ const OptionSelect = ({
     {helperText ? (
       <Typography
         variant="caption"
-        sx={{ mt: 0.75, ml: 1.75, color: error ? 'error.main' : 'text.secondary' }}
+        sx={{ mt: 0.75, mx: 0.5, color: error ? 'error.main' : 'text.secondary', lineHeight: 1.35 }}
       >
         {helperText}
       </Typography>
@@ -668,7 +679,7 @@ const RepeatCard = ({
   <Paper
     elevation={0}
     sx={{
-      p: 2.25,
+      p: { xs: 1.75, sm: 2.25 },
       borderRadius: 2,
       border: `1px solid ${JOIN.border}`,
       bgcolor: tokens.panelAlt,
@@ -676,7 +687,7 @@ const RepeatCard = ({
   >
     <Typography
       variant="subtitle2"
-      sx={{ fontWeight: 700, color: JOIN.ink, mb: 1.75, letterSpacing: 0.2 }}
+      sx={{ fontWeight: 700, color: JOIN.ink, mb: { xs: 1.5, sm: 1.75 }, letterSpacing: 0.2 }}
     >
       {title}
     </Typography>
@@ -689,7 +700,8 @@ const PrimaryButtonSx = {
   textTransform: 'none' as const,
   fontWeight: 700,
   px: 2.5,
-  py: 1.1,
+  py: { xs: 1.35, md: 1.1 },
+  minHeight: { xs: 48, md: 44 },
   bgcolor: JOIN.primary,
   color: tokens.black,
   boxShadow: 'none',
@@ -702,7 +714,8 @@ const OutlineButtonSx = {
   textTransform: 'none' as const,
   fontWeight: 600,
   px: 2.25,
-  py: 1.05,
+  py: { xs: 1.25, md: 1.05 },
+  minHeight: { xs: 48, md: 44 },
   borderColor: JOIN.border,
   color: JOIN.ink,
   '&:hover': { borderColor: JOIN.primary, bgcolor: JOIN.primarySoft },
@@ -777,6 +790,14 @@ const DocumentPreviewCard = ({
   }, [accessToken, doc.documentType, doc.version, doc.status, doc.mimeType, hasFile]);
 
   const locked = doc.status === 'Locked' || doc.status === 'Approved';
+  const isOptional = !doc.required;
+  const statusLabel = needsReupload
+    ? 'Re-upload Required'
+    : hasFile
+      ? doc.status
+      : isOptional
+        ? 'Optional'
+        : 'Required';
   const chipColor =
     doc.status === 'Approved' || doc.status === 'Locked'
       ? 'success'
@@ -784,7 +805,9 @@ const DocumentPreviewCard = ({
         ? 'warning'
         : hasFile
           ? 'info'
-          : 'default';
+          : isOptional
+            ? 'default'
+            : 'warning';
 
   return (
     <Paper
@@ -869,19 +892,16 @@ const DocumentPreviewCard = ({
           <Box>
             <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap" useFlexGap>
               <Typography fontWeight={700}>{doc.label}</Typography>
-              <Chip
-                size="small"
-                color={chipColor}
-                label={needsReupload ? 'Re-upload Required' : hasFile ? doc.status : 'Missing'}
-                role="status"
-              />
+              <Chip size="small" color={chipColor} label={statusLabel} role="status" />
             </Stack>
             <Typography variant="body2" color="text.secondary" mt={0.5}>
               {hasFile
                 ? `${doc.originalFileName || 'Uploaded file'}${doc.version ? ` · v${doc.version}` : ''}`
                 : needsReupload
                   ? 'Previous file removed. Upload a new file.'
-                  : 'PDF, JPG, or PNG up to 5 MB'}
+                  : isOptional
+                    ? 'Optional. PDF, JPG, or PNG up to 5 MB'
+                    : 'PDF, JPG, or PNG up to 5 MB'}
             </Typography>
             {needsReupload && doc.rejectionReason && (
               <Alert severity="warning" sx={{ mt: 1 }} role="alert">
@@ -1392,9 +1412,9 @@ const Join: React.FC = () => {
   const renderStep = () => {
     if (activeStep === 0) {
       return (
-        <Stack spacing={2}>
+        <Stack spacing={{ xs: 2, sm: 2.25 }}>
           <StepIssuesAlert />
-          <Grid container spacing={2}>
+          <Grid container spacing={fieldGridSpacing}>
             <Grid item xs={12} sm={6}><Field label="Phone" value={form.phone} onChange={(e) => setField('phone', e.target.value)} required error={fieldError('phone')} helperText={fieldHelper('phone')} /></Grid>
             <Grid item xs={12} sm={6}><Field label="Alternate phone" value={form.alternatePhone} onChange={(e) => setField('alternatePhone', e.target.value)} helperText="Optional" /></Grid>
             <Grid item xs={12} sm={6}><Field label="Date of birth" type="date" value={form.dateOfBirth} onChange={(e) => setField('dateOfBirth', e.target.value)} InputLabelProps={{ shrink: true }} required error={fieldError('dateOfBirth')} helperText={fieldHelper('dateOfBirth')} /></Grid>
@@ -1420,9 +1440,9 @@ const Join: React.FC = () => {
 
     if (activeStep === 1) {
       return (
-        <Stack spacing={2}>
+        <Stack spacing={{ xs: 2, sm: 2.25 }}>
           <StepIssuesAlert />
-          <Grid container spacing={2}>
+          <Grid container spacing={fieldGridSpacing}>
             <Grid item xs={12} sm={6}><Field label="Total experience (years)" value={form.totalExperienceYears} onChange={(e) => setField('totalExperienceYears', e.target.value)} inputProps={{ inputMode: 'decimal' }} required error={fieldError('totalExperienceYears')} helperText={fieldHelper('totalExperienceYears', 'Use 0 if fresher')} /></Grid>
             <Grid item xs={12}><Field label="LinkedIn URL" value={form.linkedInUrl} onChange={(e) => setField('linkedInUrl', e.target.value)} helperText="Optional" /></Grid>
             <Grid item xs={12} sm={6}><Field label="Passport number" value={form.passportNumber} onChange={(e) => setField('passportNumber', e.target.value)} helperText="Optional" /></Grid>
@@ -1437,7 +1457,7 @@ const Join: React.FC = () => {
 
     if (activeStep === 2) {
       return (
-        <Stack spacing={2}>
+        <Stack spacing={{ xs: 2, sm: 2.25 }}>
           <StepIssuesAlert />
           {stepErrors.education ? (
             <Alert severity="warning" variant="outlined" sx={{ borderRadius: 2 }}>
@@ -1447,7 +1467,7 @@ const Join: React.FC = () => {
           {form.education.map((row, index) => (
             <RepeatCard key={`edu-${index}`} title={`Qualification ${index + 1}`}>
               <Stack spacing={2}>
-                <Grid container spacing={2}>
+                <Grid container spacing={fieldGridSpacing}>
                   <Grid item xs={12} sm={6}>
                     <OptionSelect
                       label="Degree / qualification"
@@ -1479,7 +1499,7 @@ const Join: React.FC = () => {
 
     if (activeStep === 3) {
       return (
-        <Stack spacing={2}>
+        <Stack spacing={{ xs: 2, sm: 2.25 }}>
           <StepIssuesAlert />
           {stepErrors.previousEmployment ? (
             <Alert severity="warning" variant="outlined" sx={{ borderRadius: 2 }}>
@@ -1501,13 +1521,11 @@ const Join: React.FC = () => {
                   title={index === 0 ? 'Most recent employer' : `Earlier employer ${index}`}
                 >
                   <Stack spacing={2}>
-                    <Grid container spacing={2}>
+                    <Grid container spacing={fieldGridSpacing}>
                       <Grid item xs={12} sm={6}><Field label="Company name" value={row.companyName} onChange={(e) => updateEmployment(index, 'companyName', e.target.value)} required /></Grid>
                       <Grid item xs={12} sm={6}><Field label="Designation" value={row.designation} onChange={(e) => updateEmployment(index, 'designation', e.target.value)} required /></Grid>
                       <Grid item xs={12} sm={6}><Field label="From" type="month" value={row.fromDate} onChange={(e) => updateEmployment(index, 'fromDate', e.target.value)} InputLabelProps={{ shrink: true }} required /></Grid>
                       <Grid item xs={12} sm={6}><Field label="To" type="month" value={row.toDate} onChange={(e) => updateEmployment(index, 'toDate', e.target.value)} InputLabelProps={{ shrink: true }} required /></Grid>
-                      <Grid item xs={12} sm={6}><Field label="Manager / reference name" value={row.referenceName} onChange={(e) => updateEmployment(index, 'referenceName', e.target.value)} helperText="Optional" /></Grid>
-                      <Grid item xs={12} sm={6}><Field label="Manager / reference phone" value={row.referencePhone} onChange={(e) => updateEmployment(index, 'referencePhone', e.target.value)} helperText="Optional" /></Grid>
                     </Grid>
                     {form.previousEmployment.length > 1 && (
                       <Button sx={OutlineButtonSx} onClick={() => setForm((c) => ({ ...c, previousEmployment: c.previousEmployment.filter((_, i) => i !== index) }))}>
@@ -1528,7 +1546,7 @@ const Join: React.FC = () => {
 
     if (activeStep === 4) {
       return (
-        <Stack spacing={2}>
+        <Stack spacing={{ xs: 2, sm: 2.25 }}>
           <StepIssuesAlert />
           {stepErrors.references ? (
             <Alert severity="warning" variant="outlined" sx={{ borderRadius: 2 }}>
@@ -1542,7 +1560,7 @@ const Join: React.FC = () => {
           {form.references.map((row, index) => (
             <RepeatCard key={`ref-${index}`} title={`Professional reference ${index + 1}`}>
               <Stack spacing={2}>
-                <Grid container spacing={2}>
+                <Grid container spacing={fieldGridSpacing}>
                   <Grid item xs={12} sm={6}><Field label="Full name" value={row.name} onChange={(e) => updateReference(index, 'name', e.target.value)} helperText="Optional" /></Grid>
                   <Grid item xs={12} sm={6}>
                     <OptionSelect
@@ -1576,9 +1594,9 @@ const Join: React.FC = () => {
 
     if (activeStep === 5) {
       return (
-        <Stack spacing={2}>
+        <Stack spacing={{ xs: 2, sm: 2.25 }}>
           <StepIssuesAlert />
-          <Grid container spacing={2}>
+          <Grid container spacing={fieldGridSpacing}>
             <Grid item xs={12} sm={6}><Field label="Account holder name" value={form.bankAccountHolderName} onChange={(e) => setField('bankAccountHolderName', e.target.value)} required error={fieldError('bankAccountHolderName')} helperText={fieldHelper('bankAccountHolderName')} /></Grid>
             <Grid item xs={12} sm={6}><Field label="Bank name" value={form.bankName} onChange={(e) => setField('bankName', e.target.value)} required error={fieldError('bankName')} helperText={fieldHelper('bankName')} /></Grid>
             <Grid item xs={12} sm={6}><Field label="Account number" value={form.bankAccountNumber} onChange={(e) => setField('bankAccountNumber', e.target.value)} required error={fieldError('bankAccountNumber')} helperText={fieldHelper('bankAccountNumber')} /></Grid>
@@ -1610,9 +1628,10 @@ const Join: React.FC = () => {
       return (
         <Stack spacing={2}>
           <Typography variant="body2" color="text.secondary">
-            Upload PDF, JPG, or PNG files up to 5 MB. Include relieving letter and experience letter
-            if you have prior work experience; fresher hires can skip those. Your NDNC signature is
-            collected on the next NDNC step.
+            Upload PDF, JPG, or PNG files up to 5 MB. Required items must be uploaded to continue.
+            Bank proof can be a cancelled cheque, passbook first page, or bank statement. Resume is
+            optional. Relieving and experience letters are needed only if you are not a fresher.
+            NDNC signature is collected on the next step.
           </Typography>
           {checklist && (
             <Typography variant="body2" fontWeight={600} role="status" aria-atomic="true">
@@ -2150,17 +2169,18 @@ const Join: React.FC = () => {
         bgcolor: JOIN.bg,
         backgroundImage:
           `radial-gradient(ellipse at top, ${tokens.goldSoft}, transparent 55%), linear-gradient(180deg, ${tokens.bg} 0%, ${tokens.panel} 100%)`,
-        px: { xs: 1.5, md: 4 },
-        py: { xs: 3, md: 6 },
+        px: { xs: 2, sm: 2.5, md: 4 },
+        py: { xs: 2, sm: 3, md: 6 },
+        pb: { xs: 4, md: 6 },
       }}
     >
-      <Box sx={{ maxWidth: 920, mx: 'auto' }}>
+      <Box sx={{ maxWidth: 920, mx: 'auto', width: '100%' }}>
         <Stack
           direction="row"
           spacing={1.5}
           alignItems="center"
           justifyContent="space-between"
-          mb={2.5}
+          mb={{ xs: 2, md: 2.5 }}
           flexWrap="wrap"
           useFlexGap
         >
@@ -2208,12 +2228,23 @@ const Join: React.FC = () => {
           )}
 
           {token && !isPending && data?.valid && (
-            <Stack spacing={3}>
+            <Stack spacing={{ xs: 2, md: 3 }}>
               <Box>
-                <Typography variant="h5" sx={{ fontWeight: 800, color: JOIN.ink, letterSpacing: '-0.01em' }}>
+                <Typography
+                  variant="h5"
+                  sx={{
+                    fontWeight: 800,
+                    color: JOIN.ink,
+                    letterSpacing: '-0.01em',
+                    fontSize: { xs: '1.35rem', md: '1.5rem' },
+                  }}
+                >
                   Hello, {data.firstName}
                 </Typography>
-                <Typography variant="body2" sx={{ color: JOIN.muted, mt: 0.75, maxWidth: 62 * 8 }}>
+                <Typography
+                  variant="body2"
+                  sx={{ color: JOIN.muted, mt: 0.75, maxWidth: 62 * 8, lineHeight: 1.5 }}
+                >
                   Complete each section carefully. Your answers stay on this phone or laptop if you
                   refresh. Use Start fresh only if you want a blank form.
                 </Typography>
@@ -2285,7 +2316,13 @@ const Join: React.FC = () => {
                   <Alert
                     icon={<VerifiedOutlinedIcon fontSize="inherit" />}
                     severity="success"
-                    sx={{ borderRadius: 2, bgcolor: tokens.successSoft, border: `1px solid ${tokens.success}` }}
+                    sx={{
+                      borderRadius: 2,
+                      bgcolor: tokens.successSoft,
+                      border: `1px solid ${tokens.success}`,
+                      py: { xs: 0.75, md: 1 },
+                      '& .MuiAlert-message': { lineHeight: 1.45 },
+                    }}
                   >
                     Email verified. Your typing is kept on this device if you refresh or lose
                     internet. Use Save draft to store it on our side too.
@@ -2296,7 +2333,7 @@ const Join: React.FC = () => {
                       <CircularProgress size={24} sx={{ color: JOIN.primary }} />
                     </Stack>
                   ) : (
-                    <Stack spacing={3}>
+                    <Stack spacing={{ xs: 2, md: 3 }}>
                       <Box>
                         <Stack
                           direction="row"
@@ -2394,28 +2431,39 @@ const Join: React.FC = () => {
 
                       <Divider sx={{ borderColor: JOIN.border }} />
 
-                      <Box sx={{ pb: 1 }}>
-                        <Typography variant="h6" sx={{ fontWeight: 800, color: JOIN.ink, mb: 0.5 }}>
+                      <Box sx={{ pb: { xs: 0.5, md: 1 } }}>
+                        <Typography
+                          variant="h6"
+                          sx={{
+                            fontWeight: 800,
+                            color: JOIN.ink,
+                            mb: 0.5,
+                            display: { xs: 'none', md: 'block' },
+                          }}
+                        >
                           {STEPS[activeStep]}
                         </Typography>
-                        <Typography variant="body2" sx={{ color: JOIN.muted, mb: 2.5 }}>
+                        <Typography
+                          variant="body2"
+                          sx={{ color: JOIN.muted, mb: { xs: 2, md: 2.5 }, lineHeight: 1.5 }}
+                        >
                           {STEP_HELP[STEPS[activeStep]]}
                         </Typography>
                         {renderStep()}
                       </Box>
 
-                      <Divider sx={{ borderColor: JOIN.border, my: 0.5 }} />
+                      <Divider sx={{ borderColor: JOIN.border, my: { xs: 0.25, md: 0.5 } }} />
 
                       <Box
                         sx={{
                           width: '100%',
-                          pt: 1,
-                          pb: 0.5,
+                          pt: { xs: 0.5, md: 1 },
+                          pb: { xs: 0.5, md: 0.5 },
                         }}
                       >
                         <Stack
                           direction={{ xs: 'column', sm: 'row' }}
-                          spacing={1.5}
+                          spacing={{ xs: 1.25, sm: 1.5 }}
                           justifyContent="space-between"
                           alignItems={{ xs: 'stretch', sm: 'center' }}
                         >

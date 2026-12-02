@@ -312,7 +312,7 @@ const HrDocumentRow = ({
         >
           {!hasFile && (
             <Typography variant="caption" color="text.secondary">
-              Missing
+              {doc.required ? 'Missing' : 'Optional'}
             </Typography>
           )}
           {hasFile && previewUrl && isImageMime(previewMime) && (
@@ -332,7 +332,15 @@ const HrDocumentRow = ({
         <Stack spacing={1} flex={1}>
           <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap" useFlexGap>
             <Typography fontWeight={700}>{doc.label}</Typography>
-            <Chip size="small" color={statusChipColor(doc.status)} label={doc.status} />
+            <Chip
+              size="small"
+              color={
+                doc.status === 'Missing' && !doc.required
+                  ? 'default'
+                  : statusChipColor(doc.status)
+              }
+              label={doc.status === 'Missing' && !doc.required ? 'Optional' : doc.status}
+            />
           </Stack>
           <Typography variant="body2" color="text.secondary">
             {hasFile
