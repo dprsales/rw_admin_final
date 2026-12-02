@@ -113,6 +113,7 @@ const cardSx = {
 };
 
 const STEPS = [
+  'Start',
   'Personal',
   'Professional',
   'Education',
@@ -123,17 +124,22 @@ const STEPS = [
   'Policies',
   'NDNC',
   'Review',
-];
+] as const;
+
+type JoinStepLabel = (typeof STEPS)[number];
+
+/** Work history and professional references are for experienced joiners only. */
+const FRESHER_HIDDEN_STEPS: JoinStepLabel[] = ['Work history', 'References'];
 
 const NDNC_POLICY_ID = 'confidentiality_ndnc';
 const NDNC_SIGNATURE_TYPE = 'ndnc_signature';
 
 const STEP_HELP: Record<string, string> = {
+  Start: 'Tell us if you are joining as a fresher or with prior work experience.',
   Personal: 'Your contact and family details for the joining record.',
-  Professional: 'Experience and ID numbers used for onboarding checks.',
+  Professional: 'IDs and links used for onboarding checks.',
   Education: 'Add every relevant qualification, starting with the highest.',
-  'Work history':
-    'List previous jobs from latest to oldest, or mark yourself as a fresher.',
+  'Work history': 'List previous jobs from latest to oldest.',
   References: 'Optional. Add a manager or HR contact if you have one. You can skip this section.',
   Bank: 'Salary account details. Double-check IFSC and account number.',
   Documents: 'Upload clear PDF or image files. Preview before you finish.',
@@ -141,6 +147,14 @@ const STEP_HELP: Record<string, string> = {
   NDNC:
     'Read the NDNC and confidentiality rules, accept them, upload your signature, then confirm the joining declaration.',
   Review: 'Check that form, documents, and policies are complete, then submit your onboarding once.',
+};
+
+const stepsForCareer = (careerStage: '' | 'fresher' | 'experienced'): JoinStepLabel[] => {
+  if (!careerStage) return ['Start'];
+  if (careerStage === 'fresher') {
+    return STEPS.filter((label) => !FRESHER_HIDDEN_STEPS.includes(label));
+  }
+  return [...STEPS];
 };
 
 const FORM_ISSUE_LABELS: Record<string, string> = {
@@ -163,7 +177,8 @@ const FORM_ISSUE_LABELS: Record<string, string> = {
   emergencyContactRelation: 'Emergency relation',
   totalExperienceYears: 'Total experience',
   education: 'Education with year and marks',
-  previousEmployment: 'Work history from latest to oldest, or mark fresher',
+  careerStage: 'Fresher or experienced',
+  previousEmployment: 'Work history from latest to oldest',
   bankAccountHolderName: 'Bank account holder name',
   bankName: 'Bank name',
   bankAccountNumber: 'Bank account number',
@@ -251,6 +266,8 @@ const emptyForm = {
   emergencyContactPhone: '',
   emergencyContactRelation: '',
   education: [emptyEducation()],
+  /** Local UI path. Maps to isFresher when saving. Empty until Start step is chosen. */
+  careerStage: '' as '' | 'fresher' | 'experienced',
   isFresher: false,
   previousEmployment: [emptyEmployment()],
   references: [emptyReference()],
@@ -268,7 +285,7 @@ type JoinLocalDraft = {
   completedSteps: number[];
 };
 
-const joinLocalKey = (inviteToken: string) => `rw_join_local_draft_v1:${inviteToken}`;
+const joinLocalKey = (inviteToken: string) => `rw_join_local_draft_v2:${inviteToken}`;
 
 const readJoinLocalDraft = (inviteToken: string): JoinLocalDraft | null => {
   if (!inviteToken || typeof localStorage === 'undefined') return null;
@@ -335,6 +352,7 @@ const mapServerDraftToForm = (draft: JoinFormDraft): typeof emptyForm => ({
   emergencyContactPhone: draft.emergencyContactPhone || '',
   emergencyContactRelation: draft.emergencyContactRelation || '',
   education: draft.education?.length ? draft.education : [emptyEducation()],
+  careerStage: '' as '' | 'fresher' | 'experienced',
   isFresher: Boolean(draft.isFresher),
   previousEmployment: draft.previousEmployment?.length
     ? draft.previousEmployment
@@ -347,6 +365,38 @@ const mapServerDraftToForm = (draft: JoinFormDraft): typeof emptyForm => ({
   bankBranch: draft.bankBranch || '',
 });
 
+const filled = (value?: string | boolean | null) => Boolean(String(value ?? '').trim());
+
+const inferCareerStage = (
+  draft: Pick<typeof emptyForm, 'isFresher' | 'totalExperienceYears' | 'previousEmployment' | 'careerStage'>,
+): '' | 'fresher' | 'experienced' => {
+  if (draft.careerStage === 'fresher' || draft.careerStage === 'experienced') return draft.careerStage;
+  if (draft.isFresher) return 'fresher';
+  const exp = Number(String(draft.totalExperienceYears || '').trim());
+  if (Number.isFinite(exp) && exp > 0) return 'experienced';
+  if (
+    draft.previousEmployment.some(
+      (row) =>
+        filled(row.companyName) ||
+        filled(row.designation) ||
+        filled(row.fromDate) ||
+        filled(row.toDate),
+    )
+  ) {
+    return 'experienced';
+  }
+  return '';
+};
+
+const withCareerStage = (form: typeof emptyForm): typeof emptyForm => {
+  const careerStage = inferCareerStage(form);
+  return {
+    ...form,
+    careerStage,
+    isFresher: careerStage === 'fresher',
+  };
+};
+
 const formLooksFilled = (form: typeof emptyForm) => {
   const scalars = Object.entries(form).filter(
     ([key, value]) =>
@@ -354,10 +404,11 @@ const formLooksFilled = (form: typeof emptyForm) => {
       key !== 'previousEmployment' &&
       key !== 'references' &&
       key !== 'isFresher' &&
+      key !== 'careerStage' &&
       key !== 'nationality',
   );
   if (scalars.some(([, value]) => filled(String(value ?? '')))) return true;
-  if (form.isFresher) return true;
+  if (form.careerStage || form.isFresher) return true;
   if (form.education.some((row) => Object.values(row).some((value) => filled(value)))) return true;
   if (form.previousEmployment.some((row) => Object.values(row).some((value) => filled(value)))) {
     return true;
@@ -365,8 +416,6 @@ const formLooksFilled = (form: typeof emptyForm) => {
   if (form.references.some((row) => Object.values(row).some((value) => filled(value)))) return true;
   return false;
 };
-
-const filled = (value?: string | boolean | null) => Boolean(String(value ?? '').trim());
 
 /** Short labels for missing-field summaries (employee-facing). */
 const FIELD_LABELS: Record<string, string> = {
@@ -447,6 +496,13 @@ const collectStepErrors = (
   };
 
   if (stepIndex === 0) {
+    need(
+      'careerStage',
+      form.careerStage === 'fresher' || form.careerStage === 'experienced',
+      'Choose fresher or experienced to continue.',
+    );
+  }
+  if (stepIndex === 1) {
     need('phone', filled(form.phone));
     need('dateOfBirth', filled(form.dateOfBirth));
     need('gender', filled(form.gender));
@@ -465,10 +521,10 @@ const collectStepErrors = (
     need('emergencyContactPhone', filled(form.emergencyContactPhone));
     need('emergencyContactRelation', filled(form.emergencyContactRelation));
   }
-  if (stepIndex === 1) {
+  if (stepIndex === 2 && form.careerStage !== 'fresher') {
     need('totalExperienceYears', filled(form.totalExperienceYears));
   }
-  if (stepIndex === 2) {
+  if (stepIndex === 3) {
     const eduOk = form.education.some(
       (row) =>
         filled(row.qualification) &&
@@ -478,7 +534,7 @@ const collectStepErrors = (
     );
     need('education', eduOk, 'Add your education details to continue.');
   }
-  if (stepIndex === 3 && !form.isFresher) {
+  if (stepIndex === 4 && form.careerStage !== 'fresher') {
     const jobOk = form.previousEmployment.some(
       (row) =>
         filled(row.companyName) &&
@@ -486,10 +542,10 @@ const collectStepErrors = (
         filled(row.fromDate) &&
         filled(row.toDate),
     );
-    need('previousEmployment', jobOk, 'Add one job, or mark yourself as a fresher.');
+    need('previousEmployment', jobOk, 'Add at least one previous job to continue.');
   }
-  // Step 4 (references) is optional on joining.
-  if (stepIndex === 5) {
+  // Step 5 (references) is optional on joining.
+  if (stepIndex === 6) {
     need('bankAccountHolderName', filled(form.bankAccountHolderName));
     need('bankName', filled(form.bankName));
     need('bankAccountNumber', filled(form.bankAccountNumber));
@@ -590,7 +646,7 @@ const buildJoinSavePayload = (
     emergencyContactName: form.emergencyContactName || undefined,
     emergencyContactPhone: form.emergencyContactPhone || undefined,
     emergencyContactRelation: form.emergencyContactRelation || undefined,
-    isFresher: form.isFresher,
+    isFresher: form.careerStage === 'fresher' || form.isFresher,
     bankAccountHolderName: form.bankAccountHolderName || undefined,
     bankName: form.bankName || undefined,
     bankAccountNumber: form.bankAccountNumber || undefined,
@@ -598,15 +654,28 @@ const buildJoinSavePayload = (
     bankBranch: form.bankBranch || undefined,
   };
 
-  const education = form.education.filter(rowHasEducation);
-  const previousEmployment = form.isFresher ? [] : form.previousEmployment.filter(rowHasEmployment);
-  const references = form.references.filter(rowHasReference);
+  if (form.careerStage === 'fresher') {
+    payload.totalExperienceYears = '0';
+    payload.isFresher = true;
+  }
 
-  if (step >= 2 || education.length) payload.education = education;
-  if (step >= 3 || form.isFresher || previousEmployment.length) {
+  const education = form.education.filter(rowHasEducation);
+  const previousEmployment =
+    form.careerStage === 'fresher' || form.isFresher
+      ? []
+      : form.previousEmployment.filter(rowHasEmployment);
+  const references =
+    form.careerStage === 'fresher' || form.isFresher
+      ? []
+      : form.references.filter(rowHasReference);
+
+  if (step >= 3 || education.length) payload.education = education;
+  if (step >= 4 || form.careerStage === 'fresher' || form.isFresher || previousEmployment.length) {
     payload.previousEmployment = previousEmployment;
   }
-  if (step >= 4 || references.length) payload.references = references;
+  if (step >= 5 || form.careerStage === 'fresher' || references.length) {
+    payload.references = references;
+  }
 
   if (typeof options?.completedStep === 'number') {
     payload.completedStep = options.completedStep;
@@ -1244,7 +1313,8 @@ const Join: React.FC = () => {
       (localAt >= serverAt || !formLooksFilled(serverForm));
 
     if (useLocal && local) {
-      setForm(local.form);
+      const localForm = withCareerStage(local.form);
+      setForm(localForm);
       setActiveStep(Math.min(Math.max(0, local.activeStep), STEPS.length - 1));
       setCompletedSteps(
         local.completedSteps.length
@@ -1254,10 +1324,12 @@ const Join: React.FC = () => {
       setLocalSavedAt(local.updatedAt);
       setStatusMessage('Restored your progress on this device.');
     } else {
-      setForm(serverForm);
+      const nextForm = withCareerStage(serverForm);
+      setForm(nextForm);
       setCompletedSteps(serverSteps);
-      const nextOpen = STEPS.findIndex((_, index) => !serverSteps.includes(index));
-      setActiveStep(nextOpen >= 0 ? nextOpen : Math.max(0, STEPS.length - 1));
+      const visible = stepsForCareer(nextForm.careerStage);
+      const nextOpen = visible.find((label) => !serverSteps.includes(STEPS.indexOf(label)));
+      setActiveStep(nextOpen ? STEPS.indexOf(nextOpen) : 0);
       setLocalSavedAt(null);
     }
 
@@ -1280,6 +1352,19 @@ const Join: React.FC = () => {
     }, 450);
     return () => window.clearTimeout(timer);
   }, [form, activeStep, completedSteps, hydrated, token, accessToken]);
+
+  // If career path changes, never leave the user on a hidden step.
+  useEffect(() => {
+    if (!hydrated) return;
+    if (!form.careerStage && activeStep !== 0) {
+      setActiveStep(0);
+      return;
+    }
+    const label = STEPS[activeStep];
+    if (form.careerStage === 'fresher' && FRESHER_HIDDEN_STEPS.includes(label)) {
+      setActiveStep(STEPS.indexOf('Education'));
+    }
+  }, [form.careerStage, activeStep, hydrated]);
 
   const sendOtp = useMutation({
     mutationFn: () => requestJoinOtp(token),
@@ -1499,18 +1584,126 @@ const Join: React.FC = () => {
     readinessQuery.error ||
     submitPackage.error;
   const showForm = Boolean(accessToken) && verified;
+  const visibleSteps = stepsForCareer(form.careerStage);
   const documentsStepIndex = STEPS.indexOf('Documents');
   const policiesStepIndex = STEPS.indexOf('Policies');
   const ndncStepIndex = STEPS.indexOf('NDNC');
   const reviewStepIndex = STEPS.indexOf('Review');
+  const bankStepIndex = STEPS.indexOf('Bank');
   const isDocumentsStep = activeStep === documentsStepIndex;
   const isPoliciesStep = activeStep === policiesStepIndex;
   const isNdncStep = activeStep === ndncStepIndex;
   const isReviewStep = activeStep === reviewStepIndex;
   const hideDraftSave = isDocumentsStep || isPoliciesStep || isNdncStep || isReviewStep;
 
+  const setCareerStage = (stage: 'fresher' | 'experienced') => {
+    clearStepError('careerStage');
+    setForm((current) => {
+      if (stage === 'fresher') {
+        return {
+          ...current,
+          careerStage: 'fresher',
+          isFresher: true,
+          totalExperienceYears: '0',
+          previousEmployment: [emptyEmployment()],
+          references: [emptyReference()],
+          uanNumber: '',
+          pfNumber: '',
+          esiNumber: '',
+        };
+      }
+      return {
+        ...current,
+        careerStage: 'experienced',
+        isFresher: false,
+        totalExperienceYears:
+          current.totalExperienceYears === '0' ? '' : current.totalExperienceYears,
+      };
+    });
+  };
+
+  const goToAdjacentVisibleStep = (direction: -1 | 1) => {
+    const currentLabel = STEPS[activeStep];
+    const visibleIndex = visibleSteps.indexOf(currentLabel);
+    const fallbackIndex = direction > 0 ? 0 : visibleSteps.length - 1;
+    const nextLabel =
+      visibleSteps[
+        visibleIndex >= 0 ? visibleIndex + direction : fallbackIndex
+      ];
+    if (!nextLabel) return;
+    setActiveStep(STEPS.indexOf(nextLabel));
+  };
+
   const renderStep = () => {
     if (activeStep === 0) {
+      return (
+        <Stack spacing={{ xs: 2, sm: 2.25 }}>
+          <StepIssuesAlert />
+          {stepErrors.careerStage ? (
+            <Alert severity="warning" variant="outlined" sx={{ borderRadius: 2 }}>
+              {stepErrors.careerStage}
+            </Alert>
+          ) : null}
+          <Typography variant="body2" color="text.secondary">
+            Choose one. This hides work history and employer references for freshers.
+          </Typography>
+          <Grid container spacing={fieldGridSpacing}>
+            {(
+              [
+                {
+                  id: 'fresher' as const,
+                  title: 'Fresher',
+                  body: 'No previous full-time job. We will skip work history and employer references.',
+                },
+                {
+                  id: 'experienced' as const,
+                  title: 'Experienced',
+                  body: 'You have worked before. We will ask for jobs and optional references.',
+                },
+              ] as const
+            ).map((option) => {
+              const selected = form.careerStage === option.id;
+              return (
+                <Grid item xs={12} sm={6} key={option.id}>
+                  <Paper
+                    elevation={0}
+                    role="button"
+                    tabIndex={0}
+                    aria-pressed={selected}
+                    onClick={() => setCareerStage(option.id)}
+                    onKeyDown={(event) => {
+                      if (event.key === 'Enter' || event.key === ' ') {
+                        event.preventDefault();
+                        setCareerStage(option.id);
+                      }
+                    }}
+                    sx={{
+                      p: 2.25,
+                      borderRadius: 2,
+                      cursor: 'pointer',
+                      border: `2px solid ${selected ? JOIN.primary : JOIN.border}`,
+                      bgcolor: selected ? JOIN.primarySoft : JOIN.card,
+                      transition: 'border-color 160ms ease, background-color 160ms ease',
+                      '&:hover': { borderColor: JOIN.primary },
+                      height: '100%',
+                    }}
+                  >
+                    <Stack spacing={0.75}>
+                      <Typography fontWeight={800}>{option.title}</Typography>
+                      <Typography variant="body2" color="text.secondary">
+                        {option.body}
+                      </Typography>
+                    </Stack>
+                  </Paper>
+                </Grid>
+              );
+            })}
+          </Grid>
+        </Stack>
+      );
+    }
+
+    if (activeStep === 1) {
       return (
         <Stack spacing={{ xs: 2, sm: 2.25 }}>
           <StepIssuesAlert />
@@ -1538,24 +1731,40 @@ const Join: React.FC = () => {
       );
     }
 
-    if (activeStep === 1) {
+    if (activeStep === 2) {
       return (
         <Stack spacing={{ xs: 2, sm: 2.25 }}>
           <StepIssuesAlert />
           <Grid container spacing={fieldGridSpacing}>
-            <Grid item xs={12} sm={6}><Field label="Total experience (years)" value={form.totalExperienceYears} onChange={(e) => setField('totalExperienceYears', e.target.value)} inputProps={{ inputMode: 'decimal' }} required error={fieldError('totalExperienceYears')} helperText={fieldHelper('totalExperienceYears', 'Use 0 if fresher')} /></Grid>
+            {form.careerStage !== 'fresher' && (
+              <Grid item xs={12} sm={6}>
+                <Field
+                  label="Total experience (years)"
+                  value={form.totalExperienceYears}
+                  onChange={(e) => setField('totalExperienceYears', e.target.value)}
+                  inputProps={{ inputMode: 'decimal' }}
+                  required
+                  error={fieldError('totalExperienceYears')}
+                  helperText={fieldHelper('totalExperienceYears')}
+                />
+              </Grid>
+            )}
             <Grid item xs={12}><Field label="LinkedIn URL" value={form.linkedInUrl} onChange={(e) => setField('linkedInUrl', e.target.value)} helperText="Optional" /></Grid>
             <Grid item xs={12} sm={6}><Field label="Passport number" value={form.passportNumber} onChange={(e) => setField('passportNumber', e.target.value)} helperText="Optional" /></Grid>
             <Grid item xs={12} sm={6}><Field label="Driving licence number" value={form.drivingLicenseNumber} onChange={(e) => setField('drivingLicenseNumber', e.target.value)} helperText="Optional" /></Grid>
-            <Grid item xs={12} sm={4}><Field label="UAN number" value={form.uanNumber} onChange={(e) => setField('uanNumber', e.target.value)} helperText="Optional" /></Grid>
-            <Grid item xs={12} sm={4}><Field label="PF number" value={form.pfNumber} onChange={(e) => setField('pfNumber', e.target.value)} helperText="Optional" /></Grid>
-            <Grid item xs={12} sm={4}><Field label="ESI number" value={form.esiNumber} onChange={(e) => setField('esiNumber', e.target.value)} helperText="Optional" /></Grid>
+            {form.careerStage !== 'fresher' && (
+              <>
+                <Grid item xs={12} sm={4}><Field label="UAN number" value={form.uanNumber} onChange={(e) => setField('uanNumber', e.target.value)} helperText="Optional" /></Grid>
+                <Grid item xs={12} sm={4}><Field label="PF number" value={form.pfNumber} onChange={(e) => setField('pfNumber', e.target.value)} helperText="Optional" /></Grid>
+                <Grid item xs={12} sm={4}><Field label="ESI number" value={form.esiNumber} onChange={(e) => setField('esiNumber', e.target.value)} helperText="Optional" /></Grid>
+              </>
+            )}
           </Grid>
         </Stack>
       );
     }
 
-    if (activeStep === 2) {
+    if (activeStep === 3) {
       return (
         <Stack spacing={{ xs: 2, sm: 2.25 }}>
           <StepIssuesAlert />
@@ -1597,7 +1806,7 @@ const Join: React.FC = () => {
       );
     }
 
-    if (activeStep === 3) {
+    if (activeStep === 4) {
       return (
         <Stack spacing={{ xs: 2, sm: 2.25 }}>
           <StepIssuesAlert />
@@ -1606,45 +1815,37 @@ const Join: React.FC = () => {
               {stepErrors.previousEmployment}
             </Alert>
           ) : null}
-          <FormControlLabel
-            control={<Checkbox checked={form.isFresher} onChange={(e) => setField('isFresher', e.target.checked)} />}
-            label="I am a fresher (no previous employment)"
-          />
-          {!form.isFresher && (
-            <>
-              <Typography variant="body2" color="text.secondary">
-                Add jobs from latest to oldest. Put your most recent employer first, then earlier roles.
-              </Typography>
-              {form.previousEmployment.map((row, index) => (
-                <RepeatCard
-                  key={`emp-${index}`}
-                  title={index === 0 ? 'Most recent employer' : `Earlier employer ${index}`}
-                >
-                  <Stack spacing={2}>
-                    <Grid container spacing={fieldGridSpacing}>
-                      <Grid item xs={12} sm={6}><Field label="Company name" value={row.companyName} onChange={(e) => updateEmployment(index, 'companyName', e.target.value)} required /></Grid>
-                      <Grid item xs={12} sm={6}><Field label="Designation" value={row.designation} onChange={(e) => updateEmployment(index, 'designation', e.target.value)} required /></Grid>
-                      <Grid item xs={12} sm={6}><Field label="From" type="month" value={row.fromDate} onChange={(e) => updateEmployment(index, 'fromDate', e.target.value)} InputLabelProps={{ shrink: true }} required /></Grid>
-                      <Grid item xs={12} sm={6}><Field label="To" type="month" value={row.toDate} onChange={(e) => updateEmployment(index, 'toDate', e.target.value)} InputLabelProps={{ shrink: true }} required /></Grid>
-                    </Grid>
-                    {form.previousEmployment.length > 1 && (
-                      <Button sx={OutlineButtonSx} onClick={() => setForm((c) => ({ ...c, previousEmployment: c.previousEmployment.filter((_, i) => i !== index) }))}>
-                        Remove
-                      </Button>
-                    )}
-                  </Stack>
-                </RepeatCard>
-              ))}
-              <Button variant="outlined" sx={OutlineButtonSx} onClick={() => setForm((c) => ({ ...c, previousEmployment: [...c.previousEmployment, emptyEmployment()] }))}>
-                Add earlier employer
-              </Button>
-            </>
-          )}
+          <Typography variant="body2" color="text.secondary">
+            Add jobs from latest to oldest. Put your most recent employer first, then earlier roles.
+          </Typography>
+          {form.previousEmployment.map((row, index) => (
+            <RepeatCard
+              key={`emp-${index}`}
+              title={index === 0 ? 'Most recent employer' : `Earlier employer ${index}`}
+            >
+              <Stack spacing={2}>
+                <Grid container spacing={fieldGridSpacing}>
+                  <Grid item xs={12} sm={6}><Field label="Company name" value={row.companyName} onChange={(e) => updateEmployment(index, 'companyName', e.target.value)} required /></Grid>
+                  <Grid item xs={12} sm={6}><Field label="Designation" value={row.designation} onChange={(e) => updateEmployment(index, 'designation', e.target.value)} required /></Grid>
+                  <Grid item xs={12} sm={6}><Field label="From" type="month" value={row.fromDate} onChange={(e) => updateEmployment(index, 'fromDate', e.target.value)} InputLabelProps={{ shrink: true }} required /></Grid>
+                  <Grid item xs={12} sm={6}><Field label="To" type="month" value={row.toDate} onChange={(e) => updateEmployment(index, 'toDate', e.target.value)} InputLabelProps={{ shrink: true }} required /></Grid>
+                </Grid>
+                {form.previousEmployment.length > 1 && (
+                  <Button sx={OutlineButtonSx} onClick={() => setForm((c) => ({ ...c, previousEmployment: c.previousEmployment.filter((_, i) => i !== index) }))}>
+                    Remove
+                  </Button>
+                )}
+              </Stack>
+            </RepeatCard>
+          ))}
+          <Button variant="outlined" sx={OutlineButtonSx} onClick={() => setForm((c) => ({ ...c, previousEmployment: [...c.previousEmployment, emptyEmployment()] }))}>
+            Add earlier employer
+          </Button>
         </Stack>
       );
     }
 
-    if (activeStep === 4) {
+    if (activeStep === 5) {
       return (
         <Stack spacing={{ xs: 2, sm: 2.25 }}>
           <StepIssuesAlert />
@@ -1692,7 +1893,7 @@ const Join: React.FC = () => {
       );
     }
 
-    if (activeStep === 5) {
+    if (activeStep === 6) {
       return (
         <Stack spacing={{ xs: 2, sm: 2.25 }}>
           <StepIssuesAlert />
@@ -2237,10 +2438,10 @@ const Join: React.FC = () => {
     return {};
   };
 
-  const completedCount = readinessQuery.data?.alreadySubmitted
-    ? STEPS.length
-    : completedSteps.length;
-  const progressValue = (completedCount / STEPS.length) * 100;
+  const completedVisibleCount = readinessQuery.data?.alreadySubmitted
+    ? visibleSteps.length
+    : visibleSteps.filter((label) => completedSteps.includes(STEPS.indexOf(label))).length;
+  const progressValue = (completedVisibleCount / Math.max(visibleSteps.length, 1)) * 100;
 
   const goNextSection = async () => {
     // Only the active section is gated. Later steps are never validated here.
@@ -2258,8 +2459,18 @@ const Join: React.FC = () => {
     setStepErrors({});
     setAdvancing(true);
     try {
-      if (activeStep <= 5) {
+      if (activeStep <= bankStepIndex) {
         await saveForm.mutateAsync(activeStep);
+        // Freshers never see work/references; mark those canonical steps done for HR progress.
+        if (activeStep === 0 && form.careerStage === 'fresher') {
+          const hidden = FRESHER_HIDDEN_STEPS.map((label) => STEPS.indexOf(label)).filter(
+            (index) => index >= 0 && !completedSteps.includes(index),
+          );
+          for (const index of hidden) {
+            const draft = await markJoinStepComplete(accessToken, index);
+            applyProgressDraft(draft);
+          }
+        }
       } else if (activeStep < reviewStepIndex) {
         const draft = await markJoinStepComplete(accessToken, activeStep);
         applyProgressDraft(draft);
@@ -2268,7 +2479,10 @@ const Join: React.FC = () => {
       if (activeStep === reviewStepIndex - 1) {
         queryClient.invalidateQueries({ queryKey: ['join-readiness', accessToken] });
       }
-      setActiveStep((step) => Math.min(STEPS.length - 1, step + 1));
+      // For freshers, jump past work history and references.
+      const currentVisible = visibleSteps.indexOf(STEPS[activeStep]);
+      const nextLabel = visibleSteps[currentVisible + 1];
+      if (nextLabel) setActiveStep(STEPS.indexOf(nextLabel));
     } catch {
       // saveForm.onError already shows a short toast; stay on this section
     } finally {
@@ -2458,7 +2672,7 @@ const Join: React.FC = () => {
                           flexWrap="wrap"
                         >
                           <Typography variant="caption" sx={{ color: JOIN.muted, fontWeight: 600 }}>
-                            {completedCount} of {STEPS.length} sections done
+                            {completedVisibleCount} of {visibleSteps.length} sections done
                           </Typography>
                           <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap">
                             {(localSavedAt || savedAt) && (
@@ -2490,7 +2704,7 @@ const Join: React.FC = () => {
                           }}
                         />
                         <Stepper
-                          activeStep={activeStep}
+                          activeStep={Math.max(0, visibleSteps.indexOf(STEPS[activeStep]))}
                           alternativeLabel
                           sx={{
                             display: { xs: 'none', md: 'flex' },
@@ -2506,11 +2720,20 @@ const Join: React.FC = () => {
                             '& .MuiStepLabel-label.Mui-completed': { color: JOIN.ink },
                           }}
                         >
-                          {STEPS.map((label, index) => (
-                            <Step key={label} completed={completedSteps.includes(index) || completedCount >= STEPS.length}>
-                              <StepLabel>{label}</StepLabel>
-                            </Step>
-                          ))}
+                          {visibleSteps.map((label) => {
+                            const canonicalIndex = STEPS.indexOf(label);
+                            return (
+                              <Step
+                                key={label}
+                                completed={
+                                  completedSteps.includes(canonicalIndex) ||
+                                  Boolean(readinessQuery.data?.alreadySubmitted)
+                                }
+                              >
+                                <StepLabel>{label}</StepLabel>
+                              </Step>
+                            );
+                          })}
                         </Stepper>
                         <Stack
                           direction="row"
@@ -2584,8 +2807,8 @@ const Join: React.FC = () => {
                           <Button
                             variant="outlined"
                             sx={{ ...OutlineButtonSx, width: { xs: '100%', sm: 'auto' } }}
-                            disabled={activeStep === 0}
-                            onClick={() => setActiveStep((step) => Math.max(0, step - 1))}
+                            disabled={activeStep === 0 || visibleSteps.indexOf(STEPS[activeStep]) <= 0}
+                            onClick={() => goToAdjacentVisibleStep(-1)}
                           >
                             Back
                           </Button>
@@ -2604,7 +2827,7 @@ const Join: React.FC = () => {
                                 {saveForm.isPending && !advancing ? 'Saving…' : 'Save draft'}
                               </Button>
                             )}
-                            {activeStep < STEPS.length - 1 ? (
+                            {activeStep < reviewStepIndex ? (
                               <Button
                                 variant="contained"
                                 sx={{ ...PrimaryButtonSx, width: { xs: '100%', sm: 'auto' } }}
