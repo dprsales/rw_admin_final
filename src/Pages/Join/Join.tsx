@@ -263,13 +263,82 @@ const emptyForm = {
 
 const filled = (value?: string | boolean | null) => Boolean(String(value ?? '').trim());
 
+/** Short labels for missing-field summaries (employee-facing). */
+const FIELD_LABELS: Record<string, string> = {
+  phone: 'mobile number',
+  dateOfBirth: 'date of birth',
+  gender: 'gender',
+  fatherName: "father's name",
+  motherName: "mother's name",
+  maritalStatus: 'marital status',
+  spouseName: "spouse's name",
+  bloodGroup: 'blood group',
+  nationality: 'nationality',
+  currentCity: 'current city',
+  hometown: 'hometown',
+  languagesKnown: 'languages known',
+  currentAddress: 'current address',
+  permanentAddress: 'permanent address',
+  emergencyContactName: 'emergency contact name',
+  emergencyContactPhone: 'emergency contact phone',
+  emergencyContactRelation: 'emergency contact relation',
+  totalExperienceYears: 'total experience',
+  noticePeriodDays: 'notice period',
+  education: 'education details',
+  previousEmployment: 'work history',
+  references: 'professional reference',
+  bankAccountHolderName: 'account holder name',
+  bankName: 'bank name',
+  bankAccountNumber: 'account number',
+  bankIfsc: 'IFSC code',
+  bankBranch: 'bank branch',
+  documents: 'required documents',
+  policies: 'workplace policies',
+  ndnc: 'NDNC acceptance',
+  signature: 'NDNC signature',
+  declaration: 'joining declaration',
+};
+
+/** One short line from missing keys. Never technical. */
+const missingFieldsSummary = (errors: Record<string, string>): string => {
+  const keys = Object.keys(errors);
+  if (!keys.length) return '';
+
+  // Section-level copy already written short
+  if (keys.length === 1) {
+    const only = keys[0];
+    if (
+      only === 'education' ||
+      only === 'previousEmployment' ||
+      only === 'references' ||
+      only === 'documents' ||
+      only === 'policies' ||
+      only === 'ndnc' ||
+      only === 'signature' ||
+      only === 'declaration'
+    ) {
+      return errors[only];
+    }
+    const label = FIELD_LABELS[only] || 'this detail';
+    return `Please add your ${label}.`;
+  }
+
+  if (keys.length === 2) {
+    const a = FIELD_LABELS[keys[0]] || 'one field';
+    const b = FIELD_LABELS[keys[1]] || 'another field';
+    return `Please add your ${a} and ${b}.`;
+  }
+
+  return `Please complete ${keys.length} missing fields on this page.`;
+};
+
 /** Field-key map for inline errors (no long toast lists). */
 const collectStepErrors = (
   stepIndex: number,
   form: typeof emptyForm,
 ): Record<string, string> => {
   const errors: Record<string, string> = {};
-  const need = (key: string, ok: boolean, message = 'Required') => {
+  const need = (key: string, ok: boolean, message = 'Please fill this in') => {
     if (!ok) errors[key] = message;
   };
 
@@ -304,11 +373,7 @@ const collectStepErrors = (
         filled(row.yearOfPassing) &&
         filled(row.percentageOrCgpa),
     );
-    need(
-      'education',
-      eduOk,
-      'Add at least one row with degree, institution, year, and marks',
-    );
+    need('education', eduOk, 'Add your education details to continue.');
   }
   if (stepIndex === 3 && !form.isFresher) {
     const jobOk = form.previousEmployment.some(
@@ -320,11 +385,7 @@ const collectStepErrors = (
         filled(row.lastCtc) &&
         filled(row.reasonForLeaving),
     );
-    need(
-      'previousEmployment',
-      jobOk,
-      'Add one complete job, or mark yourself as a fresher',
-    );
+    need('previousEmployment', jobOk, 'Add one job, or mark yourself as a fresher.');
   }
   if (stepIndex === 4) {
     const refOk = form.references.some(
@@ -337,7 +398,7 @@ const collectStepErrors = (
         filled(row.email) &&
         filled(row.yearsKnown),
     );
-    need('references', refOk, 'Add one complete professional reference');
+    need('references', refOk, 'Add one professional reference to continue.');
   }
   if (stepIndex === 5) {
     need('bankAccountHolderName', filled(form.bankAccountHolderName));
@@ -349,18 +410,29 @@ const collectStepErrors = (
   return errors;
 };
 
+/** Never show API / validator garbage to employees. */
+const looksTechnical = (text: string) =>
+  /must be|should not|longer than|whitelist|forbidden|\.\d+\.|education\.|previousEmployment\.|references\.|status code|ECONN|Validation failed|class-validator/i.test(
+    text,
+  );
+
 const errorMessage = (error: any): string => {
+  const status = error?.response?.status;
   const message = error?.response?.data?.message;
-  if (Array.isArray(message)) {
-    const useful = message
-      .map((item) => String(item))
-      .filter((item) => !/\b(education|previousEmployment|references)\.\d+\./i.test(item));
-    if (!useful.length) {
-      return 'Please complete the required fields on this section, then try again.';
-    }
-    return useful.join('\n');
+
+  if (Array.isArray(message) || (typeof message === 'string' && looksTechnical(message))) {
+    return 'Could not save. Please check this page and try again.';
   }
-  return message || 'Something went wrong. Please try again.';
+
+  if (typeof message === 'string') {
+    const clean = message.trim();
+    if (clean && clean.length <= 120 && !looksTechnical(clean)) return clean;
+  }
+
+  if (status === 401) return 'Your session expired. Open your invitation link again.';
+  if (status === 403) return 'You cannot continue with this link.';
+  if (status && status >= 500) return 'Something went wrong on our side. Please try again.';
+  return 'Could not save. Please try again.';
 };
 
 const rowHasEducation = (row: (typeof emptyForm)['education'][number]) =>
@@ -908,8 +980,7 @@ const Join: React.FC = () => {
           '& .MuiAlert-icon': { color: tokens.warning },
         }}
       >
-        {Object.values(stepErrors)[0] ||
-          'Complete the highlighted fields on this step to continue.'}
+        {missingFieldsSummary(stepErrors)}
       </Alert>
     ) : null;
 
@@ -1880,7 +1951,10 @@ const Join: React.FC = () => {
       );
       if (missing.length) {
         return {
-          documents: `Upload ${missing.length} required document${missing.length === 1 ? '' : 's'} before continuing`,
+          documents:
+            missing.length === 1
+              ? 'Upload the missing document to continue.'
+              : `Upload ${missing.length} missing documents to continue.`,
         };
       }
       return {};
@@ -1894,7 +1968,10 @@ const Join: React.FC = () => {
       const pending = handbook.filter((policy) => !policy.acknowledged);
       if (pending.length) {
         return {
-          policies: `Accept ${pending.length} remaining workplace polic${pending.length === 1 ? 'y' : 'ies'}`,
+          policies:
+            pending.length === 1
+              ? 'Accept the remaining policy to continue.'
+              : `Accept ${pending.length} remaining policies to continue.`,
         };
       }
       return {};
@@ -1915,9 +1992,11 @@ const Join: React.FC = () => {
           signatureDoc.status !== 'Re-upload Required',
       );
       const errors: Record<string, string> = {};
-      if (!ndncPolicy?.acknowledged) errors.ndnc = 'Accept the NDNC rules first';
-      if (!signatureReady) errors.signature = 'Upload your NDNC signature file';
-      if (!policyState?.declaration?.accepted) errors.declaration = 'Confirm the joining declaration';
+      if (!ndncPolicy?.acknowledged) errors.ndnc = 'Accept the NDNC rules to continue.';
+      if (!signatureReady) errors.signature = 'Upload your NDNC signature to continue.';
+      if (!policyState?.declaration?.accepted) {
+        errors.declaration = 'Confirm the joining declaration to continue.';
+      }
       return errors;
     }
 
@@ -1934,6 +2013,7 @@ const Join: React.FC = () => {
     const errors = collectGateErrors(activeStep);
     if (Object.keys(errors).length) {
       setStepErrors(errors);
+      toast.error(missingFieldsSummary(errors));
       window.requestAnimationFrame(() => {
         document
           .getElementById('join-step-issues')
