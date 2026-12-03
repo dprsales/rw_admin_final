@@ -28,7 +28,15 @@ import {
 import EmptyState from '../../Components/EmptyState';
 import ConfirmDialog from '../../Components/ConfirmDialog';
 import { TableSkeleton } from '../../Components/LoadingState';
-import { Detail, errorMessage, formatDate } from './shared';
+import { tokens } from '../../Theme/tokens';
+import {
+  ChoiceChips,
+  Detail,
+  errorMessage,
+  FieldGrid,
+  formatDate,
+  StepSection,
+} from './shared';
 
 export interface HappeningHyderabadEnquiryRow {
   _id: string;
@@ -56,28 +64,70 @@ function asRecord(value: unknown): Record<string, unknown> {
 function briefText(value: unknown): string {
   if (value == null) return '';
   if (typeof value === 'boolean') return value ? 'Yes' : 'No';
-  if (Array.isArray(value)) return value.filter(Boolean).join(', ');
+  if (Array.isArray(value)) return value.map((item) => String(item || '').trim()).filter(Boolean).join(', ');
   return String(value).trim();
 }
 
-function briefBlock(detail: HappeningHyderabadEnquiryRow): string {
-  const brief = detail.brief;
-  if (!brief || !Object.keys(brief).length) return '';
-  try {
-    return JSON.stringify(brief, null, 2);
-  } catch {
-    return '';
+function briefList(value: unknown): string[] {
+  if (Array.isArray(value)) {
+    return value.map((item) => String(item || '').trim()).filter(Boolean);
   }
+  const text = briefText(value);
+  return text ? [text] : [];
 }
 
-function directorFields(detail: HappeningHyderabadEnquiryRow) {
-  const director = asRecord(detail.brief?.director);
-  const feature = asRecord(detail.brief?.feature);
+/** Read nested brief sections, with flat-key fallback for older rows. */
+function briefView(detail: HappeningHyderabadEnquiryRow) {
+  const brief = asRecord(detail.brief);
+  const brand = asRecord(brief.brandDetails);
+  const about = asRecord(brief.about);
+  const feature = asRecord(brief.feature);
+  const director = asRecord(brief.director);
+  const timeline = asRecord(brief.timeline);
+  const additional = asRecord(brief.additional);
+
+  const pick = (...values: unknown[]) => {
+    for (const value of values) {
+      const text = briefText(value);
+      if (text) return text;
+    }
+    return '';
+  };
+
+  const featureTypes = [
+    ...briefList(feature.featureTypes),
+    ...briefList(brief.featureTypes),
+  ];
+  const featureOther = pick(feature.featureTypesOther, brief.featureTypesOther);
+  if (featureOther && !featureTypes.includes(featureOther)) {
+    featureTypes.push(featureOther);
+  }
+
+  const includeDirectorRaw = director.includeDirector ?? brief.includeDirector;
+  const includeDirector =
+    typeof includeDirectorRaw === 'boolean'
+      ? includeDirectorRaw
+        ? 'Yes'
+        : 'No'
+      : pick(includeDirectorRaw) || 'No';
+
   return {
-    includeDirector: briefText(director.includeDirector) || 'No',
-    directorName: briefText(director.directorName),
-    directorDesignation: briefText(director.directorDesignation),
-    tagOnPost: briefText(feature.tagOnPost) || briefText(director.tagOnPost),
+    linkedIn: pick(brand.linkedIn, brief.linkedIn),
+    websiteUrl: pick(brand.websiteUrl, brief.websiteUrl),
+    aboutBrand: pick(about.aboutBrand, brief.aboutBrand),
+    whyFeature: pick(feature.whyFeature, brief.whyFeature),
+    featureTypes,
+    tagOnPost: pick(feature.tagOnPost, director.tagOnPost, brief.tagOnPost),
+    includeDirector,
+    directorName: pick(director.directorName, brief.directorName),
+    directorDesignation: pick(director.directorDesignation, brief.directorDesignation),
+    preferredMonth: pick(
+      detail.preferredMonth,
+      timeline.preferredTimeline,
+      brief.preferredTimeline,
+      brief.preferredMonth,
+    ),
+    additionalNotes: pick(additional.additionalNotes, brief.additionalNotes, detail.message),
   };
 }
 
@@ -171,64 +221,105 @@ const HappeningHyderabadEnquiriesPanel: React.FC = () => {
         </TableContainer>
       )}
 
-      <Dialog open={!!detail} onClose={() => setDetail(null)} maxWidth="sm" fullWidth>
-        {detail && (
-          <>
-            <DialogTitle sx={{ pr: 5 }}>
-              {detail.name}
-              <IconButton onClick={() => setDetail(null)} sx={{ position: 'absolute', right: 8, top: 8 }} aria-label="Close">
-                <Close />
-              </IconButton>
-            </DialogTitle>
-            <DialogContent dividers>
-              <Detail label="Email" value={detail.email} />
-              <Detail label="Phone" value={detail.phoneNumber} />
-              <Detail label="Business" value={detail.businessName} />
-              <Detail label="Promote" value={detail.promoteGoal} />
-              <Detail label="Preferred month" value={detail.preferredMonth || '—'} />
-              <Detail label="Message" value={detail.message || '—'} />
-              {(() => {
-                const director = directorFields(detail);
-                return (
-                  <>
-                    <Detail label="Director feature" value={director.includeDirector} />
-                    {director.directorName ? (
-                      <Detail label="Person to feature" value={director.directorName} />
-                    ) : null}
-                    {director.directorDesignation ? (
-                      <Detail label="Designation" value={director.directorDesignation} />
-                    ) : null}
+      <Dialog open={!!detail} onClose={() => setDetail(null)} maxWidth="md" fullWidth>
+        {detail && (() => {
+          const brief = briefView(detail);
+          const utmBits = [
+            detail.utmSource && `source=${detail.utmSource}`,
+            detail.utmMedium && `medium=${detail.utmMedium}`,
+            detail.utmCampaign && `campaign=${detail.utmCampaign}`,
+            detail.utmContent && `content=${detail.utmContent}`,
+          ].filter(Boolean) as string[];
+
+          return (
+            <>
+              <DialogTitle sx={{ pr: 6, pb: 1.5 }}>
+                <Typography component="span" sx={{ fontSize: 20, fontWeight: 700, color: tokens.text }}>
+                  {detail.name}
+                </Typography>
+                <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
+                  {detail.businessName || 'No brand'} · {formatDate(detail.createdAt)}
+                </Typography>
+                <IconButton
+                  onClick={() => setDetail(null)}
+                  sx={{ position: 'absolute', right: 12, top: 12 }}
+                  aria-label="Close"
+                >
+                  <Close />
+                </IconButton>
+              </DialogTitle>
+              <DialogContent dividers sx={{ bgcolor: tokens.panel }}>
+                <StepSection step="01" title="Contact" hint="Who wrote in">
+                  <FieldGrid>
+                    <Detail label="Name" value={detail.name} />
+                    <Detail label="Business" value={detail.businessName} />
+                    <Detail label="Email" value={detail.email} link={`mailto:${detail.email}`} />
                     <Detail
-                      label="Whom to tag on the post"
-                      value={director.tagOnPost || '—'}
+                      label="Phone"
+                      value={detail.phoneNumber}
+                      link={detail.phoneNumber ? `tel:${detail.phoneNumber}` : undefined}
                     />
-                  </>
-                );
-              })()}
-              {briefBlock(detail) ? (
-                <Detail label="Brief (JSON)" value={briefBlock(detail)} />
-              ) : null}
-              <Detail label="Submitted" value={formatDate(detail.createdAt)} />
-              {(detail.utmSource || detail.utmMedium || detail.utmCampaign || detail.utmContent) && (
-                <Detail
-                  label="UTM"
-                  value={[
-                    detail.utmSource && `source=${detail.utmSource}`,
-                    detail.utmMedium && `medium=${detail.utmMedium}`,
-                    detail.utmCampaign && `campaign=${detail.utmCampaign}`,
-                    detail.utmContent && `content=${detail.utmContent}`,
-                  ].filter(Boolean).join(' · ')}
-                />
-              )}
-            </DialogContent>
-            <DialogActions>
-              <Button color="error" startIcon={<DeleteOutline />} onClick={() => setDeleteId(detail._id)}>
-                Delete
-              </Button>
-              <Button onClick={() => setDetail(null)}>Close</Button>
-            </DialogActions>
-          </>
-        )}
+                    <Detail
+                      label="Website"
+                      value={brief.websiteUrl || 'Not set'}
+                      link={brief.websiteUrl || undefined}
+                    />
+                    <Detail
+                      label="LinkedIn"
+                      value={brief.linkedIn || 'Not set'}
+                      link={brief.linkedIn || undefined}
+                    />
+                  </FieldGrid>
+                </StepSection>
+
+                <StepSection step="02" title="Feature request" hint="What they want on Happening Hyderabad">
+                  <FieldGrid>
+                    <Detail label="Promote" value={detail.promoteGoal || 'Not set'} />
+                    <Detail label="Preferred month" value={brief.preferredMonth || 'Not set'} />
+                    <Detail label="Director feature" value={brief.includeDirector} />
+                    <Detail label="Whom to tag on the post" value={brief.tagOnPost || 'Not set'} />
+                    {brief.directorName ? (
+                      <Detail label="Person to feature" value={brief.directorName} />
+                    ) : null}
+                    {brief.directorDesignation ? (
+                      <Detail label="Designation" value={brief.directorDesignation} />
+                    ) : null}
+                  </FieldGrid>
+                  <Box sx={{ mt: 1.75 }}>
+                    <ChoiceChips
+                      label="Feature type"
+                      items={brief.featureTypes}
+                      emptyText="Not set"
+                    />
+                  </Box>
+                  <Box sx={{ mt: 1.75 }}>
+                    <Detail label="About the brand" value={brief.aboutBrand || 'Not set'} />
+                  </Box>
+                  <Box sx={{ mt: 1.75 }}>
+                    <Detail label="Why feature" value={brief.whyFeature || 'Not set'} />
+                  </Box>
+                  {brief.additionalNotes ? (
+                    <Box sx={{ mt: 1.75 }}>
+                      <Detail label="Notes" value={brief.additionalNotes} />
+                    </Box>
+                  ) : null}
+                </StepSection>
+
+                {(utmBits.length > 0) && (
+                  <StepSection step="03" title="Source" hint="UTM from the form link">
+                    <Detail label="UTM" value={utmBits.join(' · ')} />
+                  </StepSection>
+                )}
+              </DialogContent>
+              <DialogActions>
+                <Button color="error" startIcon={<DeleteOutline />} onClick={() => setDeleteId(detail._id)}>
+                  Delete
+                </Button>
+                <Button onClick={() => setDetail(null)}>Close</Button>
+              </DialogActions>
+            </>
+          );
+        })()}
       </Dialog>
 
       <ConfirmDialog
