@@ -14,7 +14,12 @@ import {
   type CrmRole,
 } from './crmRoles';
 import CrmEmpty from './CrmEmpty';
-import { mapApiLeadToCrmRow, type CrmLeadRow, type CrmTemp } from './crmLeadRows';
+import {
+  formatCreatedAt,
+  mapApiLeadToCrmRow,
+  type CrmLeadRow,
+  type CrmTemp,
+} from './crmLeadRows';
 
 type FilterKey = 'all' | 'hot' | 'warm' | 'cold' | 'overdue';
 
@@ -50,15 +55,49 @@ function waLink(phone: string) {
   return `https://wa.me/${withCountry}`;
 }
 
-function TempPill({ temperature }: { temperature: CrmTemp }) {
+function TempPill({ temperature, label }: { temperature: CrmTemp | null; label: string }) {
+  if (!temperature) {
+    return <span className="crm-temp crm-temp--unset">{label}</span>;
+  }
+  return <span className={`crm-temp crm-temp--${temperature}`}>{label}</span>;
+}
+
+function FollowUpCell({ row }: { row: CrmLeadRow }) {
+  const unset = row.followUp === 'Not set';
+  const className = [
+    'crm-leads__due',
+    row.followUpDue ? 'is-due' : '',
+    unset ? 'is-unset' : '',
+  ]
+    .filter(Boolean)
+    .join(' ');
+
   return (
-    <span className={`crm-temp crm-temp--${temperature}`}>{temperature}</span>
+    <span
+      className={className}
+      title={
+        row.followUpAt
+          ? new Date(row.followUpAt).toLocaleString()
+          : 'No next follow-up on this lead'
+      }
+    >
+      {row.followUpDue && !unset ? `Overdue · ${row.followUp}` : row.followUp}
+    </span>
+  );
+}
+
+function AgeCell({ row }: { row: CrmLeadRow }) {
+  const created = formatCreatedAt(row.createdAt);
+  return (
+    <span className="crm-leads__age" title={created ? `Created ${created}` : 'Created date unknown'}>
+      {ageLabel(row.ageDays)}
+    </span>
   );
 }
 
 /**
- * Day 24: Leads list loads from the live API (scoped for sales to own leads).
- * Day 25 will harden column polish; Day 27–28 filters/paging stay client-side for now.
+ * Day 24: live API list.
+ * Day 25: columns show real stage, temperature, source, next follow-up, and age from the API.
  */
 const CrmLeads: React.FC = () => {
   const crmRole = currentCrmRole();
@@ -84,7 +123,9 @@ const CrmLeads: React.FC = () => {
         if (cancelled) return;
         const leads = Array.isArray(data?.leads) ? data.leads : [];
         const mapped = leads
-          .map((lead: unknown) => mapApiLeadToCrmRow(lead as Parameters<typeof mapApiLeadToCrmRow>[0]))
+          .map((lead: unknown) =>
+            mapApiLeadToCrmRow(lead as Parameters<typeof mapApiLeadToCrmRow>[0]),
+          )
           .filter((row: CrmLeadRow | null): row is CrmLeadRow => Boolean(row));
         setRowsAll(mapped);
         setTotalCount(Number(data?.totalCount) || mapped.length);
@@ -115,7 +156,9 @@ const CrmLeads: React.FC = () => {
       return (
         row.name.toLowerCase().includes(q) ||
         row.phone.includes(q) ||
-        row.project.toLowerCase().includes(q)
+        row.project.toLowerCase().includes(q) ||
+        row.stage.toLowerCase().includes(q) ||
+        row.source.toLowerCase().includes(q)
       );
     });
   }, [rowsAll, filter, query]);
@@ -136,8 +179,8 @@ const CrmLeads: React.FC = () => {
           <h1 className="crm-title">Lead list</h1>
           <p className="crm-sub">
             {ownOnly
-              ? 'Your leads from the desk API. Peer books stay hidden.'
-              : 'Leads in your desk scope from the live API.'}
+              ? 'Your leads with live stage, temperature, source, follow-up, and age.'
+              : 'Desk-scoped leads with live stage, temperature, source, follow-up, and age.'}
           </p>
         </div>
         <div className="crm-hero__actions">
@@ -156,8 +199,8 @@ const CrmLeads: React.FC = () => {
         </p>
       ) : (
         <p className="crm-banner" role="note">
-          Live list. {ownOnly ? 'Salesperson sees only own leads.' : 'Managers see desk-scoped leads.'}{' '}
-          Filters on this page are local for now (server filters Day 27+).
+          Live columns from the API. Missing fields show as Not set. Server filters come later (Day
+          27+).
         </p>
       )}
 
@@ -177,13 +220,13 @@ const CrmLeads: React.FC = () => {
         </div>
 
         <label className="crm-leads-search">
-          <span className="crm-sr">Search name, phone, or project</span>
+          <span className="crm-sr">Search name, phone, project, stage, or source</span>
           <SearchRoundedIcon className="crm-leads-search__ico" fontSize="small" aria-hidden="true" />
           <input
             type="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search name, phone, or project"
+            placeholder="Search name, phone, project, stage, source"
             disabled={loading}
           />
         </label>
@@ -196,12 +239,7 @@ const CrmLeads: React.FC = () => {
           ) : (
             <>
               Showing <strong>{rows.length}</strong>
-              {query || filter !== 'all' ? (
-                <>
-                  {' '}
-                  of {rowsAll.length} loaded
-                </>
-              ) : null}
+              {query || filter !== 'all' ? <> of {rowsAll.length} loaded</> : null}
               {totalCount > rowsAll.length ? ` · ${totalCount} total on server` : null}
               {ownOnly ? ' · own only' : ''}
             </>
@@ -259,19 +297,32 @@ const CrmLeads: React.FC = () => {
                         <span className="crm-leads__phone">{row.phone || 'No phone'}</span>
                       </div>
                     </td>
-                    <td>{row.project}</td>
                     <td>
-                      <TempPill temperature={row.temperature} />
-                    </td>
-                    <td>{row.stage}</td>
-                    <td>{row.source}</td>
-                    <td>
-                      <span className={row.followUpDue ? 'crm-leads__due is-due' : 'crm-leads__due'}>
-                        {row.followUp}
+                      <span className={row.project === 'Unassigned' ? 'crm-leads__muted' : undefined}>
+                        {row.project}
                       </span>
                     </td>
                     <td>
-                      <span className="crm-leads__age">{ageLabel(row.ageDays)}</span>
+                      <TempPill temperature={row.temperature} label={row.temperatureLabel} />
+                    </td>
+                    <td>
+                      <span
+                        className={`crm-leads__stage${row.stage === 'Not set' ? ' is-unset' : ''}`}
+                        title={row.stageKey || 'No stage on this lead'}
+                      >
+                        {row.stage}
+                      </span>
+                    </td>
+                    <td>
+                      <span className={row.source === 'Not set' ? 'crm-leads__muted' : undefined}>
+                        {row.source}
+                      </span>
+                    </td>
+                    <td>
+                      <FollowUpCell row={row} />
+                    </td>
+                    <td>
+                      <AgeCell row={row} />
                     </td>
                     <td>
                       <Link to={`/crm/leads/${row.id}`} className="crm-btn crm-btn--soft crm-btn--open">
@@ -314,7 +365,7 @@ const CrmLeads: React.FC = () => {
                     <p className="crm-leads__name">{row.name}</p>
                     <p className="crm-leads__phone">{row.phone || 'No phone'}</p>
                   </div>
-                  <TempPill temperature={row.temperature} />
+                  <TempPill temperature={row.temperature} label={row.temperatureLabel} />
                 </div>
                 <p className="crm-leads-card__meta">
                   {row.project}
@@ -324,12 +375,9 @@ const CrmLeads: React.FC = () => {
                   {row.source}
                 </p>
                 <p className="crm-leads-card__meta">
-                  Follow-up:{' '}
-                  <span className={row.followUpDue ? 'crm-leads__due is-due' : undefined}>
-                    {row.followUp}
-                  </span>
+                  Follow-up: <FollowUpCell row={row} />
                   <span aria-hidden="true"> · </span>
-                  Age {ageLabel(row.ageDays)}
+                  Age <AgeCell row={row} />
                 </p>
                 <div className="crm-leads-card__actions">
                   {row.phone ? (

@@ -1763,6 +1763,14 @@ body.crm-nav-lock {
   background: transparent;
 }
 
+.crm-temp--unset {
+  color: var(--crm-muted);
+  border-color: var(--crm-line);
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  text-transform: none;
+}
+
 .crm-stub-box {
   margin-top: 8px;
   border-radius: var(--crm-radius);
@@ -2379,10 +2387,21 @@ body.crm-nav-lock {
   font-weight: 800;
 }
 
+.crm-leads__due.is-unset,
+.crm-leads__muted,
+.crm-leads__stage.is-unset {
+  color: var(--crm-muted);
+}
+
+.crm-leads__stage {
+  font-weight: 550;
+}
+
 .crm-leads__age {
   font-variant-numeric: tabular-nums;
   color: var(--crm-muted);
   font-weight: 600;
+  cursor: help;
 }
 
 .crm-leads-empty {

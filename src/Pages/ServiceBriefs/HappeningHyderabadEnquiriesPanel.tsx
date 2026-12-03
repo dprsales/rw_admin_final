@@ -72,11 +72,12 @@ function briefBlock(detail: HappeningHyderabadEnquiryRow): string {
 
 function directorFields(detail: HappeningHyderabadEnquiryRow) {
   const director = asRecord(detail.brief?.director);
+  const feature = asRecord(detail.brief?.feature);
   return {
     includeDirector: briefText(director.includeDirector) || 'No',
     directorName: briefText(director.directorName),
     directorDesignation: briefText(director.directorDesignation),
-    tagOnPost: briefText(director.tagOnPost),
+    tagOnPost: briefText(feature.tagOnPost) || briefText(director.tagOnPost),
   };
 }
 
@@ -205,7 +206,7 @@ const HappeningHyderabadEnquiriesPanel: React.FC = () => {
                 );
               })()}
               {briefBlock(detail) ? (
-                <Detail label="Requirement pack (JSON)" value={briefBlock(detail)} />
+                <Detail label="Brief (JSON)" value={briefBlock(detail)} />
               ) : null}
               <Detail label="Submitted" value={formatDate(detail.createdAt)} />
               {(detail.utmSource || detail.utmMedium || detail.utmCampaign || detail.utmContent) && (
