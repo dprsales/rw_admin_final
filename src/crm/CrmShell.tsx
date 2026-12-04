@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { Link, Outlet, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import Cookies from 'js-cookie';
 import MenuRoundedIcon from '@mui/icons-material/MenuRounded';
 import CloseRoundedIcon from '@mui/icons-material/CloseRounded';
@@ -101,7 +101,9 @@ function currentCrmRole() {
 const CrmShell: React.FC = () => {
   const location = useLocation();
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const [navOpen, setNavOpen] = useState(false);
+  const [headerQuery, setHeaderQuery] = useState(() => searchParams.get('q') || '');
   const name = (Cookies.get('user_name') || Cookies.get('user_type') || 'Team').trim();
   const crmRole = currentCrmRole();
   const navKeys = crmNavKeysForRole(crmRole);
@@ -110,6 +112,18 @@ const CrmShell: React.FC = () => {
   useEffect(() => {
     setNavOpen(false);
   }, [location.pathname]);
+
+  useEffect(() => {
+    if (location.pathname.startsWith('/crm/leads')) {
+      setHeaderQuery(searchParams.get('q') || '');
+    }
+  }, [location.pathname, searchParams]);
+
+  const goLeadSearch = (raw: string) => {
+    const next = raw.trim();
+    const to = next ? `/crm/leads?q=${encodeURIComponent(next)}` : '/crm/leads';
+    navigate(to);
+  };
 
   useEffect(() => {
     document.body.classList.toggle('crm-nav-lock', navOpen);
@@ -197,16 +211,36 @@ const CrmShell: React.FC = () => {
           </div>
         </Link>
 
-        <label className="crm-top__search">
+        <form
+          className="crm-top__search"
+          role="search"
+          onSubmit={(e) => {
+            e.preventDefault();
+            goLeadSearch(headerQuery);
+          }}
+        >
           <span className="crm-sr">Search phone or name</span>
           <SearchRoundedIcon className="crm-top__search-ico" fontSize="small" aria-hidden="true" />
           <input
             type="search"
+            value={headerQuery}
+            onChange={(e) => {
+              const next = e.target.value;
+              setHeaderQuery(next);
+              const onList =
+                location.pathname === '/crm/leads' || location.pathname === '/crm/leads/';
+              if (onList) {
+                const to = next.trim()
+                  ? `/crm/leads?q=${encodeURIComponent(next)}`
+                  : '/crm/leads';
+                navigate(to, { replace: true });
+              }
+            }}
             placeholder="Search phone or name"
-            disabled
-            title="Search wires when live leads are connected"
+            autoComplete="off"
+            aria-label="Search phone or name"
           />
-        </label>
+        </form>
 
         <label className="crm-top__seat" title="Preview seat until live CRM roles ship">
           <span className="crm-sr">Preview seat</span>

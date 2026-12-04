@@ -991,7 +991,7 @@ const AllLeads: React.FC = () => {
                 </InputAdornment>
               ),
             }}
-            sx={{
+            sx={{ 
               flex: '1 1 220px',
               minWidth: { xs: '100%', sm: 220 },
               maxWidth: { sm: 320 },
@@ -1037,9 +1037,9 @@ const AllLeads: React.FC = () => {
                   mt: 0.5,
                   fontSize: 11,
                   color: tokens.textMuted,
-                },
-              }}
-            />
+              },          
+            }}
+          />
           )}
 
           {sourceOptions.length > 0 && (
@@ -1135,7 +1135,7 @@ const AllLeads: React.FC = () => {
                 onClick={(event) => {
                   setActionsAnchor((prev) => (prev ? null : event.currentTarget));
                 }}
-                sx={{
+              sx={{
                   height: FILTER_H,
                   minWidth: 112,
                   borderRadius: '8px',
@@ -1183,8 +1183,8 @@ const AllLeads: React.FC = () => {
                       >
                         <Typography variant="body2" sx={{ fontWeight: 600 }}>
                           Import CSV
-                        </Typography>
-                      </MenuItem>
+                </Typography>
+              </MenuItem>
                     ) : null}
                     {canExportLeads ? (
                       <MenuItem
@@ -1199,8 +1199,8 @@ const AllLeads: React.FC = () => {
                             : selectedCount
                               ? `Export CSV (${selectedCount})`
                               : 'Export CSV'}
-                        </Typography>
-                      </MenuItem>
+                </Typography>
+              </MenuItem>
                     ) : (
                       <MenuItem
                         onClick={() => {
@@ -1210,8 +1210,8 @@ const AllLeads: React.FC = () => {
                       >
                         <Typography variant="body2" sx={{ fontWeight: 600 }}>
                           Request export
-                        </Typography>
-                      </MenuItem>
+                </Typography>
+              </MenuItem>
                     )}
                     <MenuItem
                       disabled={!selectedCount || deleteMutation.isPending}
@@ -1223,7 +1223,7 @@ const AllLeads: React.FC = () => {
                     >
                       <Typography
                         variant="body2"
-                        sx={{
+                          sx={{
                           color: selectedCount ? tokens.dangerText : tokens.text,
                           fontWeight: 600,
                         }}
@@ -1234,9 +1234,9 @@ const AllLeads: React.FC = () => {
                   </MenuList>
                 </Paper>
               </Popper>
-            </Box>
+                        </Box>
           </ClickAwayListener>
-        </Box>
+                  </Box>
       </Paper>
 
       <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mb: 1 }}>
@@ -1246,9 +1246,9 @@ const AllLeads: React.FC = () => {
       {/* Wide interim columns: horizontal + vertical scroll */}
       <TableContainer
         component={Paper}
-        sx={{
+                sx={{
           borderRadius: '10px',
-          width: '100%',
+                  width: '100%',
           maxWidth: '100%',
           maxHeight: { xs: '70vh', md: '72vh' },
           overflowX: 'auto',
@@ -1267,14 +1267,14 @@ const AllLeads: React.FC = () => {
             {callError && (
               <Typography variant="body2" color="error" sx={{ mb: callInfo ? 0.5 : 0 }}>
                 {callError}
-              </Typography>
+                  </Typography>
             )}
             {callInfo && (
               <Typography variant="body2" color="success.main">
                 {callInfo}
-              </Typography>
-            )}
-          </Box>
+                  </Typography>
+          )}
+        </Box>
         )}
 
         <Table stickyHeader sx={{ minWidth: 1680 }}>
@@ -1364,7 +1364,7 @@ const AllLeads: React.FC = () => {
                     onChange={() => toggleOne(lead._id)}
                     inputProps={{ 'aria-label': `Select ${lead.name || 'lead'}` }}
                   />
-                </TableCell>
+                  </TableCell>
                 <TableCell sx={{ padding: '8px 12px', whiteSpace: 'nowrap' }}>
                   <Typography variant="caption">
                     {(currentPage - 1) * rowsPerPage + index + 1}
@@ -1408,7 +1408,7 @@ const AllLeads: React.FC = () => {
                         {TELECALLER_STAGE_LABEL[lead.stage] ||
                           STAGE_LABEL[lead.stage] ||
                           lead.stage}
-                      </Typography>
+                  </Typography>
                       <Typography variant="caption" color="text.secondary" display="block">
                         {STAGE_LABEL[lead.stage] || lead.stage}
                       </Typography>
@@ -1481,7 +1481,7 @@ const AllLeads: React.FC = () => {
                   ) : lead.ownerId ? (
                     <Typography variant="caption" sx={{ fontWeight: 600 }}>
                       {ownerNameById.get(String(lead.ownerId)) || 'Assigned'}
-                    </Typography>
+                  </Typography>
                   ) : (
                     <Chip
                       size="small"
@@ -1589,25 +1589,25 @@ const AllLeads: React.FC = () => {
             : null}
         </Typography>
         {totalPages > 1 && (
-          <Pagination
-            count={totalPages}
-            page={currentPage}
-            onChange={handleChangePage}
-            shape="rounded"
-            sx={{
-              "& .MuiPaginationItem-root": {
-                height: "22px",
-                minWidth: "22px",
-                fontSize: "14px",
-                fontWeight: "bold",
+        <Pagination
+          count={totalPages}
+          page={currentPage}
+          onChange={handleChangePage}
+          shape="rounded"
+          sx={{
+            "& .MuiPaginationItem-root": {
+              height: "22px",
+              minWidth: "22px",
+              fontSize: "14px",
+              fontWeight: "bold",
                 backgroundColor: tokens.panelAlt,
-              },
-              "& .Mui-selected": {
-                backgroundColor: theme.palette.primary.main,
+            },
+            "& .Mui-selected": {
+              backgroundColor: theme.palette.primary.main,
                 color: tokens.black,
-              },
-            }}
-          />
+            },
+          }}
+        />
         )}
       </Box>
 

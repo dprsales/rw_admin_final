@@ -209,6 +209,7 @@ body.crm-nav-lock {
   position: relative;
   display: none;
   min-width: 0;
+  margin: 0;
 }
 
 .crm-top__search-ico {

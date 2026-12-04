@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import Cookies from 'js-cookie';
 import SearchRoundedIcon from '@mui/icons-material/SearchRounded';
 import OpenInNewRoundedIcon from '@mui/icons-material/OpenInNewRounded';
@@ -20,6 +20,7 @@ import {
   type CrmLeadRow,
   type CrmTemp,
 } from './crmLeadRows';
+import { isPhoneQuery, nameMatches, phoneNeedle } from './crmLeadSearch';
 
 type FilterKey = 'all' | 'hot' | 'warm' | 'cold' | 'overdue';
 
@@ -98,19 +99,31 @@ function AgeCell({ row }: { row: CrmLeadRow }) {
 /**
  * Day 24: live API list.
  * Day 25: columns show real stage, temperature, source, next follow-up, and age from the API.
+ * Day 26: typing a number searches the server by phone. Name search still works on the loaded list.
  */
 const CrmLeads: React.FC = () => {
   const crmRole = currentCrmRole();
   const home = crmHomeRoute(crmRole);
   const homeLabel = home.includes('dashboard') ? 'Dashboard' : 'My Day';
   const ownOnly = crmRole === 'salesperson';
+  const [searchParams, setSearchParams] = useSearchParams();
+  const query = searchParams.get('q') || '';
 
   const [filter, setFilter] = useState<FilterKey>('all');
-  const [query, setQuery] = useState('');
+  const [debouncedQuery, setDebouncedQuery] = useState(query);
   const [rowsAll, setRowsAll] = useState<CrmLeadRow[]>([]);
   const [totalCount, setTotalCount] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => setDebouncedQuery(query), 300);
+    return () => window.clearTimeout(timer);
+  }, [query]);
+
+  const phoneKey = isPhoneQuery(debouncedQuery) ? phoneNeedle(debouncedQuery) : '';
+  const phoneSearch = Boolean(phoneKey);
+  const nameQuery = phoneSearch ? '' : debouncedQuery.trim();
 
   useEffect(() => {
     let cancelled = false;
@@ -119,7 +132,11 @@ const CrmLeads: React.FC = () => {
       setLoading(true);
       setError(null);
       try {
-        const data = await getLeads({ page: 1, limit: 50 });
+        const data = await getLeads({
+          page: 1,
+          limit: 50,
+          ...(phoneKey ? { phone: phoneKey } : {}),
+        });
         if (cancelled) return;
         const leads = Array.isArray(data?.leads) ? data.leads : [];
         const mapped = leads
@@ -143,25 +160,32 @@ const CrmLeads: React.FC = () => {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [phoneKey]);
 
   const rows = useMemo(() => {
-    const q = query.trim().toLowerCase();
     return rowsAll.filter((row) => {
       if (filter === 'hot' && row.temperature !== 'hot') return false;
       if (filter === 'warm' && row.temperature !== 'warm') return false;
       if (filter === 'cold' && row.temperature !== 'cold') return false;
       if (filter === 'overdue' && !row.followUpDue) return false;
-      if (!q) return true;
+      if (!nameQuery) return true;
       return (
-        row.name.toLowerCase().includes(q) ||
-        row.phone.includes(q) ||
-        row.project.toLowerCase().includes(q) ||
-        row.stage.toLowerCase().includes(q) ||
-        row.source.toLowerCase().includes(q)
+        nameMatches(row.name, nameQuery) ||
+        nameMatches(row.project, nameQuery) ||
+        nameMatches(row.stage, nameQuery) ||
+        nameMatches(row.source, nameQuery)
       );
     });
-  }, [rowsAll, filter, query]);
+  }, [rowsAll, filter, nameQuery]);
+
+  const setQuery = (next: string) => {
+    const trimmed = next;
+    if (!trimmed.trim()) {
+      setSearchParams({}, { replace: true });
+      return;
+    }
+    setSearchParams({ q: trimmed }, { replace: true });
+  };
 
   return (
     <div className="crm-page crm-page--wide">
@@ -179,8 +203,8 @@ const CrmLeads: React.FC = () => {
           <h1 className="crm-title">Lead list</h1>
           <p className="crm-sub">
             {ownOnly
-              ? 'Your leads with live stage, temperature, source, follow-up, and age.'
-              : 'Desk-scoped leads with live stage, temperature, source, follow-up, and age.'}
+              ? 'Your leads. Type a number to find one by phone. Name search still works.'
+              : 'Desk-scoped leads. Type a number to find one by phone. Name search still works.'}
           </p>
         </div>
         <div className="crm-hero__actions">
@@ -199,8 +223,8 @@ const CrmLeads: React.FC = () => {
         </p>
       ) : (
         <p className="crm-banner" role="note">
-          Live columns from the API. Missing fields show as Not set. Server filters come later (Day
-          27+).
+          Type a phone number to search the server. Name still filters this list. Temperature chips
+          stay on the loaded rows until Day 27.
         </p>
       )}
 
@@ -220,14 +244,16 @@ const CrmLeads: React.FC = () => {
         </div>
 
         <label className="crm-leads-search">
-          <span className="crm-sr">Search name, phone, project, stage, or source</span>
+          <span className="crm-sr">Search by phone or name</span>
           <SearchRoundedIcon className="crm-leads-search__ico" fontSize="small" aria-hidden="true" />
           <input
             type="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search name, phone, project, stage, source"
-            disabled={loading}
+            placeholder="Search phone or name"
+            inputMode="search"
+            autoComplete="off"
+            disabled={loading && !query}
           />
         </label>
       </div>
@@ -275,13 +301,21 @@ const CrmLeads: React.FC = () => {
                 <tr>
                   <td colSpan={8} className="crm-leads-empty">
                     <CrmEmpty
-                      title={error ? 'Leads unavailable' : 'No leads match'}
+                      title={
+                        error
+                          ? 'Leads unavailable'
+                          : phoneSearch
+                            ? 'No lead with that number'
+                            : 'No leads match'
+                      }
                       hint={
                         error
                           ? 'Sign in again or retry after the API is up.'
-                          : rowsAll.length === 0
+                          : rowsAll.length === 0 && !debouncedQuery
                             ? 'No leads in your scope yet. New website enquiries land here when assigned.'
-                            : 'Clear search or switch the temperature / overdue chip.'
+                            : phoneSearch
+                              ? 'Try the last 10 digits, or clear search.'
+                              : 'Clear search or switch the temperature / overdue chip.'
                       }
                       actionTo="/crm"
                       actionLabel="Back to My Day"
@@ -345,13 +379,21 @@ const CrmLeads: React.FC = () => {
           ) : rows.length === 0 ? (
             <li className="crm-leads-empty">
               <CrmEmpty
-                title={error ? 'Leads unavailable' : 'No leads match'}
+                title={
+                  error
+                    ? 'Leads unavailable'
+                    : phoneSearch
+                      ? 'No lead with that number'
+                      : 'No leads match'
+                }
                 hint={
                   error
                     ? 'Sign in again or retry after the API is up.'
-                    : rowsAll.length === 0
+                    : rowsAll.length === 0 && !debouncedQuery
                       ? 'No leads in your scope yet. New website enquiries land here when assigned.'
-                      : 'Clear search or switch the temperature / overdue chip.'
+                      : phoneSearch
+                        ? 'Try the last 10 digits, or clear search.'
+                        : 'Clear search or switch the temperature / overdue chip.'
                 }
                 actionTo="/crm"
                 actionLabel="Back to My Day"
