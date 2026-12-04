@@ -109,7 +109,7 @@ const WORKSPACES: Partial<Record<UserRole, string[]>> = {
   account: ['/payments'],
   finance: ['/payments'],
   sales: ['/crm', '/leads'],
-  marketing: ['/blogs', '/gallery', '/leads', '/crm'],
+  marketing: ['/service-briefs', '/blogs', '/gallery', '/leads'],
 };
 
 export const ADMIN_ROUTES = [
@@ -168,7 +168,7 @@ export const STAFF_MENU_LABELS: Record<string, string> = {
   '/crm': 'Sales CRM desk',
   '/applications': 'Applications',
   '/channel-partners': 'Channel partners',
-  '/service-briefs': 'Service briefs',
+  '/service-briefs': 'Branding & Marketing',
   '/vendors': 'Vendor list',
   '/vendor-partners': 'Listed vendors',
   '/listings': 'Listings',
@@ -258,6 +258,9 @@ export function homeRoute(role: unknown, menuAccess?: string[] | null): string {
   }
   if (typeof role === 'string' && role === 'sales' && routes?.includes('/crm')) {
     return '/crm';
+  }
+  if (typeof role === 'string' && role === 'marketing' && routes?.includes('/service-briefs')) {
+    return '/service-briefs';
   }
   if (routes === null || routes.includes('/dashboard')) {
     return '/dashboard';

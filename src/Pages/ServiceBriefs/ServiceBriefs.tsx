@@ -5,8 +5,10 @@ import BrandConsultingEnquiriesPanel from './BrandConsultingEnquiriesPanel';
 import SocialMediaEnquiriesPanel from './SocialMediaEnquiriesPanel';
 import BrandConsultingChecklistsPanel from './BrandConsultingChecklistsPanel';
 import HappeningHyderabadEnquiriesPanel from './HappeningHyderabadEnquiriesPanel';
+import MandateLeadsPanel from './MandateLeadsPanel';
+import ContactLeadsPanel from './ContactLeadsPanel';
 
-type BriefTab = 'brand' | 'social' | 'hh' | 'checklist';
+type BriefTab = 'brand' | 'social' | 'hh' | 'mandate' | 'contact' | 'checklist';
 
 const ServiceBriefs: React.FC = () => {
   const [tab, setTab] = useState<BriefTab>('brand');
@@ -14,9 +16,9 @@ const ServiceBriefs: React.FC = () => {
   return (
     <Box sx={{ p: { xs: 1, sm: 2 } }}>
       <PageHeader
-        title="Service briefs"
-        description="Brand Consulting, Social Media, Happening Hyderabad feature requests, and internal brand checklists."
-        crumbs={[{ label: 'Service briefs' }]}
+        title="Branding & Marketing"
+        description="Briefs for Brand, Social, and Happening Hyderabad. Contact page people. Sales Mandate list next. Checklist stays internal."
+        crumbs={[{ label: 'Branding & Marketing' }]}
       />
 
       <Tabs
@@ -29,12 +31,16 @@ const ServiceBriefs: React.FC = () => {
         <Tab value="brand" label="Brand Consulting" />
         <Tab value="social" label="Social Media" />
         <Tab value="hh" label="Happening Hyderabad" />
+        <Tab value="mandate" label="Sales Mandate" />
+        <Tab value="contact" label="Contact" />
         <Tab value="checklist" label="Brand checklist" />
       </Tabs>
 
       {tab === 'brand' && <BrandConsultingEnquiriesPanel />}
       {tab === 'social' && <SocialMediaEnquiriesPanel />}
       {tab === 'hh' && <HappeningHyderabadEnquiriesPanel />}
+      {tab === 'mandate' && <MandateLeadsPanel />}
+      {tab === 'contact' && <ContactLeadsPanel />}
       {tab === 'checklist' && <BrandConsultingChecklistsPanel />}
     </Box>
   );

@@ -91,6 +91,7 @@ export type GetLeadsParams = {
   projectId?: string;
   stage?: string;
   phone?: string;
+  source?: string;
 };
 
 /**
@@ -106,6 +107,7 @@ export const getLeads = async (params: GetLeadsParams = {}) => {
       ...(params.projectId ? { projectId: params.projectId } : {}),
       ...(params.stage ? { stage: params.stage } : {}),
       ...(params.phone ? { phone: params.phone } : {}),
+      ...(params.source ? { source: params.source } : {}),
     },
   });
   return response.data; // { totalCount, page, limit, totalPages, leads }

@@ -47,7 +47,7 @@ export const adminTabs: TabPanelProps[] = [
   { icon: PersonSearchRoundedIcon, label: 'Leads', route: '/leads' },
   { icon: DescriptionRoundedIcon, label: 'Applications', route: '/applications' },
   { icon: HandshakeRoundedIcon, label: 'Channel Partners', route: '/channel-partners' },
-  { icon: DesignServicesRoundedIcon, label: 'Service Briefs', route: '/service-briefs' },
+  { icon: DesignServicesRoundedIcon, label: 'Branding & Marketing', route: '/service-briefs' },
   { icon: StorefrontRoundedIcon, label: 'Vendor List', route: '/vendors' },
   { icon: FactCheckRoundedIcon, label: 'Listed Vendors', route: '/vendor-partners' },
   { icon: ApartmentRoundedIcon, label: 'Listings', route: '/listings' },
