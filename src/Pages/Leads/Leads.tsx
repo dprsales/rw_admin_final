@@ -242,6 +242,12 @@ export const FORM_ANSWER_LABELS: Record<string, string> = {
   enquirySource: 'Enquiry sources',
   finalizeTimeline: 'Partner timeline',
   reasonNow: 'Why partner now',
+  campaign_name: 'Campaign',
+  ad_name: 'Ad',
+  adset_name: 'Ad set',
+  form_name: 'Form',
+  platform: 'Platform',
+  'what_best_describes_your_role?': 'Role',
 };
 
 /** Locked funnel — must match merchandising_backend LEAD_STAGES. */
@@ -510,9 +516,7 @@ const rowsPerPage = 25;
 
 /** Shared Autocomplete / search field chrome (Popper lists, not Menu modals). */
 const FILTER_H = 40;
-const filterFieldSx = {
-  minWidth: 168,
-  flex: '0 1 180px',
+const filterChromeSx = {
   '& .MuiOutlinedInput-root': {
     minHeight: FILTER_H,
     bgcolor: tokens.input,
@@ -535,6 +539,11 @@ const filterFieldSx = {
     height: 22,
     fontSize: 11,
   },
+} as const;
+const filterFieldSx = {
+  ...filterChromeSx,
+  minWidth: 168,
+  flex: '0 1 180px',
 } as const;
 
 type StageOption = { value: string; label: string };
@@ -991,11 +1000,11 @@ const AllLeads: React.FC = () => {
                 </InputAdornment>
               ),
             }}
-            sx={{ 
+            sx={{
+              ...filterChromeSx,
               flex: '1 1 220px',
               minWidth: { xs: '100%', sm: 220 },
               maxWidth: { sm: 320 },
-              ...filterFieldSx,
               '& .MuiOutlinedInput-input': {
                 py: '8.5px',
                 fontSize: 13,
@@ -1029,7 +1038,8 @@ const AllLeads: React.FC = () => {
                 />
               )}
               sx={{
-                ...filterFieldSx,
+                ...filterChromeSx,
+                flex: '0 1 180px',
                 minWidth: 200,
                 alignSelf: 'flex-start',
                 '& .MuiFormHelperText-root': {
@@ -1037,8 +1047,8 @@ const AllLeads: React.FC = () => {
                   mt: 0.5,
                   fontSize: 11,
                   color: tokens.textMuted,
-              },          
-            }}
+                },
+              }}
           />
           )}
 
@@ -1080,7 +1090,7 @@ const AllLeads: React.FC = () => {
             renderInput={(params) => (
               <TextField {...params} label="Status" placeholder="Search status" />
             )}
-            sx={{ ...filterFieldSx, minWidth: 176 }}
+            sx={{ ...filterChromeSx, flex: '0 1 180px', minWidth: 176 }}
           />
 
           <Autocomplete
@@ -1101,7 +1111,7 @@ const AllLeads: React.FC = () => {
             renderInput={(params) => (
               <TextField {...params} label="KRISAH" placeholder="Search" />
             )}
-            sx={{ ...filterFieldSx, minWidth: 150 }}
+            sx={{ ...filterChromeSx, flex: '0 1 180px', minWidth: 150 }}
           />
 
           {serviceOptions.length > 0 && (
@@ -1120,7 +1130,7 @@ const AllLeads: React.FC = () => {
               renderInput={(params) => (
                 <TextField {...params} label="Service" placeholder="Search services" />
               )}
-              sx={{ ...filterFieldSx, minWidth: 176 }}
+              sx={{ ...filterChromeSx, flex: '0 1 180px', minWidth: 176 }}
             />
           )}
 
