@@ -17,7 +17,7 @@ const ServiceBriefs: React.FC = () => {
     <Box sx={{ p: { xs: 1, sm: 2 } }}>
       <PageHeader
         title="Branding & Marketing"
-        description="Briefs for Brand, Social, and Happening Hyderabad. Contact page people. Sales Mandate list next. Checklist stays internal."
+        description="Briefs for Brand, Social, and Happening Hyderabad. Sales Mandate is one realty list plus Add Lead. Contact is the website inbox. Checklist stays internal."
         crumbs={[{ label: 'Branding & Marketing' }]}
       />
 

@@ -128,6 +128,7 @@ const AddLeadDialog: React.FC<AddLeadDialogProps> = ({ open, onClose }) => {
     onSuccess: () => {
       toast.success('Lead added');
       queryClient.invalidateQueries({ queryKey: ['leads'] });
+      queryClient.invalidateQueries({ queryKey: ['marketing-mandate-leads'] });
       onClose();
     },
     onError: (err: any) => {
