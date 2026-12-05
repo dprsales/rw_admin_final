@@ -170,6 +170,22 @@ const IntegrationPage: React.FC = () => {
                 >
                   API key: {status?.configured ? 'configured' : 'missing on server'}
                 </Typography>
+                <Typography
+                  variant="caption"
+                  sx={{ color: tokens.textMuted, display: 'block', mt: 0.5 }}
+                >
+                  Brochure store: in AiSensy add a Project Webhook for incoming messages to
+                  https://api.rajivwilliams.com/whatsapp/inbound-media with the inbound secret
+                  from the server. Or upload the PDF on the lead.
+                </Typography>
+                <Typography
+                  variant="caption"
+                  sx={{ color: tokens.textMuted, display: 'block', mt: 0.5 }}
+                >
+                  Claude / GPT / Grok pack: GET https://api.rajivwilliams.com/agent/v1/inbound
+                  with header X-RW-Agent-Secret. OpenAPI at /agent/v1/openapi.json. Save the
+                  Brand Audit and Strategy PDF back on that lead.
+                </Typography>
               </Alert>
 
               <Button

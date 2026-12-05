@@ -46,11 +46,15 @@ import {
   deleteLeadNote,
   getAssignableLeadOwners,
   getLeadActivities,
+  getLeadFiles,
   getWhatsappTemplates,
   sendLeadWhatsapp,
   updateLead,
   updateLeadNote,
+  uploadLeadDocument,
+  uploadLeadFile,
   type AssignableOwner,
+  type LeadFileRow,
 } from '../../api/services';
 import { tokens } from '../../Theme/tokens';
 
@@ -320,6 +324,64 @@ const LeadModal: React.FC<LeadModalProps> = ({
     queryFn: () => getLeadActivities(lead._id),
     enabled: open && Boolean(lead._id),
   });
+
+  const filesQuery = useQuery({
+    queryKey: ['lead-files', lead._id],
+    queryFn: () => getLeadFiles(lead._id),
+    enabled: open && Boolean(lead._id),
+  });
+  const files: LeadFileRow[] = filesQuery.data?.files || [];
+  const brochureFiles = files.filter((row) => row.kind !== 'generated' && !row.slug);
+  const reportFiles = files.filter((row) => row.kind === 'generated' || Boolean(row.slug));
+  const [fileBusyId, setFileBusyId] = useState<string | null>(null);
+  const [fileError, setFileError] = useState('');
+
+  const onPickReport = async (picked: File | null) => {
+    if (!picked || !lead._id) return;
+    setFileError('');
+    setFileBusyId('report');
+    try {
+      await uploadLeadDocument(String(lead._id), picked, {
+        slug: 'brand-audit-and-strategy',
+        projectOrBuilder: String(lead.projectName || lead.company || lead.name || '').trim(),
+      });
+      toast.success('Brand Audit and Strategy saved on this lead');
+      queryClient.invalidateQueries({ queryKey: ['lead-files', lead._id] });
+      queryClient.invalidateQueries({ queryKey: ['lead-activities', lead._id] });
+    } catch (err: any) {
+      const msg =
+        err?.response?.data?.message ||
+        (Array.isArray(err?.response?.data?.message)
+          ? err.response.data.message.join(', ')
+          : null) ||
+        'Could not save the report.';
+      setFileError(typeof msg === 'string' ? msg : 'Could not save the report.');
+    } finally {
+      setFileBusyId(null);
+    }
+  };
+
+  const onPickBrochure = async (picked: File | null) => {
+    if (!picked || !lead._id) return;
+    setFileError('');
+    setFileBusyId('upload');
+    try {
+      await uploadLeadFile(String(lead._id), picked);
+      toast.success('Brochure saved on this lead');
+      queryClient.invalidateQueries({ queryKey: ['lead-files', lead._id] });
+      queryClient.invalidateQueries({ queryKey: ['lead-activities', lead._id] });
+    } catch (err: any) {
+      const msg =
+        err?.response?.data?.message ||
+        (Array.isArray(err?.response?.data?.message)
+          ? err.response.data.message.join(', ')
+          : null) ||
+        'Could not upload the brochure.';
+      setFileError(typeof msg === 'string' ? msg : 'Could not upload the brochure.');
+    } finally {
+      setFileBusyId(null);
+    }
+  };
 
   const activities: LeadActivityRow[] = activitiesQuery.data?.activities || [];
   const stageChanges = activities.filter((row) => row.type === 'stage_change');
@@ -1009,6 +1071,120 @@ const LeadModal: React.FC<LeadModalProps> = ({
           )}
 
           {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
+
+          <Section title="Brochures">
+            <Box sx={{ py: 1.25 }}>
+              <Typography variant="body2" sx={{ color: 'text.secondary', mb: 1.25 }}>
+                WhatsApp files land here when the inbound webhook is live. If a brochure
+                already sat in the chat, upload that PDF here.
+              </Typography>
+              <Button
+                component="label"
+                variant="outlined"
+                size="small"
+                disabled={fileBusyId === 'upload'}
+                sx={{ textTransform: 'none', fontWeight: 600, mb: 1.5 }}
+              >
+                {fileBusyId === 'upload' ? 'Saving…' : 'Upload brochure'}
+                <input
+                  hidden
+                  type="file"
+                  accept=".pdf,.png,.jpg,.jpeg,.webp,.doc,.docx,application/pdf,image/*"
+                  onChange={(e) => {
+                    const picked = e.target.files?.[0] || null;
+                    e.target.value = '';
+                    void onPickBrochure(picked);
+                  }}
+                />
+              </Button>
+              {fileError && (
+                <Alert severity="error" sx={{ mb: 1.5 }}>{fileError}</Alert>
+              )}
+              {filesQuery.isLoading && (
+                <Typography variant="body2" color="text.secondary">Loading files…</Typography>
+              )}
+              {!filesQuery.isLoading && brochureFiles.length === 0 && (
+                <Typography variant="body2" color="text.secondary">No brochures on this lead yet.</Typography>
+              )}
+              {brochureFiles.map((row) => (
+                <Box key={row._id} sx={{ mb: 1.5 }}>
+                  <Typography variant="body2" sx={{ fontWeight: 600 }}>
+                    {row.fileName || 'Brochure'}
+                  </Typography>
+                  <Typography variant="caption" color="text.secondary" sx={{ display: 'block' }}>
+                    {row.source === 'whatsapp' ? 'WhatsApp' : 'Team upload'}
+                    {row.createdAt ? ` · ${new Date(row.createdAt).toLocaleString()}` : ''}
+                    {row.senderName ? ` · ${row.senderName}` : ''}
+                  </Typography>
+                  <Stack direction="row" spacing={1} sx={{ mt: 0.75 }} flexWrap="wrap">
+                    <Button
+                      size="small"
+                      href={row.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      sx={{ textTransform: 'none' }}
+                    >
+                      Open
+                    </Button>
+                  </Stack>
+                  <Divider sx={{ mt: 1 }} />
+                </Box>
+              ))}
+            </Box>
+          </Section>
+
+          <Section title="Brand Audit and Strategy">
+            <Box sx={{ py: 1.25 }}>
+              <Typography variant="body2" sx={{ color: 'text.secondary', mb: 1.25 }}>
+                Claude, GPT, or Grok can save this report onto the lead. The team can also
+                upload the PDF here. Filename: Project-or-Builder-Brand-Audit-and-Strategy.pdf
+              </Typography>
+              <Button
+                component="label"
+                variant="outlined"
+                size="small"
+                disabled={fileBusyId === 'report'}
+                sx={{ textTransform: 'none', fontWeight: 600, mb: 1.5 }}
+              >
+                {fileBusyId === 'report' ? 'Saving…' : 'Upload report PDF'}
+                <input
+                  hidden
+                  type="file"
+                  accept=".pdf,.md,application/pdf,text/markdown"
+                  onChange={(e) => {
+                    const picked = e.target.files?.[0] || null;
+                    e.target.value = '';
+                    void onPickReport(picked);
+                  }}
+                />
+              </Button>
+              {!filesQuery.isLoading && reportFiles.length === 0 && (
+                <Typography variant="body2" color="text.secondary">No Brand Audit and Strategy file yet.</Typography>
+              )}
+              {reportFiles.map((row) => (
+                <Box key={row._id} sx={{ mb: 1.5 }}>
+                  <Typography variant="body2" sx={{ fontWeight: 600 }}>
+                    {row.title || 'Brand Audit and Strategy'}
+                  </Typography>
+                  <Typography variant="caption" color="text.secondary" sx={{ display: 'block' }}>
+                    {row.fileName || ''}
+                    {row.agentName ? ` · ${row.agentName}` : ''}
+                    {row.createdAt ? ` · ${new Date(row.createdAt).toLocaleString()}` : ''}
+                  </Typography>
+                  <Button
+                    size="small"
+                    href={row.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    sx={{ textTransform: 'none', mt: 0.5 }}
+                  >
+                    Open
+                  </Button>
+                  <Divider sx={{ mt: 1 }} />
+                </Box>
+              ))}
+            </Box>
+          </Section>
 
           <Box sx={{ mb: 3 }}>
             <Typography

@@ -249,6 +249,53 @@ export const getLeadActivities = async (leadId: string) => {
   return response.data; // { activities: [...] }
 };
 
+export type LeadFileRow = {
+  _id: string;
+  kind: string;
+  source: string;
+  fileName?: string;
+  mimeType?: string;
+  url: string;
+  size?: number;
+  caption?: string;
+  senderName?: string;
+  slug?: string;
+  title?: string;
+  agentName?: string;
+  createdAt?: string;
+};
+
+export const getLeadFiles = async (leadId: string) => {
+  const response = await http.get(`/leads/${encodeURIComponent(String(leadId))}/files`);
+  return response.data as { files: LeadFileRow[] };
+};
+
+export const uploadLeadFile = async (leadId: string, file: File) => {
+  const body = new FormData();
+  body.append('file', file);
+  const response = await http.post(
+    `/leads/${encodeURIComponent(String(leadId))}/files`,
+    body,
+  );
+  return response.data as { ok: boolean; status: string; file: LeadFileRow };
+};
+
+export const uploadLeadDocument = async (
+  leadId: string,
+  file: File,
+  extra?: { slug?: string; projectOrBuilder?: string },
+) => {
+  const body = new FormData();
+  body.append('file', file);
+  if (extra?.slug) body.append('slug', extra.slug);
+  if (extra?.projectOrBuilder) body.append('projectOrBuilder', extra.projectOrBuilder);
+  const response = await http.post(
+    `/leads/${encodeURIComponent(String(leadId))}/documents`,
+    body,
+  );
+  return response.data as { ok: boolean; status: string; file: LeadFileRow };
+};
+
 export const deleteLead = (leadId: string) => {
   return http.delete(`/leads/${leadId}`);
 };
