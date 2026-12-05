@@ -174,9 +174,11 @@ const IntegrationPage: React.FC = () => {
                   variant="caption"
                   sx={{ color: tokens.textMuted, display: 'block', mt: 0.5 }}
                 >
-                  Brochure store: in AiSensy add a Project Webhook for incoming messages to
-                  https://api.rajivwilliams.com/whatsapp/inbound-media with the inbound secret
-                  from the server. Or upload the PDF on the lead.
+                  Brochure store is automatic after one AiSensy setup: Manage → Webhooks →
+                  add URL https://api.rajivwilliams.com/whatsapp/inbound-media, topic
+                  message.sender.user, header X-RW-Inbound-Secret from the server env.
+                  The chat inbox is not the lead. Until that webhook exists, a PDF in
+                  Contacts stays in AiSensy only.
                 </Typography>
                 <Typography
                   variant="caption"
