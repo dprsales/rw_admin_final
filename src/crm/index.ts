@@ -9,4 +9,5 @@ export { default as CrmProjects } from './CrmProjects';
 export { default as CrmProjectDetail } from './CrmProjectDetail';
 export { default as CrmSettings } from './CrmSettings';
 export { default as CrmStubPage } from './CrmStubPage';
+export { default as CrmPipeline } from './CrmPipeline';
 export * from './crmRoles';

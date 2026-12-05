@@ -93,11 +93,14 @@ export type GetLeadsParams = {
   phone?: string;
   source?: string;
   type?: string;
+  temperature?: string;
+  followUp?: 'today' | 'overdue' | 'none';
 };
 
 /**
- * Day 11 — paged list; optional owner / project / stage / phone filters.
- * Pass ownerId `unassigned` for the open pool (managers).
+ * Day 11: paged list; optional owner / project / stage / phone filters.
+ * Pass ownerId `unassigned` for the open pool (managers), or `me` for the signed-in user.
+ * Day 27: temperature and followUp (today / overdue / none, India calendar day).
  */
 export const getLeads = async (params: GetLeadsParams = {}) => {
   const response = await http.get('/leads', {
@@ -110,6 +113,8 @@ export const getLeads = async (params: GetLeadsParams = {}) => {
       ...(params.phone ? { phone: params.phone } : {}),
       ...(params.source ? { source: params.source } : {}),
       ...(params.type ? { type: params.type } : {}),
+      ...(params.temperature ? { temperature: params.temperature } : {}),
+      ...(params.followUp ? { followUp: params.followUp } : {}),
     },
   });
   return response.data; // { totalCount, page, limit, totalPages, leads }
@@ -209,6 +214,44 @@ export type AssignableOwner = {
 export const getAssignableLeadOwners = async (): Promise<AssignableOwner[]> => {
   const response = await http.get('/leads/meta/assignable-owners');
   return response.data?.owners || [];
+};
+
+export type CrmDeskPerson = {
+  _id: string;
+  name: string;
+  email: string;
+  usertype: string;
+  crmRole: string;
+  reportsToUserId: string;
+  crmProjectIds: string[];
+};
+
+export type CrmDeskProject = {
+  _id: string;
+  name: string;
+};
+
+export const getCrmDesk = async (): Promise<{
+  people: CrmDeskPerson[];
+  projects: CrmDeskProject[];
+}> => {
+  const response = await http.get('/leads/meta/crm-desk');
+  return {
+    people: response.data?.people || [],
+    projects: response.data?.projects || [],
+  };
+};
+
+export const updateCrmDeskPerson = async (
+  userId: string,
+  patch: {
+    crmRole?: string;
+    reportsToUserId?: string | null;
+    crmProjectIds?: string[];
+  },
+) => {
+  const response = await http.patch(`/leads/meta/crm-desk/${encodeURIComponent(userId)}`, patch);
+  return response.data;
 };
 
 export const updateLead = (leadId: string, data: any) => {

@@ -16,14 +16,12 @@ import type { SvgIconComponent } from '@mui/icons-material';
 import { rwGoldLogo } from '../assets';
 import {
   CRM_ROLE_LABELS,
-  CRM_ROLES,
   crmHomeRoute,
   crmNavHint,
   crmNavKeysForRole,
   isCrmRole,
   stubCrmRoleFromUserType,
   type CrmNavKey,
-  type CrmRole,
 } from './crmRoles';
 import './crm.css';
 
@@ -143,12 +141,6 @@ const CrmShell: React.FC = () => {
     navigate('/', { replace: true });
   };
 
-  /** Stub preview until hierarchy APIs: walk each seat without re-login (shell review). */
-  const previewSeat = (next: CrmRole) => {
-    Cookies.set('crm_role', next);
-    navigate(crmHomeRoute(next), { replace: true });
-  };
-
   const homeTo = crmHomeRoute(crmRole);
 
   const renderNavLinks = (mode: 'side' | 'dock') =>
@@ -241,22 +233,6 @@ const CrmShell: React.FC = () => {
             aria-label="Search phone or name"
           />
         </form>
-
-        <label className="crm-top__seat" title="Preview seat until live CRM roles ship">
-          <span className="crm-sr">Preview seat</span>
-          <select
-            className="crm-top__seat-select"
-            value={crmRole}
-            onChange={(e) => previewSeat(e.target.value as CrmRole)}
-            aria-label="Preview desk seat"
-          >
-            {CRM_ROLES.map((role) => (
-              <option key={role} value={role}>
-                {CRM_ROLE_LABELS[role]}
-              </option>
-            ))}
-          </select>
-        </label>
 
         <span className="crm-pill crm-pill--desk">Desk</span>
         <button type="button" className="crm-pill crm-pill--btn" onClick={logout}>

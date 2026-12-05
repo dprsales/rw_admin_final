@@ -25,6 +25,7 @@ import { getLeads } from '../../api/services';
 import EmptyState from '../../Components/EmptyState';
 import { TableSkeleton } from '../../Components/LoadingState';
 import { tokens } from '../../Theme/tokens';
+import { visitorMessageText } from '../../utils/sheetLeadNote';
 import { Detail, errorMessage, formatDate } from './shared';
 
 type ContactLead = {
@@ -181,7 +182,7 @@ const ContactLeadsPanel: React.FC = () => {
               <Detail label="Email" value={selected.email} />
               <Detail label="Phone" value={selected.phoneNumber} />
               <Detail label="Interest" value={interestFromMessage(selected.message)} />
-              <Detail label="Message" value={selected.message} />
+              <Detail label="Message" value={visitorMessageText(selected.message)} />
               <Detail label="Submitted" value={formatDate(selected.createdAt)} />
             </Box>
           ) : null}

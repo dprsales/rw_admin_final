@@ -28,6 +28,12 @@ export function stubCrmRoleFromUserType(userType: unknown): CrmRole {
   return 'salesperson';
 }
 
+/** Prefer the seat stored on the account. Cookie preview must not invent a higher seat. */
+export function crmRoleFromProfile(userType: unknown, crmRole: unknown): CrmRole {
+  if (isCrmRole(crmRole)) return crmRole;
+  return stubCrmRoleFromUserType(userType);
+}
+
 export function isCrmRole(value: unknown): value is CrmRole {
   return typeof value === 'string' && (CRM_ROLES as readonly string[]).includes(value);
 }

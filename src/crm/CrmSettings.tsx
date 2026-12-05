@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Link, Navigate } from 'react-router-dom';
 import Cookies from 'js-cookie';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   CRM_ROLE_LABELS,
   CRM_ROLES,
@@ -9,7 +10,8 @@ import {
   stubCrmRoleFromUserType,
   type CrmRole,
 } from './crmRoles';
-import { SAMPLE_PEOPLE, SAMPLE_PROJECTS, projectName } from './crmSampleOrg';
+import { getCrmDesk, updateCrmDeskPerson } from '../api/services';
+import CrmDeskPeople from './CrmDeskPeople';
 
 function currentCrmRole(): CrmRole {
   const stored = Cookies.get('crm_role');
@@ -27,7 +29,7 @@ type SettingsSection =
 
 const NAV: { id: SettingsSection; label: string; hint: string }[] = [
   { id: 'roles', label: 'Roles & visibility', hint: 'Seats and what each seat can see' },
-  { id: 'people', label: 'People & access', hint: 'Reports-to and project grants' },
+  { id: 'people', label: 'People & access', hint: 'Seat, manager, projects' },
   { id: 'actions', label: 'Leadership actions', hint: 'Assign, clear owner, grant project' },
   { id: 'templates', label: 'WhatsApp templates', hint: 'Desk campaign keys' },
   { id: 'lost', label: 'Lost reasons', hint: 'Locked list for Booked / Lost' },
@@ -51,16 +53,6 @@ const ROLE_WALL: { role: CrmRole; sees: string }[] = [
     role: 'crm_admin',
     sees: 'Same org view for sales settings, roles, and templates. Not ops Users / HR / payments.',
   },
-];
-
-const REPORTS_TO = [
-  { person: 'Priya', reportsTo: 'Sales manager (sample line)' },
-  { person: 'Arjun', reportsTo: 'Sales manager (sample line)' },
-  { person: 'Neha', reportsTo: 'Sales manager (sample line)' },
-  { person: 'Karan', reportsTo: 'Sales manager (sample line)' },
-  { person: 'Meera', reportsTo: 'Sales manager (sample line)' },
-  { person: 'Sales manager', reportsTo: 'Sales team lead (sample)' },
-  { person: 'Sales team lead', reportsTo: 'CRM Admin' },
 ];
 
 const TEMPLATES = [
@@ -94,7 +86,7 @@ const LEADERSHIP_MOVES = [
   {
     title: 'Grant project access',
     detail: 'Choose which mandates a person may work.',
-    action: 'Grant project (later)',
+    action: 'Use People & access',
   },
   {
     title: 'Assign or reassign a lead',
@@ -108,8 +100,8 @@ const LEADERSHIP_MOVES = [
   },
   {
     title: 'Set CRM role & reports-to',
-    detail: 'Seat and hierarchy. Live wiring comes later.',
-    action: 'Edit role (later)',
+    detail: 'Seat and who reports to whom. Saved on the account.',
+    action: 'Use People & access',
   },
 ];
 
@@ -119,20 +111,34 @@ function pct(actual: number, target: number) {
 }
 
 /**
- * CRM Admin Settings: category rail + preference panels (settings-page pattern).
- * Sample / stub until hierarchy APIs. Not ops Users.
+ * CRM Admin Settings: seats, reports-to, and live project ticks.
+ * Not ops Users.
  */
 const CrmSettings: React.FC = () => {
   const crmRole = currentCrmRole();
   const home = crmHomeRoute(crmRole);
   const homeLabel = home.includes('dashboard') ? 'Dashboard' : 'My Day';
-  const [section, setSection] = useState<SettingsSection>('roles');
+  const [section, setSection] = useState<SettingsSection>('people');
+  const queryClient = useQueryClient();
+  const deskQuery = useQuery({
+    queryKey: ['crm-desk'],
+    queryFn: getCrmDesk,
+    enabled: crmRole === 'crm_admin',
+  });
+  const saveDesk = useMutation({
+    mutationFn: ({ userId, patch }: { userId: string; patch: Parameters<typeof updateCrmDeskPerson>[1] }) =>
+      updateCrmDeskPerson(userId, patch),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['crm-desk'] });
+    },
+  });
 
   if (crmRole !== 'crm_admin') {
     return <Navigate to={home} replace />;
   }
 
-  const salesPeople = SAMPLE_PEOPLE.filter((p) => p.role === 'salesperson');
+  const people = deskQuery.data?.people || [];
+  const projects = deskQuery.data?.projects || [];
   const active = NAV.find((n) => n.id === section) ?? NAV[0];
 
   return (
@@ -150,7 +156,7 @@ const CrmSettings: React.FC = () => {
           <p className="crm-kicker">CRM Admin</p>
           <h1 className="crm-title">Settings</h1>
           <p className="crm-sub">
-            Configure the sales desk. Ops People and HR stay at /users. Live hierarchy comes later.
+            Pick a person, set their seat, then search and add the projects they may work.
           </p>
         </div>
       </header>
@@ -208,47 +214,26 @@ const CrmSettings: React.FC = () => {
           )}
 
           {section === 'people' && (
-            <div className="crm-settings-panel__body">
-              <h3 className="crm-settings-group">Reports-to</h3>
-              <p className="crm-settings-group__hint">Preview hierarchy until live roles ship.</p>
-              <ul className="crm-pref-list">
-                {REPORTS_TO.map((row) => (
-                  <li key={row.person} className="crm-pref">
-                    <div className="crm-pref__copy">
-                      <strong>{row.person}</strong>
-                      <span>Reports to</span>
-                    </div>
-                    <select className="crm-pref__control" disabled value={row.reportsTo} aria-label={`${row.person} reports to`}>
-                      <option>{row.reportsTo}</option>
-                    </select>
-                  </li>
-                ))}
-              </ul>
-
-              <h3 className="crm-settings-group">Project access</h3>
-              <p className="crm-settings-group__hint">
-                Which mandates each person may work. Hub: {SAMPLE_PROJECTS.map((p) => p.name).join(', ')}.
-              </p>
-              <ul className="crm-pref-list">
-                {salesPeople.map((person) => (
-                  <li key={person.id} className="crm-pref">
-                    <div className="crm-pref__copy">
-                      <strong>{person.name}</strong>
-                      <span>{person.projects.map((id) => projectName(id)).join(' · ')}</span>
-                    </div>
-                    <Link to={`/crm/team/${person.id}`} className="crm-btn crm-btn--soft crm-btn--sm">
-                      Open person
-                    </Link>
-                  </li>
-                ))}
-              </ul>
+            <div className="crm-settings-panel__body crm-settings-panel__body--flush">
+              <CrmDeskPeople
+                people={people}
+                projects={projects}
+                busy={saveDesk.isPending}
+                saved={saveDesk.isSuccess}
+                savedUserId={saveDesk.variables?.userId}
+                error={saveDesk.isError}
+                loading={deskQuery.isPending}
+                loadError={deskQuery.isError}
+                onSave={(userId, patch) => saveDesk.mutate({ userId, patch })}
+              />
             </div>
           )}
 
           {section === 'actions' && (
             <div className="crm-settings-panel__body">
               <p className="crm-settings-callout">
-                Stub controls for CRM Admin / team lead. Buttons stay off until APIs wire.
+                Seat, reports-to, and project ticks live under People and access. Assign and clear
+                owner stay on the lead.
               </p>
               <ul className="crm-pref-list">
                 {LEADERSHIP_MOVES.map((row) => (
@@ -351,7 +336,7 @@ const CrmSettings: React.FC = () => {
       </div>
 
       <p className="crm-admin-foot">
-        Preview settings only. Assign, reports-to, and targets wire with live APIs.
+        Project ticks and reports-to save on the account. The lead API enforces them.
       </p>
     </div>
   );

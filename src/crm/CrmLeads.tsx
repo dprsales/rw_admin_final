@@ -5,7 +5,7 @@ import SearchRoundedIcon from '@mui/icons-material/SearchRounded';
 import OpenInNewRoundedIcon from '@mui/icons-material/OpenInNewRounded';
 import CallRoundedIcon from '@mui/icons-material/CallRounded';
 import WhatsAppIcon from '@mui/icons-material/WhatsApp';
-import { getLeads } from '../api/services';
+import { getLeads, type GetLeadsParams } from '../api/services';
 import {
   CRM_ROLE_LABELS,
   crmHomeRoute,
@@ -22,15 +22,44 @@ import {
 } from './crmLeadRows';
 import { isPhoneQuery, nameMatches, phoneNeedle } from './crmLeadSearch';
 
-type FilterKey = 'all' | 'hot' | 'warm' | 'cold' | 'overdue';
+type FilterKey = 'all' | 'mine' | 'today' | 'overdue' | 'hot' | 'warm' | 'cold' | 'none';
 
 const FILTERS: { key: FilterKey; label: string }[] = [
   { key: 'all', label: 'All' },
+  { key: 'mine', label: 'My leads' },
+  { key: 'today', label: 'Today' },
+  { key: 'overdue', label: 'Overdue' },
   { key: 'hot', label: 'Hot' },
   { key: 'warm', label: 'Warm' },
   { key: 'cold', label: 'Cold' },
-  { key: 'overdue', label: 'Overdue follow-up' },
+  { key: 'none', label: 'No follow-up' },
 ];
+
+const FILTER_KEYS = new Set<string>(FILTERS.map((item) => item.key));
+
+function parseFilter(raw: string | null): FilterKey {
+  if (raw && FILTER_KEYS.has(raw)) return raw as FilterKey;
+  return 'all';
+}
+
+function leadFilterParams(filter: FilterKey): GetLeadsParams {
+  switch (filter) {
+    case 'mine':
+      return { ownerId: 'me' };
+    case 'today':
+      return { followUp: 'today' };
+    case 'overdue':
+      return { followUp: 'overdue' };
+    case 'none':
+      return { followUp: 'none' };
+    case 'hot':
+    case 'warm':
+    case 'cold':
+      return { temperature: filter };
+    default:
+      return {};
+  }
+}
 
 function currentCrmRole(): CrmRole {
   const stored = Cookies.get('crm_role');
@@ -100,6 +129,7 @@ function AgeCell({ row }: { row: CrmLeadRow }) {
  * Day 24: live API list.
  * Day 25: columns show real stage, temperature, source, next follow-up, and age from the API.
  * Day 26: typing a number searches the server by phone. Name search still works on the loaded list.
+ * Day 27: chips (my leads, today, overdue, hot, warm, cold, no follow-up) hit the API.
  */
 const CrmLeads: React.FC = () => {
   const crmRole = currentCrmRole();
@@ -108,8 +138,8 @@ const CrmLeads: React.FC = () => {
   const ownOnly = crmRole === 'salesperson';
   const [searchParams, setSearchParams] = useSearchParams();
   const query = searchParams.get('q') || '';
+  const filter = parseFilter(searchParams.get('f'));
 
-  const [filter, setFilter] = useState<FilterKey>('all');
   const [debouncedQuery, setDebouncedQuery] = useState(query);
   const [rowsAll, setRowsAll] = useState<CrmLeadRow[]>([]);
   const [totalCount, setTotalCount] = useState(0);
@@ -136,6 +166,7 @@ const CrmLeads: React.FC = () => {
           page: 1,
           limit: 50,
           ...(phoneKey ? { phone: phoneKey } : {}),
+          ...leadFilterParams(filter),
         });
         if (cancelled) return;
         const leads = Array.isArray(data?.leads) ? data.leads : [];
@@ -160,31 +191,31 @@ const CrmLeads: React.FC = () => {
     return () => {
       cancelled = true;
     };
-  }, [phoneKey]);
+  }, [phoneKey, filter]);
 
   const rows = useMemo(() => {
-    return rowsAll.filter((row) => {
-      if (filter === 'hot' && row.temperature !== 'hot') return false;
-      if (filter === 'warm' && row.temperature !== 'warm') return false;
-      if (filter === 'cold' && row.temperature !== 'cold') return false;
-      if (filter === 'overdue' && !row.followUpDue) return false;
-      if (!nameQuery) return true;
-      return (
+    if (!nameQuery) return rowsAll;
+    return rowsAll.filter(
+      (row) =>
         nameMatches(row.name, nameQuery) ||
         nameMatches(row.project, nameQuery) ||
         nameMatches(row.stage, nameQuery) ||
-        nameMatches(row.source, nameQuery)
-      );
-    });
-  }, [rowsAll, filter, nameQuery]);
+        nameMatches(row.source, nameQuery),
+    );
+  }, [rowsAll, nameQuery]);
 
   const setQuery = (next: string) => {
-    const trimmed = next;
-    if (!trimmed.trim()) {
-      setSearchParams({}, { replace: true });
-      return;
-    }
-    setSearchParams({ q: trimmed }, { replace: true });
+    const nextParams = new URLSearchParams(searchParams);
+    if (!next.trim()) nextParams.delete('q');
+    else nextParams.set('q', next);
+    setSearchParams(nextParams, { replace: true });
+  };
+
+  const setFilterKey = (next: FilterKey) => {
+    const nextParams = new URLSearchParams(searchParams);
+    if (next === 'all') nextParams.delete('f');
+    else nextParams.set('f', next);
+    setSearchParams(nextParams, { replace: true });
   };
 
   return (
@@ -203,8 +234,8 @@ const CrmLeads: React.FC = () => {
           <h1 className="crm-title">Lead list</h1>
           <p className="crm-sub">
             {ownOnly
-              ? 'Your leads. Type a number to find one by phone. Name search still works.'
-              : 'Desk-scoped leads. Type a number to find one by phone. Name search still works.'}
+              ? 'Your leads. Tap a chip to load that set. Type a number to find one by phone.'
+              : 'Desk-scoped leads. Tap a chip to load that set. Type a number to find one by phone.'}
           </p>
         </div>
         <div className="crm-hero__actions">
@@ -223,8 +254,7 @@ const CrmLeads: React.FC = () => {
         </p>
       ) : (
         <p className="crm-banner" role="note">
-          Type a phone number to search the server. Name still filters this list. Temperature chips
-          stay on the loaded rows until Day 27.
+          Chips load from the server. Today and overdue use India time. Name still filters this page.
         </p>
       )}
 
@@ -235,7 +265,7 @@ const CrmLeads: React.FC = () => {
               key={item.key}
               type="button"
               className={`crm-seg__btn${filter === item.key ? ' is-on' : ''}`}
-              onClick={() => setFilter(item.key)}
+              onClick={() => setFilterKey(item.key)}
               disabled={loading}
             >
               {item.label}
@@ -265,8 +295,9 @@ const CrmLeads: React.FC = () => {
           ) : (
             <>
               Showing <strong>{rows.length}</strong>
-              {query || filter !== 'all' ? <> of {rowsAll.length} loaded</> : null}
+              {nameQuery ? <> of {rowsAll.length} loaded</> : null}
               {totalCount > rowsAll.length ? ` · ${totalCount} total on server` : null}
+              {filter !== 'all' ? ` · ${FILTERS.find((item) => item.key === filter)?.label || filter}` : ''}
               {ownOnly ? ' · own only' : ''}
             </>
           )}
@@ -311,11 +342,11 @@ const CrmLeads: React.FC = () => {
                       hint={
                         error
                           ? 'Sign in again or retry after the API is up.'
-                          : rowsAll.length === 0 && !debouncedQuery
+                          : rowsAll.length === 0 && !debouncedQuery && filter === 'all'
                             ? 'No leads in your scope yet. New website enquiries land here when assigned.'
                             : phoneSearch
                               ? 'Try the last 10 digits, or clear search.'
-                              : 'Clear search or switch the temperature / overdue chip.'
+                              : 'Clear search or tap another chip.'
                       }
                       actionTo="/crm"
                       actionLabel="Back to My Day"
@@ -389,11 +420,11 @@ const CrmLeads: React.FC = () => {
                 hint={
                   error
                     ? 'Sign in again or retry after the API is up.'
-                    : rowsAll.length === 0 && !debouncedQuery
+                    : rowsAll.length === 0 && !debouncedQuery && filter === 'all'
                       ? 'No leads in your scope yet. New website enquiries land here when assigned.'
                       : phoneSearch
                         ? 'Try the last 10 digits, or clear search.'
-                        : 'Clear search or switch the temperature / overdue chip.'
+                        : 'Clear search or tap another chip.'
                 }
                 actionTo="/crm"
                 actionLabel="Back to My Day"

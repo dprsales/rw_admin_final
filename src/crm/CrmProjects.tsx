@@ -9,7 +9,6 @@ import {
   stubCrmRoleFromUserType,
   type CrmRole,
 } from './crmRoles';
-import { SAMPLE_PROJECTS } from './crmSampleOrg';
 import CrmEmpty from './CrmEmpty';
 
 function currentCrmRole(): CrmRole {
@@ -18,7 +17,7 @@ function currentCrmRole(): CrmRole {
   return stubCrmRoleFromUserType(Cookies.get('user_type'));
 }
 
-/** Projects list cards → project detail. Salesperson never lands here. */
+/** Projects hub. Salesperson never lands here. No sample mandates. */
 const CrmProjects: React.FC = () => {
   const crmRole = currentCrmRole();
   const home = crmHomeRoute(crmRole);
@@ -43,66 +42,20 @@ const CrmProjects: React.FC = () => {
           <p className="crm-kicker">Projects · {CRM_ROLE_LABELS[crmRole]}</p>
           <h1 className="crm-title">Mandates in play</h1>
           <p className="crm-sub">
-            Open a project for who is assigned, stage counts, recent work, and unassigned.
-            Salespeople never see this screen.
+            Tick which mandates a person may work in Settings. Lists and funnel already hide the rest.
           </p>
         </div>
-        <Link to="/crm/dashboard" className="crm-btn crm-btn--ghost">
-          Dashboard
+        <Link to="/crm/settings" className="crm-btn">
+          Project ticks
         </Link>
       </div>
 
-      {SAMPLE_PROJECTS.length === 0 ? (
-        <CrmEmpty
-          title="No projects on the desk yet"
-          hint="Add mandate projects in CRM Admin Settings, then assign people to them."
-          actionTo="/crm/settings"
-          actionLabel="Open settings"
-        />
-      ) : (
-        <div className="crm-org-grid" role="list">
-          {SAMPLE_PROJECTS.map((project) => (
-            <Link
-              key={project.id}
-              to={`/crm/projects/${project.id}`}
-              className="crm-org-card"
-              role="listitem"
-            >
-              <header className="crm-org-card__head">
-                <div>
-                  <h2>{project.name}</h2>
-                  <p>{project.next}</p>
-                </div>
-                <span
-                  className={`crm-pulse__health${
-                    project.health < 55 ? ' is-low' : project.health >= 70 ? ' is-good' : ''
-                  }`}
-                >
-                  {project.health}
-                </span>
-              </header>
-              <dl className="crm-org-card__stats">
-                <div>
-                  <dt>Open</dt>
-                  <dd>{project.open}</dd>
-                </div>
-                <div>
-                  <dt>Hot</dt>
-                  <dd>{project.hot}</dd>
-                </div>
-                <div>
-                  <dt>Unassigned</dt>
-                  <dd>{project.unassigned}</dd>
-                </div>
-              </dl>
-              <p className="crm-org-card__meta">
-                {project.people.length} people · {project.overdue} overdue
-              </p>
-              <span className="crm-org-card__cta">Open project →</span>
-            </Link>
-          ))}
-        </div>
-      )}
+      <CrmEmpty
+        title="Project hub uses the ticks"
+        hint="Grant mandates on People and access. Dashboard already counts only those projects in your scope."
+        actionTo="/crm/settings"
+        actionLabel="Open settings"
+      />
     </div>
   );
 };

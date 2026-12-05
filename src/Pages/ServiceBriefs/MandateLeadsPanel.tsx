@@ -27,6 +27,7 @@ import { TableSkeleton } from '../../Components/LoadingState';
 import { tokens } from '../../Theme/tokens';
 import AddLeadDialog from '../Leads/AddLeadDialog';
 import { CRM_SOURCE_LABEL, SOURCE_LABEL, stageDeskLabel } from '../Leads/Leads';
+import { visitorMessageText } from '../../utils/sheetLeadNote';
 import { Detail, errorMessage, formatDate } from './shared';
 
 type MandateLead = {
@@ -234,7 +235,7 @@ const MandateLeadsPanel: React.FC = () => {
                 label="Stage"
                 value={selected.stage ? stageDeskLabel(selected.stage) : '-'}
               />
-              <Detail label="Notes" value={selected.message} />
+              <Detail label="Notes" value={visitorMessageText(selected.message)} />
               <Detail label="Added" value={formatDate(selected.createdAt)} />
             </Box>
           ) : null}

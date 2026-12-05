@@ -34,9 +34,9 @@ import {
   CrmPersonDetail,
   CrmProjectDetail,
   CrmProjects,
+  CrmPipeline,
   CrmSettings,
   CrmShell,
-  CrmStubPage,
   CrmTeam,
   crmHomeRoute,
   isCrmRole,
@@ -146,15 +146,7 @@ const router = createBrowserRouter([
       { path: "dashboard", element: <CrmDashboard /> },
       { path: "leads", element: <CrmLeads /> },
       { path: "leads/:leadId", element: <CrmLeadDetail /> },
-      {
-        path: "pipeline",
-        element: (
-          <CrmStubPage
-            title="Pipeline"
-            blurb="Stage columns from New Lead to Booked. Route is ready; the board layout fills in after live leads connect."
-          />
-        ),
-      },
+      { path: "pipeline", element: <CrmPipeline /> },
       { path: "team", element: <CrmTeam /> },
       { path: "team/:personId", element: <CrmPersonDetail /> },
       { path: "projects", element: <CrmProjects /> },
