@@ -40,12 +40,7 @@ import {
   VISITOR_LABEL,
   stageDeskLabel,
 } from './Leads';
-import {
-  formatAnswerValue,
-  isHiddenFormKey,
-  prettyPlatformLabel,
-  visitorMessageText,
-} from '../../utils/sheetLeadNote';
+import { visibleFormAnswers, visitorMessageText } from '../../utils/sheetLeadNote';
 import {
   addLeadNote,
   assignLeadOwner,
@@ -128,11 +123,6 @@ function nameFromEmail(email?: string): string {
   const local = mail.split('@')[0].trim();
   if (!local) return '';
   return local.replace(/[._]+/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
-}
-
-function answerLabel(key: string): string {
-  if (FORM_ANSWER_LABELS[key]) return FORM_ANSWER_LABELS[key];
-  return key.replace(/([A-Z])/g, ' $1').replace(/_/g, ' ').replace(/^\w/, (c) => c.toUpperCase()).trim();
 }
 
 function formatNoteWhen(iso?: string): { date: string; time: string; full: string } {
@@ -252,19 +242,14 @@ const LeadModal: React.FC<LeadModalProps> = ({
     lead.visitorType || lead.challenge || lead.challengeNote || lead.goal || lead.recommendedService,
   );
 
-  const formRows = useMemo(() => {
-    const answers = lead.formAnswers || {};
-    return Object.entries(answers)
-      .filter(([key, value]) => !isHiddenFormKey(key) && formatAnswerValue(value))
-      .map(([key, value]) => ({
-        key,
-        label: answerLabel(key),
-        value:
-          key.toLowerCase() === 'platform'
-            ? prettyPlatformLabel(String(value))
-            : formatAnswerValue(value),
-      }));
-  }, [lead.formAnswers]);
+  const formRows = useMemo(
+    () =>
+      visibleFormAnswers(lead.formAnswers).map((row) => ({
+        ...row,
+        label: FORM_ANSWER_LABELS[row.key] || row.label,
+      })),
+    [lead.formAnswers],
+  );
 
   const visitorNote = visitorMessageText(lead.message);
 

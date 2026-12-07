@@ -26,8 +26,9 @@ import EmptyState from '../../Components/EmptyState';
 import { TableSkeleton } from '../../Components/LoadingState';
 import { tokens } from '../../Theme/tokens';
 import AddLeadDialog from '../Leads/AddLeadDialog';
+import ImportLeadsDialog from '../Leads/ImportLeadsDialog';
 import { CRM_SOURCE_LABEL, SOURCE_LABEL, stageDeskLabel } from '../Leads/Leads';
-import { visitorMessageText } from '../../utils/sheetLeadNote';
+import { visibleFormAnswers, visitorMessageText } from '../../utils/sheetLeadNote';
 import { Detail, errorMessage, formatDate } from './shared';
 
 type MandateLead = {
@@ -41,9 +42,18 @@ type MandateLead = {
   crmSource?: string;
   stage?: string;
   createdAt?: string;
+  formAnswers?: Record<string, unknown>;
 };
 
 const EMPTY: MandateLead[] = [];
+
+function displayEmail(email?: string): string {
+  const value = String(email || '').trim();
+  if (!value) return '';
+  if (/@no-email\.invalid$/i.test(value)) return '';
+  if (/^(import|sheet|desk)\+/i.test(value)) return '';
+  return value;
+}
 
 function sourceLabel(lead: MandateLead): string {
   if (lead.crmSource) return CRM_SOURCE_LABEL[lead.crmSource] || lead.crmSource;
@@ -60,6 +70,7 @@ const MandateLeadsPanel: React.FC = () => {
   const [sourceFilter, setSourceFilter] = useState('all');
   const [selected, setSelected] = useState<MandateLead | null>(null);
   const [addOpen, setAddOpen] = useState(false);
+  const [importOpen, setImportOpen] = useState(false);
 
   const listQuery = useQuery({
     queryKey: ['marketing-mandate-leads'],
@@ -154,6 +165,9 @@ const MandateLeadsPanel: React.FC = () => {
               label={`${visible.length} mandate`}
               sx={{ bgcolor: tokens.goldSoft, color: tokens.goldText, fontWeight: 600 }}
             />
+            <Button variant="outlined" size="small" onClick={() => setImportOpen(true)}>
+              Import
+            </Button>
             <Button variant="contained" size="small" onClick={() => setAddOpen(true)}>
               Add Lead
             </Button>
@@ -177,7 +191,7 @@ const MandateLeadsPanel: React.FC = () => {
           <EmptyState
             icon={ApartmentOutlined}
             title="No Sales Mandate leads yet"
-            description="Website realty enquiries and manual Add Lead land here. Same company lead as admin Leads, not a copy."
+            description="Website realty enquiries, Add Lead, and file import land here. Same company lead as admin Leads, not a copy."
             actionLabel="Add Lead"
             onAction={() => setAddOpen(true)}
           />
@@ -205,7 +219,7 @@ const MandateLeadsPanel: React.FC = () => {
                     <TableCell>
                       <Typography sx={{ fontWeight: 600 }}>{row.name || 'Unnamed'}</Typography>
                       <Typography variant="caption" color="text.secondary">
-                        {row.email || '-'}
+                        {displayEmail(row.email) || '-'}
                       </Typography>
                     </TableCell>
                     <TableCell>{row.projectName || '-'}</TableCell>
@@ -227,7 +241,7 @@ const MandateLeadsPanel: React.FC = () => {
           {selected ? (
             <Box sx={{ display: 'grid', gap: 2 }}>
               <Detail label="Name" value={selected.name} />
-              <Detail label="Email" value={selected.email} />
+              <Detail label="Email" value={displayEmail(selected.email)} />
               <Detail label="Phone" value={selected.phoneNumber} />
               <Detail label="Project" value={selected.projectName} />
               <Detail label="Source" value={sourceLabel(selected)} />
@@ -236,6 +250,9 @@ const MandateLeadsPanel: React.FC = () => {
                 value={selected.stage ? stageDeskLabel(selected.stage) : '-'}
               />
               <Detail label="Notes" value={visitorMessageText(selected.message)} />
+              {visibleFormAnswers(selected.formAnswers).map((row) => (
+                <Detail key={row.key} label={row.label} value={row.value} />
+              ))}
               <Detail label="Added" value={formatDate(selected.createdAt)} />
             </Box>
           ) : null}
@@ -246,6 +263,7 @@ const MandateLeadsPanel: React.FC = () => {
       </Dialog>
 
       <AddLeadDialog open={addOpen} onClose={() => setAddOpen(false)} />
+      <ImportLeadsDialog open={importOpen} onClose={() => setImportOpen(false)} />
     </>
   );
 };

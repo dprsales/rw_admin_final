@@ -242,12 +242,35 @@ export const FORM_ANSWER_LABELS: Record<string, string> = {
   enquirySource: 'Enquiry sources',
   finalizeTimeline: 'Partner timeline',
   reasonNow: 'Why partner now',
-  campaign_name: 'Campaign',
+  campaign_name: 'Ad campaign',
   ad_name: 'Ad',
   adset_name: 'Ad set',
-  form_name: 'Form',
+  form_name: 'Campaign',
   platform: 'Platform',
   'what_best_describes_your_role?': 'Role',
+  'which_stage_is_your_business_currently_in?': 'Business stage',
+  'Assigned Team Member': 'Assigned team member',
+  'Facebook Page': 'Facebook page',
+  'Facebook Campaign': 'Ad campaign',
+  'Facebook Ad Set': 'Facebook ad set',
+  'Facebook Ad': 'Facebook ad',
+  'Facebook Form': 'Campaign',
+  'Date Created': 'Date created',
+  'Client Reference ID': 'Client reference',
+  'Follow Up': 'Follow up',
+  Groups: 'Groups',
+  Budget: 'Budget',
+  Tags: 'Tags',
+  Source: 'Source',
+  'What Is The Purpose Of This Purchase?': 'Purpose',
+  'Which Residence Size Are You Interested In?': 'Residence size',
+  'When Are You Planning To Buy?': 'Buy timeline',
+  'Would You Like A Private Site Visit?': 'Site visit',
+  "What's The Best Time To Call You?": 'Best time to call',
+  'What Best Describes Your Role?': 'Role',
+  'Which Stage Is Your Business Currently In?': 'Business stage',
+  'What Is Your Primary Goal Over The Next 6–12 Months?': 'Primary goal',
+  'When Are You Planning To Invest In Solving This Challenge?': 'Investment timeline',
 };
 
 /** Locked funnel — must match merchandising_backend LEAD_STAGES. */
@@ -1192,7 +1215,7 @@ const AllLeads: React.FC = () => {
                         }}
                       >
                         <Typography variant="body2" sx={{ fontWeight: 600 }}>
-                          Import CSV
+                          Import file
                 </Typography>
               </MenuItem>
                     ) : null}

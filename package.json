@@ -24,6 +24,7 @@
     "react-toastify": "^10.0.5",
     "recharts": "^3.11.0",
     "vanilla-tilt": "^1.8.1",
+    "xlsx": "^0.18.5",
     "yup": "^1.4.0"
   },
   "devDependencies": {

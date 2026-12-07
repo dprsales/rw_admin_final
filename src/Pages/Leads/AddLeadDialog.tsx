@@ -28,10 +28,13 @@ import {
 
 const CRM_SOURCE_OPTIONS = [
   'manual',
+  'meta',
+  'google',
   'channel_partner',
   'referral',
   'walk_in',
   'whatsapp',
+  'website',
   'other',
 ] as const;
 
@@ -114,7 +117,7 @@ const AddLeadDialog: React.FC<AddLeadDialogProps> = ({ open, onClose }) => {
     mutationFn: () =>
       addStaffLead({
         name: name.trim(),
-        email: email.trim(),
+        ...(email.trim() ? { email: email.trim() } : {}),
         phoneNumber,
         type: 'project',
         ...(projectName.trim() ? { projectName: projectName.trim() } : {}),
@@ -143,7 +146,8 @@ const AddLeadDialog: React.FC<AddLeadDialogProps> = ({ open, onClose }) => {
   });
 
   const phoneOk = /^\d{10}$/.test(phoneNumber);
-  const emailOk = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
+  const emailOk =
+    !email.trim() || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
   const canSubmit =
     name.trim().length >= 2 && emailOk && phoneOk && !createMutation.isPending;
 
@@ -181,11 +185,10 @@ const AddLeadDialog: React.FC<AddLeadDialogProps> = ({ open, onClose }) => {
             </Grid>
             <Grid item xs={12}>
               <TextField
-                label="Email"
+                label="Email (optional)"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 fullWidth
-                required
                 size="small"
               />
             </Grid>

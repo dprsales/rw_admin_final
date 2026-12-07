@@ -131,7 +131,7 @@ export const addLead = (data: any) => {
 /** Interim desk hand-create (auth). Prefer this over public addLead. */
 export type StaffLeadPayload = {
   name: string;
-  email: string;
+  email?: string;
   phoneNumber: string;
   type?: 'project' | 'contact' | 'coaching';
   projectName?: string;
@@ -164,11 +164,14 @@ export type StaffLeadImportRow = {
   ownerEmail?: string;
   importRef?: string;
   createdAt?: string;
+  importKind?: 'privyr' | 'meta';
+  formAnswers?: Record<string, string>;
 };
 
 export type StaffLeadImportResult = {
   message: string;
   created: number;
+  updated?: number;
   skippedDuplicate: number;
   skippedInvalid: number;
   errors?: { row: number; reason: string }[];
