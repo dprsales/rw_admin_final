@@ -7,6 +7,7 @@ import {
   DialogActions,
   DialogContent,
   DialogTitle,
+  LinearProgress,
   Stack,
   Table,
   TableBody,
@@ -16,7 +17,7 @@ import {
   TableRow,
   Typography,
 } from '@mui/material';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useQueryClient } from '@tanstack/react-query';
 import { toast } from 'react-toastify';
 import {
   importStaffLeads,
@@ -33,11 +34,30 @@ type ImportLeadsDialogProps = {
   onClose: () => void;
 };
 
+const BATCH_SIZE = 50;
+
+const chunkRows = <T,>(items: T[], size: number): T[][] => {
+  const out: T[][] = [];
+  for (let i = 0; i < items.length; i += size) out.push(items.slice(i, i + size));
+  return out;
+};
+
 const ImportLeadsDialog: React.FC<ImportLeadsDialogProps> = ({ open, onClose }) => {
   const queryClient = useQueryClient();
   const [fileName, setFileName] = useState('');
   const [preview, setPreview] = useState<DeskImportPreviewRow[]>([]);
   const [parseError, setParseError] = useState('');
+  const [importing, setImporting] = useState(false);
+  const [progress, setProgress] = useState({
+    doneBatches: 0,
+    totalBatches: 0,
+    processed: 0,
+    total: 0,
+    created: 0,
+    updated: 0,
+    skippedDuplicate: 0,
+    skippedInvalid: 0,
+  });
 
   const readyRows = useMemo(
     () => preview.filter((row) => row.status === 'ready'),
@@ -45,28 +65,7 @@ const ImportLeadsDialog: React.FC<ImportLeadsDialogProps> = ({ open, onClose }) 
   );
   const badCount = preview.length - readyRows.length;
   const kind = preview[0]?.importKind;
-
-  const importMutation = useMutation({
-    mutationFn: (rows: StaffLeadImportRow[]) => importStaffLeads(rows),
-    onSuccess: (result) => {
-      toast.success(
-        `Imported ${result.created}. Updated ${result.updated || 0}. Skipped duplicates ${result.skippedDuplicate}. Invalid ${result.skippedInvalid}.`,
-      );
-      queryClient.invalidateQueries({ queryKey: ['leads'] });
-      queryClient.invalidateQueries({ queryKey: ['marketing-mandate-leads'] });
-      setPreview([]);
-      setFileName('');
-      onClose();
-    },
-    onError: (error: any) => {
-      const message = error?.response?.data?.message;
-      toast.error(
-        Array.isArray(message)
-          ? message.join(' ')
-          : message || 'Import failed. Sign in as admin or a marketer.',
-      );
-    },
-  });
+  const batchCount = Math.max(1, Math.ceil(readyRows.length / BATCH_SIZE));
 
   const onPickFile = async (file?: File | null) => {
     setParseError('');
@@ -89,10 +88,73 @@ const ImportLeadsDialog: React.FC<ImportLeadsDialogProps> = ({ open, onClose }) 
   };
 
   const handleClose = () => {
-    if (importMutation.isPending) return;
+    if (importing) return;
     setPreview([]);
     setFileName('');
     setParseError('');
+    setProgress({ doneBatches: 0, totalBatches: 0, processed: 0, total: 0, created: 0, updated: 0, skippedDuplicate: 0, skippedInvalid: 0 });
+    onClose();
+  };
+
+  const handleImport = async () => {
+    const payload: StaffLeadImportRow[] = readyRows.map(
+      ({ line: _line, status: _status, reason: _reason, ownerLabel: _ol, ...row }) => row,
+    );
+    const batches = chunkRows(payload, BATCH_SIZE);
+    const totals = { created: 0, updated: 0, skippedDuplicate: 0, skippedInvalid: 0 };
+    setImporting(true);
+    setProgress({
+      doneBatches: 0,
+      totalBatches: batches.length,
+      processed: 0,
+      total: payload.length,
+      ...totals,
+    });
+
+    let failedMessage = '';
+    let completedBatches = 0;
+    for (let i = 0; i < batches.length; i++) {
+      try {
+        const result = await importStaffLeads(batches[i]);
+        totals.created += result.created || 0;
+        totals.updated += result.updated || 0;
+        totals.skippedDuplicate += result.skippedDuplicate || 0;
+        totals.skippedInvalid += result.skippedInvalid || 0;
+        completedBatches = i + 1;
+        setProgress({
+          doneBatches: completedBatches,
+          totalBatches: batches.length,
+          processed: Math.min((i + 1) * BATCH_SIZE, payload.length),
+          total: payload.length,
+          ...totals,
+        });
+      } catch (error: any) {
+        const message = error?.response?.data?.message;
+        failedMessage = Array.isArray(message)
+          ? message.join(' ')
+          : message || 'Import failed. Sign in as admin or a marketer.';
+        break;
+      }
+    }
+
+    setImporting(false);
+    queryClient.invalidateQueries({ queryKey: ['leads'] });
+    queryClient.invalidateQueries({ queryKey: ['marketing-mandate-leads'] });
+
+    const summary = `Imported ${totals.created}. Updated ${totals.updated}. Skipped duplicates ${totals.skippedDuplicate}. Invalid ${totals.skippedInvalid}.`;
+    if (failedMessage) {
+      if (completedBatches > 0) {
+        toast.warn(`${summary} Stopped at batch ${completedBatches + 1}/${batches.length}: ${failedMessage}`);
+      } else {
+        toast.error(failedMessage);
+      }
+      return;
+    }
+
+    toast.success(summary);
+    setPreview([]);
+    setFileName('');
+    setProgress({ doneBatches: 0, totalBatches: 0, processed: 0, total: 0, created: 0, updated: 0, skippedDuplicate: 0, skippedInvalid: 0 });
     onClose();
   };
 
@@ -126,16 +188,34 @@ const ImportLeadsDialog: React.FC<ImportLeadsDialogProps> = ({ open, onClose }) 
             />
           </Button>
 
-          {fileName ? (
-            <Typography variant="caption" sx={{ color: tokens.textMuted }}>
+                    {fileName ? (
+            <Typography variant=""caption"" sx={{ color: tokens.textMuted }}>
               File: {fileName}
-              {kind ? ` · ${kind === 'meta' ? 'Meta sheet' : 'Privyr'}` : ''} · {preview.length}{' '}
-              row{preview.length === 1 ? '' : 's'} · {readyRows.length} ready
-              {badCount ? ` · ${badCount} need fix` : ''}
+              {kind ?  - ${kind === 'meta' ? 'Meta sheet' : 'Privyr'} : ''} - {preview.length}{' '}
+              row{preview.length === 1 ? '' : 's'} - {readyRows.length} ready
+              {badCount ?  - ${badCount} need fix : ''}
+              {readyRows.length > BATCH_SIZE ?  - will upload in ${batchCount} batches of ${BATCH_SIZE} : ''}
             </Typography>
           ) : null}
 
-          {parseError ? <Alert severity="warning">{parseError}</Alert> : null}
+          {parseError ? <Alert severity=""warning"">{parseError}</Alert> : null}
+
+          {importing || progress.total > 0 ? (
+            <Box>
+              <Typography variant=""caption"" sx={{ color: tokens.textMuted, display: 'block', mb: 0.5 }}>
+                {importing
+                  ? Uploading batch ${Math.min(progress.doneBatches + 1, progress.totalBatches)}/${progress.totalBatches} (${Math.min(progress.processed, progress.total)}/${progress.total} rows)
+                  : Processed ${progress.processed}/${progress.total} rows}
+                {progress.total > 0
+                  ?  - Imported ${progress.created} - Updated ${progress.updated} - Duplicates ${progress.skippedDuplicate} - Invalid ${progress.skippedInvalid}
+                  : ''}
+              </Typography>
+              <LinearProgress
+                variant=""determinate""
+                value={progress.total ? (progress.processed / progress.total) * 100 : 0}
+              />
+            </Box>
+          ) : null}
 
           {preview.length > 0 ? (
             <TableContainer
@@ -191,25 +271,14 @@ const ImportLeadsDialog: React.FC<ImportLeadsDialogProps> = ({ open, onClose }) 
         <Button onClick={handleClose} sx={{ textTransform: 'none' }}>
           Cancel
         </Button>
-        <Button
+                <Button
           variant="contained"
-          disabled={!readyRows.length || importMutation.isPending}
-          onClick={() => {
-            const payload: StaffLeadImportRow[] = readyRows.map(
-              ({
-                line: _line,
-                status: _status,
-                reason: _reason,
-                ownerLabel: _ol,
-                ...row
-              }) => row,
-            );
-            importMutation.mutate(payload);
-          }}
+          disabled={!readyRows.length || importing}
+          onClick={() => void handleImport()}
           sx={{ textTransform: 'none', fontWeight: 700 }}
         >
-          {importMutation.isPending
-            ? 'Importing…'
+          {importing
+            ? `Importing... ${progress.processed}/${progress.total}`
             : `Import ${readyRows.length || ''} ready`}
         </Button>
       </DialogActions>

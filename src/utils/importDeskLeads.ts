@@ -79,11 +79,19 @@ function digitsPhone(value: string): string {
     const n = Number(raw);
     if (Number.isFinite(n)) {
       const fromSci = String(Math.round(Math.abs(n))).replace(/\D/g, '');
-      if (fromSci.length >= 10) return fromSci.slice(-10);
+      if (fromSci.length === 10) return fromSci;
+      if (fromSci.length === 12 && fromSci.startsWith('91')) return fromSci.slice(-10);
+      if (fromSci.length === 11 && fromSci.startsWith('0')) return fromSci.slice(-10);
+      if (fromSci.length > 10) return fromSci.slice(-10);
+      return fromSci;
     }
   }
   const digits = raw.replace(/\D/g, '');
-  if (digits.length >= 10) return digits.slice(-10);
+  if (digits.length === 10) return digits;
+  // Accept Indian numbers as 91XXXXXXXXXX / 0XXXXXXXXXX / +91 …
+  if (digits.length === 12 && digits.startsWith('91')) return digits.slice(-10);
+  if (digits.length === 11 && digits.startsWith('0')) return digits.slice(-10);
+  if (digits.length > 10) return digits.slice(-10);
   return digits;
 }
 
