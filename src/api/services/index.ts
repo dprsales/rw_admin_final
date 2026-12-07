@@ -95,12 +95,14 @@ export type GetLeadsParams = {
   type?: string;
   temperature?: string;
   followUp?: 'today' | 'overdue' | 'none';
+  q?: string;
 };
 
 /**
  * Day 11: paged list; optional owner / project / stage / phone filters.
  * Pass ownerId `unassigned` for the open pool (managers), or `me` for the signed-in user.
  * Day 27: temperature and followUp (today / overdue / none, India calendar day).
+ * Day 28: `q` searches name / project on the server with the page.
  */
 export const getLeads = async (params: GetLeadsParams = {}) => {
   const response = await http.get('/leads', {
@@ -115,6 +117,7 @@ export const getLeads = async (params: GetLeadsParams = {}) => {
       ...(params.type ? { type: params.type } : {}),
       ...(params.temperature ? { temperature: params.temperature } : {}),
       ...(params.followUp ? { followUp: params.followUp } : {}),
+      ...(params.q ? { q: params.q } : {}),
     },
   });
   return response.data; // { totalCount, page, limit, totalPages, leads }

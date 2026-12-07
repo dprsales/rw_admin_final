@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import Cookies from 'js-cookie';
 import SearchRoundedIcon from '@mui/icons-material/SearchRounded';
@@ -20,7 +20,7 @@ import {
   type CrmLeadRow,
   type CrmTemp,
 } from './crmLeadRows';
-import { isPhoneQuery, nameMatches, phoneNeedle } from './crmLeadSearch';
+import { isPhoneQuery, phoneNeedle } from './crmLeadSearch';
 
 type FilterKey = 'all' | 'mine' | 'today' | 'overdue' | 'hot' | 'warm' | 'cold' | 'none';
 
@@ -36,6 +36,7 @@ const FILTERS: { key: FilterKey; label: string }[] = [
 ];
 
 const FILTER_KEYS = new Set<string>(FILTERS.map((item) => item.key));
+const PAGE_SIZE = 25;
 
 function parseFilter(raw: string | null): FilterKey {
   if (raw && FILTER_KEYS.has(raw)) return raw as FilterKey;
@@ -130,6 +131,7 @@ function AgeCell({ row }: { row: CrmLeadRow }) {
  * Day 25: columns show real stage, temperature, source, next follow-up, and age from the API.
  * Day 26: typing a number searches the server by phone. Name search still works on the loaded list.
  * Day 27: chips (my leads, today, overdue, hot, warm, cold, no follow-up) hit the API.
+ * Day 28: next page loads from the server. Name search is server-side so the browser never holds every lead.
  */
 const CrmLeads: React.FC = () => {
   const crmRole = currentCrmRole();
@@ -139,10 +141,12 @@ const CrmLeads: React.FC = () => {
   const [searchParams, setSearchParams] = useSearchParams();
   const query = searchParams.get('q') || '';
   const filter = parseFilter(searchParams.get('f'));
+  const page = Math.max(1, Number(searchParams.get('p')) || 1);
 
   const [debouncedQuery, setDebouncedQuery] = useState(query);
-  const [rowsAll, setRowsAll] = useState<CrmLeadRow[]>([]);
+  const [rows, setRows] = useState<CrmLeadRow[]>([]);
   const [totalCount, setTotalCount] = useState(0);
+  const [totalPages, setTotalPages] = useState(1);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -163,9 +167,10 @@ const CrmLeads: React.FC = () => {
       setError(null);
       try {
         const data = await getLeads({
-          page: 1,
-          limit: 50,
+          page,
+          limit: PAGE_SIZE,
           ...(phoneKey ? { phone: phoneKey } : {}),
+          ...(nameQuery ? { q: nameQuery } : {}),
           ...leadFilterParams(filter),
         });
         if (cancelled) return;
@@ -175,12 +180,14 @@ const CrmLeads: React.FC = () => {
             mapApiLeadToCrmRow(lead as Parameters<typeof mapApiLeadToCrmRow>[0]),
           )
           .filter((row: CrmLeadRow | null): row is CrmLeadRow => Boolean(row));
-        setRowsAll(mapped);
+        setRows(mapped);
         setTotalCount(Number(data?.totalCount) || mapped.length);
+        setTotalPages(Math.max(1, Number(data?.totalPages) || 1));
       } catch {
         if (cancelled) return;
-        setRowsAll([]);
+        setRows([]);
         setTotalCount(0);
+        setTotalPages(1);
         setError('Could not load leads. Check you are signed in and try again.');
       } finally {
         if (!cancelled) setLoading(false);
@@ -191,32 +198,40 @@ const CrmLeads: React.FC = () => {
     return () => {
       cancelled = true;
     };
-  }, [phoneKey, filter]);
+  }, [phoneKey, nameQuery, filter, page]);
 
-  const rows = useMemo(() => {
-    if (!nameQuery) return rowsAll;
-    return rowsAll.filter(
-      (row) =>
-        nameMatches(row.name, nameQuery) ||
-        nameMatches(row.project, nameQuery) ||
-        nameMatches(row.stage, nameQuery) ||
-        nameMatches(row.source, nameQuery),
-    );
-  }, [rowsAll, nameQuery]);
+  const patchParams = (edit: (next: URLSearchParams) => void) => {
+    const nextParams = new URLSearchParams(searchParams);
+    edit(nextParams);
+    setSearchParams(nextParams, { replace: true });
+  };
 
   const setQuery = (next: string) => {
-    const nextParams = new URLSearchParams(searchParams);
-    if (!next.trim()) nextParams.delete('q');
-    else nextParams.set('q', next);
-    setSearchParams(nextParams, { replace: true });
+    patchParams((nextParams) => {
+      if (!next.trim()) nextParams.delete('q');
+      else nextParams.set('q', next);
+      nextParams.delete('p');
+    });
   };
 
   const setFilterKey = (next: FilterKey) => {
-    const nextParams = new URLSearchParams(searchParams);
-    if (next === 'all') nextParams.delete('f');
-    else nextParams.set('f', next);
-    setSearchParams(nextParams, { replace: true });
+    patchParams((nextParams) => {
+      if (next === 'all') nextParams.delete('f');
+      else nextParams.set('f', next);
+      nextParams.delete('p');
+    });
   };
+
+  const setPage = (next: number) => {
+    patchParams((nextParams) => {
+      if (next <= 1) nextParams.delete('p');
+      else nextParams.set('p', String(next));
+    });
+  };
+
+  const rangeFrom = totalCount === 0 ? 0 : (page - 1) * PAGE_SIZE + 1;
+  const rangeTo = Math.min(page * PAGE_SIZE, totalCount);
+  const firstLoad = loading && rows.length === 0;
 
   return (
     <div className="crm-page crm-page--wide">
@@ -254,7 +269,7 @@ const CrmLeads: React.FC = () => {
         </p>
       ) : (
         <p className="crm-banner" role="note">
-          Chips load from the server. Today and overdue use India time. Name still filters this page.
+          Chips, search, and next page load from the server. The browser never holds every lead.
         </p>
       )}
 
@@ -266,7 +281,7 @@ const CrmLeads: React.FC = () => {
               type="button"
               className={`crm-seg__btn${filter === item.key ? ' is-on' : ''}`}
               onClick={() => setFilterKey(item.key)}
-              disabled={loading}
+              disabled={firstLoad}
             >
               {item.label}
             </button>
@@ -290,13 +305,12 @@ const CrmLeads: React.FC = () => {
 
       <div className="crm-leads-meta">
         <span>
-          {loading ? (
+          {loading && rows.length === 0 ? (
             'Loading leads…'
           ) : (
             <>
-              Showing <strong>{rows.length}</strong>
-              {nameQuery ? <> of {rowsAll.length} loaded</> : null}
-              {totalCount > rowsAll.length ? ` · ${totalCount} total on server` : null}
+              Showing <strong>{rangeFrom}</strong>–<strong>{rangeTo}</strong> of{' '}
+              <strong>{totalCount}</strong>
               {filter !== 'all' ? ` · ${FILTERS.find((item) => item.key === filter)?.label || filter}` : ''}
               {ownOnly ? ' · own only' : ''}
             </>
@@ -322,7 +336,7 @@ const CrmLeads: React.FC = () => {
               </tr>
             </thead>
             <tbody>
-              {loading ? (
+              {firstLoad ? (
                 <tr>
                   <td colSpan={8} className="crm-leads-empty">
                     <CrmEmpty title="Loading leads" hint="Fetching your desk list from the API." />
@@ -342,7 +356,7 @@ const CrmLeads: React.FC = () => {
                       hint={
                         error
                           ? 'Sign in again or retry after the API is up.'
-                          : rowsAll.length === 0 && !debouncedQuery && filter === 'all'
+                          : !debouncedQuery && filter === 'all'
                             ? 'No leads in your scope yet. New website enquiries land here when assigned.'
                             : phoneSearch
                               ? 'Try the last 10 digits, or clear search.'
@@ -403,7 +417,7 @@ const CrmLeads: React.FC = () => {
         </div>
 
         <ul className="crm-leads-cards" aria-label="Leads on phone">
-          {loading ? (
+          {firstLoad ? (
             <li className="crm-leads-empty">
               <CrmEmpty title="Loading leads" hint="Fetching your desk list from the API." />
             </li>
@@ -420,7 +434,7 @@ const CrmLeads: React.FC = () => {
                 hint={
                   error
                     ? 'Sign in again or retry after the API is up.'
-                    : rowsAll.length === 0 && !debouncedQuery && filter === 'all'
+                    : !debouncedQuery && filter === 'all'
                       ? 'No leads in your scope yet. New website enquiries land here when assigned.'
                       : phoneSearch
                         ? 'Try the last 10 digits, or clear search.'
@@ -479,6 +493,30 @@ const CrmLeads: React.FC = () => {
             ))
           )}
         </ul>
+
+        {totalPages > 1 ? (
+          <div className="crm-leads-pager" role="navigation" aria-label="Lead list pages">
+            <button
+              type="button"
+              className="crm-btn crm-btn--ghost"
+              disabled={page <= 1 || loading}
+              onClick={() => setPage(page - 1)}
+            >
+              Previous
+            </button>
+            <span className="crm-leads-pager__status">
+              Page {Math.min(page, totalPages)} of {totalPages}
+            </span>
+            <button
+              type="button"
+              className="crm-btn crm-btn--ghost"
+              disabled={page >= totalPages || loading}
+              onClick={() => setPage(page + 1)}
+            >
+              Next
+            </button>
+          </div>
+        ) : null}
       </div>
     </div>
   );

@@ -1023,7 +1023,7 @@ const AllLeads: React.FC = () => {
                 </InputAdornment>
               ),
             }}
-            sx={{
+            sx={{ 
               ...filterChromeSx,
               flex: '1 1 220px',
               minWidth: { xs: '100%', sm: 220 },
@@ -1031,7 +1031,7 @@ const AllLeads: React.FC = () => {
               '& .MuiOutlinedInput-input': {
                 py: '8.5px',
                 fontSize: 13,
-              },
+              },          
             }}
           />
 
@@ -1077,10 +1077,10 @@ const AllLeads: React.FC = () => {
 
           {sourceOptions.length > 0 && (
             <Autocomplete
-              multiple
+                multiple
               size="small"
               options={sourceOptions}
-              value={selectedSources}
+                value={selectedSources}
               onChange={(_e, next) => {
                 setSelectedSources(next);
                 setCurrentPage(1);
@@ -1125,8 +1125,8 @@ const AllLeads: React.FC = () => {
             }
             onChange={(_e, next) => {
               setKrisahFilter((next?.value || '') as KrisahStatus | '');
-              setCurrentPage(1);
-            }}
+                setCurrentPage(1);
+              }}
             getOptionLabel={(option) => option.label}
             isOptionEqualToValue={(a, b) => a.value === b.value}
             disableClearable
@@ -1139,10 +1139,10 @@ const AllLeads: React.FC = () => {
 
           {serviceOptions.length > 0 && (
             <Autocomplete
-              multiple
+                multiple
               size="small"
               options={serviceOptions}
-              value={selectedServices}
+                value={selectedServices}
               onChange={(_e, next) => {
                 setSelectedServices(next);
                 setCurrentPage(1);
@@ -1161,20 +1161,20 @@ const AllLeads: React.FC = () => {
 
           <ClickAwayListener onClickAway={() => setActionsAnchor(null)}>
             <Box sx={{ position: 'relative' }}>
-              <Button
-                variant="outlined"
+        <Button
+          variant="outlined"
                 size="small"
-                endIcon={<ArrowDropDownIcon />}
+          endIcon={<ArrowDropDownIcon />}
                 onClick={(event) => {
                   setActionsAnchor((prev) => (prev ? null : event.currentTarget));
                 }}
-              sx={{
+          sx={{
                   height: FILTER_H,
                   minWidth: 112,
                   borderRadius: '8px',
                   borderColor: tokens.border,
                   color: tokens.text,
-                  textTransform: 'none',
+            textTransform: 'none',
                   fontSize: 13,
                   fontWeight: 600,
                   px: 1.75,
@@ -1183,13 +1183,13 @@ const AllLeads: React.FC = () => {
                     borderColor: tokens.borderStrong,
                     bgcolor: tokens.hover,
                   },
-                }}
-              >
-                Actions{selectedCount ? ` (${selectedCount})` : ''}
-              </Button>
+          }}
+        >
+          Actions{selectedCount ? ` (${selectedCount})` : ''}
+        </Button>
 
               <Popper
-                open={Boolean(actionsAnchor)}
+          open={Boolean(actionsAnchor)}
                 anchorEl={actionsAnchor}
                 placement="bottom-end"
                 style={{ zIndex: theme.zIndex.modal }}
@@ -1217,7 +1217,7 @@ const AllLeads: React.FC = () => {
                         <Typography variant="body2" sx={{ fontWeight: 600 }}>
                           Import file
                 </Typography>
-              </MenuItem>
+          </MenuItem>
                     ) : null}
                     {canExportLeads ? (
                       <MenuItem
@@ -1246,14 +1246,14 @@ const AllLeads: React.FC = () => {
                 </Typography>
               </MenuItem>
                     )}
-                    <MenuItem
-                      disabled={!selectedCount || deleteMutation.isPending}
-                      onClick={() => {
-                        setActionsAnchor(null);
-                        setDeleteError('');
-                        setConfirmDelete(true);
-                      }}
-                    >
+          <MenuItem
+            disabled={!selectedCount || deleteMutation.isPending}
+            onClick={() => {
+              setActionsAnchor(null);
+              setDeleteError('');
+              setConfirmDelete(true);
+            }}
+          >
                       <Typography
                         variant="body2"
                           sx={{
@@ -1261,13 +1261,13 @@ const AllLeads: React.FC = () => {
                           fontWeight: 600,
                         }}
                       >
-                        Delete{selectedCount ? ` (${selectedCount})` : ''}
-                      </Typography>
-                    </MenuItem>
+              Delete{selectedCount ? ` (${selectedCount})` : ''}
+            </Typography>
+          </MenuItem>
                   </MenuList>
                 </Paper>
               </Popper>
-                        </Box>
+      </Box>
           </ClickAwayListener>
                   </Box>
       </Paper>
@@ -1279,9 +1279,9 @@ const AllLeads: React.FC = () => {
       {/* Wide interim columns: horizontal + vertical scroll */}
       <TableContainer
         component={Paper}
-                sx={{
+        sx={{
           borderRadius: '10px',
-                  width: '100%',
+          width: '100%',
           maxWidth: '100%',
           maxHeight: { xs: '70vh', md: '72vh' },
           overflowX: 'auto',
@@ -1397,7 +1397,7 @@ const AllLeads: React.FC = () => {
                     onChange={() => toggleOne(lead._id)}
                     inputProps={{ 'aria-label': `Select ${lead.name || 'lead'}` }}
                   />
-                  </TableCell>
+                </TableCell>
                 <TableCell sx={{ padding: '8px 12px', whiteSpace: 'nowrap' }}>
                   <Typography variant="caption">
                     {(currentPage - 1) * rowsPerPage + index + 1}
@@ -1452,8 +1452,8 @@ const AllLeads: React.FC = () => {
                 </TableCell>
                 <TableCell sx={{ padding: '8px 12px', whiteSpace: 'nowrap' }}>
                   {lead.temperature ? (
-                    <Chip
-                      size="small"
+                  <Chip
+                    size="small"
                       label={TEMPERATURE_LABEL[lead.temperature] || lead.temperature}
                       sx={{ height: 22, fontSize: 11, textTransform: 'capitalize' }}
                     />
@@ -1514,7 +1514,7 @@ const AllLeads: React.FC = () => {
                   ) : lead.ownerId ? (
                     <Typography variant="caption" sx={{ fontWeight: 600 }}>
                       {ownerNameById.get(String(lead.ownerId)) || 'Assigned'}
-                  </Typography>
+                    </Typography>
                   ) : (
                     <Chip
                       size="small"
@@ -1589,7 +1589,7 @@ const AllLeads: React.FC = () => {
                           lead.lastCallStatus !== 'in_progress'
                             ? ` · ${lead.lastCallOutcome}`
                             : ''}
-                        </Typography>
+                  </Typography>
                       )}
                       {isLeadCallInFlight(lead) && (
                         <Typography
