@@ -29,6 +29,17 @@ import PageHeader from '../../Components/PageHeader';
 import EmptyState from '../../Components/EmptyState';
 import { TableSkeleton } from '../../Components/LoadingState';
 import { tokens } from '../../Theme/tokens';
+import {
+  ActiveLeadFilterChips,
+  EMPTY_LEAD_FILTERS,
+  LeadFiltersButton,
+  LeadFiltersDrawer,
+  countActiveLeadFilters,
+  describeLeadFilters,
+  leadFiltersToParams,
+  type LeadFilterValues,
+} from './LeadFilters';
+import { HeatChip, SourceChip, StageChip } from './leadChips';
 
 type OwnerFilterOption = {
   value: string;
@@ -563,41 +574,19 @@ const filterChromeSx = {
     fontSize: 11,
   },
 } as const;
-const filterFieldSx = {
-  ...filterChromeSx,
-  minWidth: 168,
-  flex: '0 1 180px',
-} as const;
-
-type StageOption = { value: string; label: string };
-type KrisahOption = { value: KrisahStatus | ''; label: string };
-
-const STAGE_FILTER_OPTIONS: StageOption[] = [
-  { value: '', label: 'All statuses' },
-  ...STAGE_OPTIONS.map((o) => ({
-    value: o.value,
-    label: stageDeskLabel(o.value),
-  })),
-];
-
-const KRISAH_FILTER_OPTIONS: KrisahOption[] = [
-  { value: '', label: 'All' },
-  { value: 'not_started', label: 'Not started' },
-  { value: 'invite_sent', label: 'Invite sent' },
-  { value: 'completed', label: 'Completed' },
-];
-
 const AllLeads: React.FC = () => {
   const theme = useTheme();
   const queryClient = useQueryClient();
 
   const [searchText, setSearchText] = useState('');
   const [phoneFilter, setPhoneFilter] = useState('');
-  const [stageFilter, setStageFilter] = useState('');
+  const [nameQuery, setNameQuery] = useState('');
   const [currentPage, setCurrentPage] = useState(1);
   const [openModal, setOpenModal] = useState(false);
   const [selectedLead, setSelectedLead] = useState<Lead | null>(null);
-  const [selectedSources, setSelectedSources] = useState<string[]>([]);
+  /** Everyone lands on All owners. Managers can pick Unassigned pool from Filters. */
+  const [filters, setFilters] = useState<LeadFilterValues>(EMPTY_LEAD_FILTERS);
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [actionsAnchor, setActionsAnchor] = useState<null | HTMLElement>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -606,10 +595,6 @@ const AllLeads: React.FC = () => {
   const [callError, setCallError] = useState('');
   const [callInfo, setCallInfo] = useState('');
   const [addLeadOpen, setAddLeadOpen] = useState(false);
-  /** Managers land on the open pool first (standard CRM assign desk). */
-  const [ownerFilter, setOwnerFilter] = useState(() =>
-    isLeadManagerSeat() ? 'unassigned' : '',
-  );
   const [assignBusyId, setAssignBusyId] = useState<string | null>(null);
   const [exportRequestOpen, setExportRequestOpen] = useState(false);
   const [exportBusy, setExportBusy] = useState(false);
@@ -645,19 +630,40 @@ const AllLeads: React.FC = () => {
     return map;
   }, [owners]);
 
-  // Day 11 — ask the server for one page (stage + phone + owner filters).
+  // Owner is a manager-only filter; sales never send it (the API scopes them anyway).
+  const serverFilters = useMemo(
+    () => leadFiltersToParams(canFilterOwners ? filters : { ...filters, owner: '' }),
+    [filters, canFilterOwners],
+  );
+  const activeFilterCount = countActiveLeadFilters(canFilterOwners ? filters : { ...filters, owner: '' });
+
+  // Name / email search waits for a short pause in typing, then asks the server.
+  React.useEffect(() => {
+    const digits = searchText.replace(/\D/g, '');
+    const next = digits.length >= 4 ? '' : searchText.trim();
+    const timer = window.setTimeout(() => setNameQuery(next), 350);
+    return () => window.clearTimeout(timer);
+  }, [searchText]);
+
+  // Every filter runs on the server, so the count and pages are for the whole lead book.
   const { data, isPending, error } = useQuery<LeadsApiResponse, Error>({
-    queryKey: ['leads', currentPage, rowsPerPage, stageFilter, phoneFilter, ownerFilter],
+    queryKey: ['leads', currentPage, rowsPerPage, serverFilters, phoneFilter, nameQuery],
     queryFn: () =>
       getLeads({
         page: currentPage,
         limit: rowsPerPage,
-        ...(stageFilter ? { stage: stageFilter } : {}),
+        ...serverFilters,
         ...(phoneFilter ? { phone: phoneFilter } : {}),
-        ...(canFilterOwners && ownerFilter ? { ownerId: ownerFilter } : {}),
+        ...(nameQuery ? { q: nameQuery } : {}),
       }),
     placeholderData: (prev) => prev,
   });
+
+  const applyFilters = (next: LeadFilterValues) => {
+    setFilters(next);
+    setCurrentPage(1);
+    setSelectedIds([]);
+  };
 
   // Keep the open drawer on the freshest lead row after call / list refresh.
   React.useEffect(() => {
@@ -805,19 +811,10 @@ const AllLeads: React.FC = () => {
     return byDate !== 0 ? byDate : String(b._id).localeCompare(String(a._id));
   });
 
-  const sourceOptions = LeadsData.map((lead) => lead.source || '').filter(Boolean).filter(
-    (value, index, self) => self.indexOf(value) === index
-  );
-  const [selectedServices, setSelectedServices] = useState<string[]>([]);
-  const [krisahFilter, setKrisahFilter] = useState<KrisahStatus | ''>('');
-  const serviceOptions = LeadsData.map((lead) => lead.recommendedService || '').filter(Boolean).filter(
-    (value, index, self) => self.indexOf(value) === index
-  );
-
   const handleSearch = (e: React.ChangeEvent<HTMLInputElement>) => {
     const value = e.target.value;
     setSearchText(value);
-    // Digits-heavy search goes to the server phone filter; name/email stay on this page.
+    // Digits-heavy search goes to the server phone filter; words go to the server name/email search.
     const digits = value.replace(/\D/g, '');
     const nextPhone = digits.length >= 4 ? digits : '';
     setPhoneFilter(nextPhone);
@@ -838,24 +835,8 @@ const AllLeads: React.FC = () => {
     setCurrentPage(newPage);
   };
 
-  // Page-local filters (source / service / KRISAH / name) on the server page.
-  const filteredLeads = LeadsData.filter((lead) => {
-    const q = searchText.trim().toLowerCase();
-    const digits = searchText.replace(/\D/g, '');
-    const phoneServerActive = digits.length >= 4;
-    const matchesSearch =
-      !q ||
-      phoneServerActive ||
-      lead.name.toLowerCase().includes(q) ||
-      lead.email.toLowerCase().includes(q) ||
-      lead.phoneNumber.includes(searchText);
-
-    const matchesSource = selectedSources.length === 0 || selectedSources.includes(lead.source || '');
-    const matchesService = selectedServices.length === 0 || selectedServices.includes(lead.recommendedService || '');
-    const matchesKrisah = !krisahFilter || krisahStatusKey(lead) === krisahFilter;
-
-    return matchesSearch && matchesSource && matchesService && matchesKrisah;
-  });
+  // Search and filters already ran on the server.
+  const filteredLeads = LeadsData;
 
   const totalPages = Math.max(1, data?.totalPages || Math.ceil((data?.totalCount || 0) / rowsPerPage) || 1);
   const paginatedRows = filteredLeads;
@@ -897,9 +878,9 @@ const AllLeads: React.FC = () => {
         const response = await getLeads({
           page: 1,
           limit: 100,
-          ...(stageFilter ? { stage: stageFilter } : {}),
+          ...serverFilters,
           ...(phoneFilter ? { phone: phoneFilter } : {}),
-          ...(ownerFilter ? { ownerId: ownerFilter } : {}),
+          ...(nameQuery ? { q: nameQuery } : {}),
         });
         rows = response?.leads || [];
       }
@@ -933,13 +914,9 @@ const AllLeads: React.FC = () => {
   const copyExportRequestMessage = async () => {
     const bits = [
       'Please export leads from admin Leads for me.',
-      stageFilter ? `Status: ${stageDeskLabel(stageFilter)}` : '',
-      ownerFilter === 'unassigned'
-        ? 'Owner: Unassigned pool'
-        : ownerFilter
-          ? `Owner: ${ownerNameById.get(ownerFilter) || ownerFilter}`
-          : '',
+      ...describeLeadFilters(filters, ownerFilterOptions),
       phoneFilter ? `Phone search: ${phoneFilter}` : '',
+      nameQuery ? `Search: ${nameQuery}` : '',
       selectedCount ? `Selected on my screen: ${selectedCount}` : '',
     ].filter(Boolean);
     const text = bits.join('\n');
@@ -971,13 +948,13 @@ const AllLeads: React.FC = () => {
         title="Leads"
         description={
           canFilterOwners
-            ? 'Open pool first. Assign to sales, then they only see their own leads. Export is manager-only.'
+            ? 'All leads. Use Filters for the unassigned pool. Assign to sales, then they only see their own leads. Export is manager-only.'
             : 'Your assigned leads only. Add a lead or ask a manager to assign from the open pool.'
         }
         crumbs={[{ label: 'Leads' }]}
         actions={
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-            <Chip label={`${filteredLeads.length} leads`} sx={{ bgcolor: tokens.goldSoft, color: tokens.goldText, fontWeight: 600 }} />
+            <Chip label={`${data?.totalCount ?? filteredLeads.length} leads`} sx={{ bgcolor: tokens.goldSoft, color: tokens.goldText, fontWeight: 600 }} />
             <Button
               variant="contained"
               size="small"
@@ -1035,127 +1012,7 @@ const AllLeads: React.FC = () => {
             }}
           />
 
-          {canFilterOwners && (
-            <Autocomplete
-              size="small"
-              options={ownerFilterOptions}
-              value={
-                ownerFilterOptions.find((o) => o.value === ownerFilter) ||
-                ownerFilterOptions.find((o) => o.value === 'unassigned') ||
-                ownerFilterOptions[0]
-              }
-              onChange={(_e, next) => {
-                setOwnerFilter(next?.value || '');
-                setCurrentPage(1);
-              }}
-              getOptionLabel={(option) => option.label}
-              isOptionEqualToValue={(a, b) => a.value === b.value}
-              disableClearable
-              blurOnSelect
-              renderInput={(params) => (
-                <TextField
-                  {...params}
-                  label="Owner"
-                  placeholder="Search owner"
-                  helperText="Unassigned pool = open work. Sales never see peers’ leads."
-                />
-              )}
-              sx={{
-                ...filterChromeSx,
-                flex: '0 1 180px',
-                minWidth: 200,
-                alignSelf: 'flex-start',
-                '& .MuiFormHelperText-root': {
-                  mx: 0,
-                  mt: 0.5,
-                  fontSize: 11,
-                  color: tokens.textMuted,
-                },
-              }}
-          />
-          )}
-
-          {sourceOptions.length > 0 && (
-            <Autocomplete
-                multiple
-              size="small"
-              options={sourceOptions}
-                value={selectedSources}
-              onChange={(_e, next) => {
-                setSelectedSources(next);
-                setCurrentPage(1);
-              }}
-              getOptionLabel={(option) => SOURCE_LABEL[option] || option}
-              limitTags={1}
-              blurOnSelect
-              renderInput={(params) => (
-                <TextField {...params} label="Source" placeholder="Search sources" />
-              )}
-              sx={filterFieldSx}
-            />
-          )}
-
-          <Autocomplete
-            size="small"
-            options={STAGE_FILTER_OPTIONS}
-            value={
-              STAGE_FILTER_OPTIONS.find((o) => o.value === stageFilter) ||
-              STAGE_FILTER_OPTIONS[0]
-            }
-            onChange={(_e, next) => {
-              setStageFilter(next?.value || '');
-              setCurrentPage(1);
-            }}
-            getOptionLabel={(option) => option.label}
-            isOptionEqualToValue={(a, b) => a.value === b.value}
-            disableClearable
-            blurOnSelect
-            renderInput={(params) => (
-              <TextField {...params} label="Status" placeholder="Search status" />
-            )}
-            sx={{ ...filterChromeSx, flex: '0 1 180px', minWidth: 176 }}
-          />
-
-          <Autocomplete
-            size="small"
-            options={KRISAH_FILTER_OPTIONS}
-            value={
-              KRISAH_FILTER_OPTIONS.find((o) => o.value === krisahFilter) ||
-              KRISAH_FILTER_OPTIONS[0]
-            }
-            onChange={(_e, next) => {
-              setKrisahFilter((next?.value || '') as KrisahStatus | '');
-                setCurrentPage(1);
-              }}
-            getOptionLabel={(option) => option.label}
-            isOptionEqualToValue={(a, b) => a.value === b.value}
-            disableClearable
-            blurOnSelect
-            renderInput={(params) => (
-              <TextField {...params} label="KRISAH" placeholder="Search" />
-            )}
-            sx={{ ...filterChromeSx, flex: '0 1 180px', minWidth: 150 }}
-          />
-
-          {serviceOptions.length > 0 && (
-            <Autocomplete
-                multiple
-              size="small"
-              options={serviceOptions}
-                value={selectedServices}
-              onChange={(_e, next) => {
-                setSelectedServices(next);
-                setCurrentPage(1);
-              }}
-              getOptionLabel={(option) => SERVICE_LABEL[option] || option}
-              limitTags={1}
-              blurOnSelect
-              renderInput={(params) => (
-                <TextField {...params} label="Service" placeholder="Search services" />
-              )}
-              sx={{ ...filterChromeSx, flex: '0 1 180px', minWidth: 176 }}
-            />
-          )}
+          <LeadFiltersButton count={activeFilterCount} onClick={() => setFiltersOpen(true)} />
 
           <Box sx={{ flex: '1 1 auto', minWidth: 8 }} />
 
@@ -1270,7 +1127,32 @@ const AllLeads: React.FC = () => {
       </Box>
           </ClickAwayListener>
                   </Box>
+        <ActiveLeadFilterChips
+          value={canFilterOwners ? filters : { ...filters, owner: "" }}
+          ownerOptions={ownerFilterOptions}
+          onChange={applyFilters}
+        />
       </Paper>
+
+      <LeadFiltersDrawer
+        open={filtersOpen}
+        title="Filter leads"
+        subtitle="Filters run on the whole lead book, not just this page."
+        fields={[
+          ...(canFilterOwners ? (["owner"] as const) : []),
+          "crmSource",
+          "stage",
+          "temperature",
+          "followUp",
+          "service",
+          "krisah",
+          "created",
+        ]}
+        value={filters}
+        ownerOptions={ownerFilterOptions}
+        onClose={() => setFiltersOpen(false)}
+        onApply={applyFilters}
+      />
 
       <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mb: 1 }}>
         Scroll the table sideways to see campaign, stage, heat, dates, and more.
@@ -1366,12 +1248,7 @@ const AllLeads: React.FC = () => {
                   <EmptyState
                     title="No leads found"
                     description={
-                      searchText.trim() ||
-                      stageFilter ||
-                      ownerFilter ||
-                      selectedSources.length ||
-                      selectedServices.length ||
-                      krisahFilter
+                      searchText.trim() || activeFilterCount
                         ? 'Try changing or clearing the filters.'
                         : 'New website enquiries will appear here.'
                     }
@@ -1420,11 +1297,7 @@ const AllLeads: React.FC = () => {
                   <Typography variant="caption">{lead.email || '-'}</Typography>
                 </TableCell>
                 <TableCell sx={{ padding: '8px 12px', minWidth: 120 }}>
-                  <Typography variant="caption" display="block">
-                    {lead.crmSource
-                      ? CRM_SOURCE_LABEL[lead.crmSource] || lead.crmSource
-                      : leadSourceLabel(lead)}
-                  </Typography>
+                  <SourceChip lead={lead} />
                   {lead.enquiries && lead.enquiries > 1 && (
                     <Typography variant="caption" color="text.secondary" display="block">
                       {lead.enquiries} touches
@@ -1435,31 +1308,10 @@ const AllLeads: React.FC = () => {
                   <Typography variant="caption">{leadCampaignLabel(lead)}</Typography>
                 </TableCell>
                 <TableCell sx={{ padding: '8px 12px', minWidth: 130 }}>
-                  {lead.stage ? (
-                    <>
-                      <Typography variant="caption" sx={{ fontWeight: 700 }} display="block">
-                        {TELECALLER_STAGE_LABEL[lead.stage] ||
-                          STAGE_LABEL[lead.stage] ||
-                          lead.stage}
-                  </Typography>
-                      <Typography variant="caption" color="text.secondary" display="block">
-                        {STAGE_LABEL[lead.stage] || lead.stage}
-                      </Typography>
-                    </>
-                  ) : (
-                    <Typography variant="caption">-</Typography>
-                  )}
+                  <StageChip stage={lead.stage} />
                 </TableCell>
                 <TableCell sx={{ padding: '8px 12px', whiteSpace: 'nowrap' }}>
-                  {lead.temperature ? (
-                  <Chip
-                    size="small"
-                      label={TEMPERATURE_LABEL[lead.temperature] || lead.temperature}
-                      sx={{ height: 22, fontSize: 11, textTransform: 'capitalize' }}
-                    />
-                  ) : (
-                    <Typography variant="caption">-</Typography>
-                  )}
+                  <HeatChip temperature={lead.temperature} />
                 </TableCell>
                 <TableCell
                   sx={{ padding: '8px 12px', minWidth: canFilterOwners ? 220 : 120 }}

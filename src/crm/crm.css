@@ -1694,9 +1694,10 @@ body.crm-nav-lock {
   background: rgba(255, 255, 255, 0.025);
 }
 
+/* Name + details keep at least 220px; in a narrow panel the buttons drop to their own line. */
 .crm-day-row__main {
   min-width: 0;
-  flex: 1;
+  flex: 1 1 220px;
 }
 
 .crm-day-row__name {
@@ -1727,6 +1728,11 @@ body.crm-nav-lock {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
+  flex: 0 1 auto;
+}
+
+.crm-day-row__meta .crm-temp {
+  vertical-align: 1px;
 }
 
 .crm-day-row__actions .crm-btn {
@@ -3718,4 +3724,42 @@ a.crm-btn {
 
 .crm-check input {
   margin-top: 2px;
+}
+
+/* ---------------------------------------------------------------------------
+   Day 29: lead page header live
+   Stage chip carries the funnel colour (same meaning as admin Leads).
+   --------------------------------------------------------------------------- */
+.crm-chip--stage { font-weight: 700; }
+.crm-chip--tone-blue   { color: #93c5fd; border-color: rgba(59, 130, 246, 0.45); background: rgba(59, 130, 246, 0.10); }
+.crm-chip--tone-amber  { color: #ffc857; border-color: rgba(245, 165, 36, 0.45); background: rgba(245, 165, 36, 0.10); }
+.crm-chip--tone-violet { color: #c4b5fd; border-color: rgba(167, 139, 250, 0.45); background: rgba(167, 139, 250, 0.10); }
+.crm-chip--tone-teal   { color: #7fdcd4; border-color: rgba(45, 190, 180, 0.45); background: rgba(45, 190, 180, 0.10); }
+.crm-chip--tone-gold   { color: #e6c27a; border-color: rgba(195, 155, 83, 0.50); background: rgba(195, 155, 83, 0.12); }
+.crm-chip--tone-green  { color: #7dcea6; border-color: rgba(46, 160, 100, 0.45); background: rgba(46, 160, 100, 0.12); }
+.crm-chip--tone-red    { color: #ff8a80; border-color: rgba(240, 68, 56, 0.45); background: rgba(240, 68, 56, 0.10); }
+.crm-chip--tone-grey   { color: var(--crm-muted); }
+
+.crm-chip--mine { color: #7dcea6; border-color: rgba(46, 160, 100, 0.45); }
+
+/* Loading placeholders for the lead header. */
+.crm-skel {
+  display: block;
+  border-radius: var(--crm-radius-sm);
+  background: linear-gradient(90deg, rgba(255, 255, 255, 0.05) 0%, rgba(255, 255, 255, 0.11) 50%, rgba(255, 255, 255, 0.05) 100%);
+  background-size: 200% 100%;
+  animation: crm-skel-shimmer 1.2s ease-in-out infinite;
+}
+.crm-skel--kicker { width: 140px; height: 12px; margin-bottom: 10px; }
+.crm-skel--title  { width: 260px; height: 28px; margin-bottom: 10px; }
+.crm-skel--line   { width: 320px; max-width: 100%; height: 14px; margin-bottom: 14px; }
+.crm-skel--chip   { display: inline-block; width: 86px; height: 22px; }
+
+@keyframes crm-skel-shimmer {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .crm-skel { animation: none; }
 }

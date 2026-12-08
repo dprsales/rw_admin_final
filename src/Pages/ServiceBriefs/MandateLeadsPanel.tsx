@@ -1,14 +1,11 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Box,
   Button,
   Chip,
-  Dialog,
-  DialogActions,
-  DialogContent,
-  DialogTitle,
   Divider,
   InputAdornment,
+  Pagination,
   Paper,
   Table,
   TableBody,
@@ -21,31 +18,40 @@ import {
 } from '@mui/material';
 import { Search, ApartmentOutlined } from '@mui/icons-material';
 import { useQuery } from '@tanstack/react-query';
-import { getLeads } from '../../api/services';
+import Cookies from 'js-cookie';
+import { getAssignableLeadOwners, getLeads } from '../../api/services';
 import EmptyState from '../../Components/EmptyState';
 import { TableSkeleton } from '../../Components/LoadingState';
 import { tokens } from '../../Theme/tokens';
 import AddLeadDialog from '../Leads/AddLeadDialog';
 import ImportLeadsDialog from '../Leads/ImportLeadsDialog';
-import { CRM_SOURCE_LABEL, SOURCE_LABEL, stageDeskLabel } from '../Leads/Leads';
-import { visibleFormAnswers, visitorMessageText } from '../../utils/sheetLeadNote';
-import { Detail, errorMessage, formatDate } from './shared';
+import LeadModal from '../Leads/LeadModal';
+import type { Lead } from '../Leads/Leads';
+import {
+  ActiveLeadFilterChips,
+  EMPTY_LEAD_FILTERS,
+  LeadFiltersButton,
+  LeadFiltersDrawer,
+  countActiveLeadFilters,
+  leadFiltersToParams,
+  type LeadFilterValues,
+  type OwnerOption,
+} from '../Leads/LeadFilters';
+import { HeatChip, SourceChip, StageChip } from '../Leads/leadChips';
+import { errorMessage, formatDate } from './shared';
 
-type MandateLead = {
-  _id: string;
-  name?: string;
-  email?: string;
-  phoneNumber?: string;
-  projectName?: string;
-  message?: string;
-  source?: string;
-  crmSource?: string;
-  stage?: string;
-  createdAt?: string;
-  formAnswers?: Record<string, unknown>;
+const PAGE_SIZE = 25;
+
+type MandateListResponse = {
+  leads: Lead[];
+  totalCount?: number;
+  totalPages?: number;
 };
 
-const EMPTY: MandateLead[] = [];
+function isManagerSeat(): boolean {
+  const role = String(Cookies.get('user_type') || '').toLowerCase();
+  return role === 'admin' || role === 'super_admin';
+}
 
 function displayEmail(email?: string): string {
   const value = String(email || '').trim();
@@ -55,60 +61,91 @@ function displayEmail(email?: string): string {
   return value;
 }
 
-function sourceLabel(lead: MandateLead): string {
-  if (lead.crmSource) return CRM_SOURCE_LABEL[lead.crmSource] || lead.crmSource;
-  if (lead.source) return SOURCE_LABEL[lead.source] || lead.source;
-  return 'Not set';
-}
-
 /**
- * Marketing Day 2: one Sales Mandate list + Add Lead.
- * Same company leads (type=project). Not a second pipeline.
+ * Sales Mandate tab on Branding and Marketing.
+ * Same company leads (type=project) as admin Leads, not a copy. Same filters, colours and
+ * lead side panel (notes, status, heat, follow-up, files, WhatsApp) as admin Leads.
+ * Marketing works leads that are theirs or unassigned; the API enforces that.
  */
 const MandateLeadsPanel: React.FC = () => {
-  const [query, setQuery] = useState('');
-  const [sourceFilter, setSourceFilter] = useState('all');
-  const [selected, setSelected] = useState<MandateLead | null>(null);
+  const manager = isManagerSeat();
+  const [search, setSearch] = useState('');
+  const [phone, setPhone] = useState('');
+  const [nameQuery, setNameQuery] = useState('');
+  const [page, setPage] = useState(1);
+  const [filters, setFilters] = useState<LeadFilterValues>(EMPTY_LEAD_FILTERS);
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const [selected, setSelected] = useState<Lead | null>(null);
   const [addOpen, setAddOpen] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
 
-  const listQuery = useQuery({
-    queryKey: ['marketing-mandate-leads'],
-    queryFn: () => getLeads({ page: 1, limit: 100, type: 'project' }),
+  const ownersQuery = useQuery({
+    queryKey: ['assignable-lead-owners'],
+    queryFn: getAssignableLeadOwners,
+    enabled: manager,
   });
 
-  const rows = (listQuery.data?.leads as MandateLead[] | undefined) || EMPTY;
+  // Managers pick any person; marketing picks between their own book and the open pool.
+  const ownerOptions = useMemo<OwnerOption[]>(() => {
+    if (!manager) {
+      return [
+        { value: '', label: 'Mine and unassigned' },
+        { value: 'me', label: 'Mine only' },
+        { value: 'unassigned', label: 'Unassigned pool' },
+      ];
+    }
+    const people = (ownersQuery.data || []).map((owner) => ({
+      value: owner._id,
+      label: owner.name || owner.email || owner._id,
+    }));
+    return [
+      { value: '', label: 'All owners' },
+      { value: 'unassigned', label: 'Unassigned pool' },
+      ...people,
+    ];
+  }, [manager, ownersQuery.data]);
 
-  const sourceChips = useMemo(() => {
-    const keys = new Set<string>();
-    rows.forEach((row) => {
-      const key = row.crmSource || row.source;
-      if (key) keys.add(key);
-    });
-    return ['all', ...Array.from(keys).sort()];
-  }, [rows]);
+  // Digits go to the phone search; words wait for a short pause, then search name / email / project.
+  useEffect(() => {
+    const digits = search.replace(/\D/g, '');
+    const nextPhone = digits.length >= 4 ? digits : '';
+    setPhone(nextPhone);
+    const timer = window.setTimeout(() => setNameQuery(nextPhone ? '' : search.trim()), 350);
+    return () => window.clearTimeout(timer);
+  }, [search]);
 
-  const visible = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    return rows.filter((row) => {
-      if (sourceFilter !== 'all') {
-        const key = row.crmSource || row.source || '';
-        if (key !== sourceFilter) return false;
-      }
-      if (!q) return true;
-      return (
-        String(row.name || '').toLowerCase().includes(q) ||
-        String(row.email || '').toLowerCase().includes(q) ||
-        String(row.phoneNumber || '').includes(q) ||
-        String(row.projectName || '').toLowerCase().includes(q) ||
-        sourceLabel(row).toLowerCase().includes(q)
-      );
-    });
-  }, [rows, query, sourceFilter]);
+  const serverFilters = useMemo(() => leadFiltersToParams(filters), [filters]);
 
-  const chipLabel = (key: string) => {
-    if (key === 'all') return 'All sources';
-    return CRM_SOURCE_LABEL[key] || SOURCE_LABEL[key] || key;
+  // Key starts with 'leads' so saves in the lead side panel refresh this list too.
+  const listQuery = useQuery<MandateListResponse>({
+    queryKey: ['leads', 'mandate', page, serverFilters, phone, nameQuery],
+    queryFn: () =>
+      getLeads({
+        page,
+        limit: PAGE_SIZE,
+        type: 'project',
+        ...serverFilters,
+        ...(phone ? { phone } : {}),
+        ...(nameQuery ? { q: nameQuery } : {}),
+      }),
+    placeholderData: (prev) => prev,
+  });
+
+  const rows = listQuery.data?.leads || [];
+  const totalCount = listQuery.data?.totalCount ?? rows.length;
+  const totalPages = Math.max(1, listQuery.data?.totalPages || Math.ceil(totalCount / PAGE_SIZE) || 1);
+  const activeCount = countActiveLeadFilters(filters);
+
+  // Keep the open side panel on the freshest copy after a save.
+  useEffect(() => {
+    if (!selected?._id || !rows.length) return;
+    const fresh = rows.find((row) => row._id === selected._id);
+    if (fresh && fresh !== selected) setSelected(fresh);
+  }, [rows, selected]);
+
+  const applyFilters = (next: LeadFilterValues) => {
+    setFilters(next);
+    setPage(1);
   };
 
   if (listQuery.isLoading) {
@@ -135,81 +172,79 @@ const MandateLeadsPanel: React.FC = () => {
           bgcolor: tokens.panel,
         }}
       >
-        <Box
-          sx={{
-            display: 'flex',
-            gap: 1.5,
-            p: 2,
-            flexWrap: 'wrap',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-          }}
-        >
-          <TextField
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search name, phone, project, or source"
-            size="small"
-            sx={{ width: { xs: '100%', sm: 360 }, '& .MuiOutlinedInput-root': { borderRadius: 2 } }}
-            InputProps={{
-              startAdornment: (
-                <InputAdornment position="start">
-                  <Search fontSize="small" />
-                </InputAdornment>
-              ),
+        <Box sx={{ p: 2 }}>
+          <Box
+            sx={{
+              display: 'flex',
+              gap: 1.25,
+              flexWrap: 'wrap',
+              alignItems: 'center',
             }}
-          />
-          <Box sx={{ display: 'flex', gap: 1, alignItems: 'center', flexWrap: 'wrap' }}>
+          >
+            <TextField
+              value={search}
+              onChange={(e) => {
+                setSearch(e.target.value);
+                setPage(1);
+              }}
+              placeholder="Search name, email, phone, or project"
+              size="small"
+              sx={{
+                width: { xs: '100%', sm: 340 },
+                '& .MuiOutlinedInput-root': { borderRadius: '8px', height: 40, bgcolor: tokens.input },
+              }}
+              InputProps={{
+                startAdornment: (
+                  <InputAdornment position="start">
+                    <Search fontSize="small" />
+                  </InputAdornment>
+                ),
+              }}
+            />
+            <LeadFiltersButton count={activeCount} onClick={() => setFiltersOpen(true)} />
+            <Box sx={{ flex: 1 }} />
             <Chip
               icon={<ApartmentOutlined />}
-              label={`${visible.length} mandate`}
+              label={`${totalCount} mandate lead${totalCount === 1 ? '' : 's'}`}
               sx={{ bgcolor: tokens.goldSoft, color: tokens.goldText, fontWeight: 600 }}
             />
-            <Button variant="outlined" size="small" onClick={() => setImportOpen(true)}>
+            <Button variant="outlined" size="small" onClick={() => setImportOpen(true)} sx={{ height: 40, textTransform: 'none', fontWeight: 600 }}>
               Import
             </Button>
-            <Button variant="contained" size="small" onClick={() => setAddOpen(true)}>
+            <Button variant="contained" size="small" onClick={() => setAddOpen(true)} sx={{ height: 40, textTransform: 'none', fontWeight: 600 }}>
               Add Lead
             </Button>
           </Box>
-        </Box>
-        <Box sx={{ px: 2, pb: 1.5, display: 'flex', gap: 0.75, flexWrap: 'wrap' }}>
-          {sourceChips.map((key) => (
-            <Chip
-              key={key}
-              label={chipLabel(key)}
-              size="small"
-              onClick={() => setSourceFilter(key)}
-              color={sourceFilter === key ? 'primary' : 'default'}
-              variant={sourceFilter === key ? 'filled' : 'outlined'}
-            />
-          ))}
+          <ActiveLeadFilterChips value={filters} ownerOptions={ownerOptions} onChange={applyFilters} />
         </Box>
         <Divider />
 
-        {visible.length === 0 ? (
+        {rows.length === 0 ? (
           <EmptyState
             icon={ApartmentOutlined}
-            title="No Sales Mandate leads yet"
-            description="Website realty enquiries, Add Lead, and file import land here. Same company lead as admin Leads, not a copy."
-            actionLabel="Add Lead"
-            onAction={() => setAddOpen(true)}
+            title={activeCount || search.trim() ? 'No leads match these filters' : 'No Sales Mandate leads yet'}
+            description={
+              activeCount || search.trim()
+                ? 'Try changing or clearing the filters.'
+                : 'Website realty enquiries, Add Lead, and file import land here. Same company lead as admin Leads, not a copy.'
+            }
+            actionLabel={activeCount || search.trim() ? undefined : 'Add Lead'}
+            onAction={activeCount || search.trim() ? undefined : () => setAddOpen(true)}
           />
         ) : (
           <TableContainer>
-            <Table sx={{ minWidth: 780 }}>
+            <Table sx={{ minWidth: 900 }}>
               <TableHead sx={{ bgcolor: tokens.surfaceAlt }}>
                 <TableRow>
-                  <TableCell sx={{ fontWeight: 700 }}>Name</TableCell>
-                  <TableCell sx={{ fontWeight: 700 }}>Project</TableCell>
-                  <TableCell sx={{ fontWeight: 700 }}>Source</TableCell>
-                  <TableCell sx={{ fontWeight: 700 }}>Stage</TableCell>
-                  <TableCell sx={{ fontWeight: 700 }}>Phone</TableCell>
-                  <TableCell sx={{ fontWeight: 700 }}>Added</TableCell>
+                  {['Name', 'Project', 'Source', 'Status', 'Heat', 'Phone', 'Next follow-up', 'Added'].map((h) => (
+                    <TableCell key={h} sx={{ fontWeight: 700, whiteSpace: 'nowrap' }}>
+                      {h}
+                    </TableCell>
+                  ))}
                 </TableRow>
               </TableHead>
               <TableBody>
-                {visible.map((row) => (
+                {rows.map((row) => (
                   <TableRow
                     key={row._id}
                     hover
@@ -223,44 +258,51 @@ const MandateLeadsPanel: React.FC = () => {
                       </Typography>
                     </TableCell>
                     <TableCell>{row.projectName || '-'}</TableCell>
-                    <TableCell>{sourceLabel(row)}</TableCell>
-                    <TableCell>{row.stage ? stageDeskLabel(row.stage) : '-'}</TableCell>
-                    <TableCell>{row.phoneNumber || '-'}</TableCell>
-                    <TableCell>{formatDate(row.createdAt)}</TableCell>
+                    <TableCell>
+                      <SourceChip lead={row} />
+                    </TableCell>
+                    <TableCell>
+                      <StageChip stage={row.stage} />
+                    </TableCell>
+                    <TableCell>
+                      <HeatChip temperature={row.temperature} />
+                    </TableCell>
+                    <TableCell sx={{ whiteSpace: 'nowrap' }}>{row.phoneNumber || '-'}</TableCell>
+                    <TableCell sx={{ whiteSpace: 'nowrap' }}>
+                      {row.nextFollowUpAt ? formatDate(row.nextFollowUpAt) : '-'}
+                    </TableCell>
+                    <TableCell sx={{ whiteSpace: 'nowrap' }}>{formatDate(row.createdAt)}</TableCell>
                   </TableRow>
                 ))}
               </TableBody>
             </Table>
           </TableContainer>
         )}
+
+        <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: 2, flexWrap: 'wrap', py: 2 }}>
+          <Typography variant="caption" color="text.secondary">
+            {totalCount} lead{totalCount === 1 ? '' : 's'} · page {page} of {totalPages}
+          </Typography>
+          {totalPages > 1 ? (
+            <Pagination count={totalPages} page={page} onChange={(_e, next) => setPage(next)} shape="rounded" size="small" />
+          ) : null}
+        </Box>
       </Paper>
 
-      <Dialog open={Boolean(selected)} onClose={() => setSelected(null)} fullWidth maxWidth="sm">
-        <DialogTitle>Sales Mandate lead</DialogTitle>
-        <DialogContent dividers>
-          {selected ? (
-            <Box sx={{ display: 'grid', gap: 2 }}>
-              <Detail label="Name" value={selected.name} />
-              <Detail label="Email" value={displayEmail(selected.email)} />
-              <Detail label="Phone" value={selected.phoneNumber} />
-              <Detail label="Project" value={selected.projectName} />
-              <Detail label="Source" value={sourceLabel(selected)} />
-              <Detail
-                label="Stage"
-                value={selected.stage ? stageDeskLabel(selected.stage) : '-'}
-              />
-              <Detail label="Notes" value={visitorMessageText(selected.message)} />
-              {visibleFormAnswers(selected.formAnswers).map((row) => (
-                <Detail key={row.key} label={row.label} value={row.value} />
-              ))}
-              <Detail label="Added" value={formatDate(selected.createdAt)} />
-            </Box>
-          ) : null}
-        </DialogContent>
-        <DialogActions>
-          <Button onClick={() => setSelected(null)}>Close</Button>
-        </DialogActions>
-      </Dialog>
+      <LeadFiltersDrawer
+        open={filtersOpen}
+        title="Filter Sales Mandate leads"
+        subtitle="Realty and mandate leads only. Filters run on the whole list."
+        fields={['owner', 'crmSource', 'stage', 'temperature', 'followUp', 'created']}
+        value={filters}
+        ownerOptions={ownerOptions}
+        onClose={() => setFiltersOpen(false)}
+        onApply={applyFilters}
+      />
+
+      {selected ? (
+        <LeadModal lead={selected} open={Boolean(selected)} handleClose={() => setSelected(null)} />
+      ) : null}
 
       <AddLeadDialog open={addOpen} onClose={() => setAddOpen(false)} />
       <ImportLeadsDialog open={importOpen} onClose={() => setImportOpen(false)} />

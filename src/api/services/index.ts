@@ -96,6 +96,14 @@ export type GetLeadsParams = {
   temperature?: string;
   followUp?: 'today' | 'overdue' | 'none';
   q?: string;
+  /** CRM source list, comma joined (meta,google). Website also matches blanks. */
+  crmSource?: string;
+  /** recommendedService list, comma joined. */
+  service?: string;
+  krisah?: 'completed' | 'invite_sent' | 'not_started' | '';
+  /** yyyy-mm-dd, India day. */
+  createdFrom?: string;
+  createdTo?: string;
 };
 
 /**
@@ -118,6 +126,11 @@ export const getLeads = async (params: GetLeadsParams = {}) => {
       ...(params.temperature ? { temperature: params.temperature } : {}),
       ...(params.followUp ? { followUp: params.followUp } : {}),
       ...(params.q ? { q: params.q } : {}),
+      ...(params.crmSource ? { crmSource: params.crmSource } : {}),
+      ...(params.service ? { service: params.service } : {}),
+      ...(params.krisah ? { krisah: params.krisah } : {}),
+      ...(params.createdFrom ? { createdFrom: params.createdFrom } : {}),
+      ...(params.createdTo ? { createdTo: params.createdTo } : {}),
     },
   });
   return response.data; // { totalCount, page, limit, totalPages, leads }
