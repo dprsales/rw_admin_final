@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Alert,
   Box,
@@ -34,12 +34,49 @@ type ImportLeadsDialogProps = {
   onClose: () => void;
 };
 
+/** Max rows per request. */
 const BATCH_SIZE = 50;
+/** Max JSON bytes per request. API accepts 5 MB; stay far under it. */
+const BATCH_MAX_BYTES = 400 * 1024;
+const MAX_RETRIES = 2;
 
-const chunkRows = <T,>(items: T[], size: number): T[][] => {
+const EMPTY_PROGRESS = {
+  doneBatches: 0,
+  totalBatches: 0,
+  processed: 0,
+  total: 0,
+  created: 0,
+  updated: 0,
+  skippedDuplicate: 0,
+  skippedInvalid: 0,
+  retrying: 0,
+};
+
+/** Split by row count AND by payload size, so wide Meta rows never make one request too large. */
+const chunkRows = <T,>(items: T[], maxRows: number, maxBytes: number): T[][] => {
   const out: T[][] = [];
-  for (let i = 0; i < items.length; i += size) out.push(items.slice(i, i + size));
+  let current: T[] = [];
+  let currentBytes = 0;
+  for (const item of items) {
+    const size = new Blob([JSON.stringify(item)]).size + 1;
+    if (current.length && (current.length >= maxRows || currentBytes + size > maxBytes)) {
+      out.push(current);
+      current = [];
+      currentBytes = 0;
+    }
+    current.push(item);
+    currentBytes += size;
+  }
+  if (current.length) out.push(current);
   return out;
+};
+
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/** Retry only network errors, timeouts, 429 and 5xx. A 400/401/403 will not fix itself. */
+const isRetryable = (error: any) => {
+  const status = error?.response?.status;
+  return !status || status === 429 || status >= 500;
 };
 
 const ImportLeadsDialog: React.FC<ImportLeadsDialogProps> = ({ open, onClose }) => {
@@ -48,16 +85,7 @@ const ImportLeadsDialog: React.FC<ImportLeadsDialogProps> = ({ open, onClose }) 
   const [preview, setPreview] = useState<DeskImportPreviewRow[]>([]);
   const [parseError, setParseError] = useState('');
   const [importing, setImporting] = useState(false);
-  const [progress, setProgress] = useState({
-    doneBatches: 0,
-    totalBatches: 0,
-    processed: 0,
-    total: 0,
-    created: 0,
-    updated: 0,
-    skippedDuplicate: 0,
-    skippedInvalid: 0,
-  });
+  const [progress, setProgress] = useState(EMPTY_PROGRESS);
 
   const readyRows = useMemo(
     () => preview.filter((row) => row.status === 'ready'),
@@ -65,7 +93,30 @@ const ImportLeadsDialog: React.FC<ImportLeadsDialogProps> = ({ open, onClose }) 
   );
   const badCount = preview.length - readyRows.length;
   const kind = preview[0]?.importKind;
-  const batchCount = Math.max(1, Math.ceil(readyRows.length / BATCH_SIZE));
+
+  const payload: StaffLeadImportRow[] = useMemo(
+    () =>
+      readyRows.map(
+        ({ line: _line, status: _status, reason: _reason, ownerLabel: _ol, ...row }) => row,
+      ),
+    [readyRows],
+  );
+  const batches = useMemo(
+    () => chunkRows(payload, BATCH_SIZE, BATCH_MAX_BYTES),
+    [payload],
+  );
+  const batchCount = batches.length;
+
+  // Warn before refresh / tab close while batches are still uploading.
+  useEffect(() => {
+    if (!importing) return;
+    const onBeforeUnload = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = '';
+    };
+    window.addEventListener('beforeunload', onBeforeUnload);
+    return () => window.removeEventListener('beforeunload', onBeforeUnload);
+  }, [importing]);
 
   const onPickFile = async (file?: File | null) => {
     setParseError('');
@@ -92,49 +143,63 @@ const ImportLeadsDialog: React.FC<ImportLeadsDialogProps> = ({ open, onClose }) 
     setPreview([]);
     setFileName('');
     setParseError('');
-    setProgress({ doneBatches: 0, totalBatches: 0, processed: 0, total: 0, created: 0, updated: 0, skippedDuplicate: 0, skippedInvalid: 0 });
+    setProgress(EMPTY_PROGRESS);
     onClose();
   };
 
   const handleImport = async () => {
-    const payload: StaffLeadImportRow[] = readyRows.map(
-      ({ line: _line, status: _status, reason: _reason, ownerLabel: _ol, ...row }) => row,
-    );
-    const batches = chunkRows(payload, BATCH_SIZE);
     const totals = { created: 0, updated: 0, skippedDuplicate: 0, skippedInvalid: 0 };
     setImporting(true);
     setProgress({
-      doneBatches: 0,
+      ...EMPTY_PROGRESS,
       totalBatches: batches.length,
-      processed: 0,
       total: payload.length,
-      ...totals,
     });
 
     let failedMessage = '';
     let completedBatches = 0;
+    let processed = 0;
     for (let i = 0; i < batches.length; i++) {
-      try {
-        const result = await importStaffLeads(batches[i]);
-        totals.created += result.created || 0;
-        totals.updated += result.updated || 0;
-        totals.skippedDuplicate += result.skippedDuplicate || 0;
-        totals.skippedInvalid += result.skippedInvalid || 0;
-        completedBatches = i + 1;
-        setProgress({
-          doneBatches: completedBatches,
-          totalBatches: batches.length,
-          processed: Math.min((i + 1) * BATCH_SIZE, payload.length),
-          total: payload.length,
-          ...totals,
-        });
-      } catch (error: any) {
-        const message = error?.response?.data?.message;
-        failedMessage = Array.isArray(message)
-          ? message.join(' ')
-          : message || 'Import failed. Sign in as admin or a marketer.';
-        break;
+      let attempt = 0;
+      let done = false;
+      while (!done) {
+        try {
+          const result = await importStaffLeads(batches[i]);
+          totals.created += result.created || 0;
+          totals.updated += result.updated || 0;
+          totals.skippedDuplicate += result.skippedDuplicate || 0;
+          totals.skippedInvalid += result.skippedInvalid || 0;
+          completedBatches = i + 1;
+          processed += batches[i].length;
+          setProgress({
+            doneBatches: completedBatches,
+            totalBatches: batches.length,
+            processed,
+            total: payload.length,
+            retrying: 0,
+            ...totals,
+          });
+          done = true;
+        } catch (error: any) {
+          // Safe to resend: the API skips phones already on the desk.
+          if (attempt < MAX_RETRIES && isRetryable(error)) {
+            attempt += 1;
+            setProgress((prev) => ({ ...prev, retrying: attempt }));
+            await sleep(1500 * attempt);
+            continue;
+          }
+          const status = error?.response?.status;
+          const message = error?.response?.data?.message;
+          failedMessage =
+            status === 413
+              ? 'File batch too large for the server.'
+              : Array.isArray(message)
+                ? message.join(' ')
+                : message || 'Import failed. Check your connection, or sign in as admin or a marketer.';
+          break;
+        }
       }
+      if (failedMessage) break;
     }
 
     setImporting(false);
@@ -154,7 +219,7 @@ const ImportLeadsDialog: React.FC<ImportLeadsDialogProps> = ({ open, onClose }) 
     toast.success(summary);
     setPreview([]);
     setFileName('');
-    setProgress({ doneBatches: 0, totalBatches: 0, processed: 0, total: 0, created: 0, updated: 0, skippedDuplicate: 0, skippedInvalid: 0 });
+    setProgress(EMPTY_PROGRESS);
     onClose();
   };
 
@@ -188,30 +253,31 @@ const ImportLeadsDialog: React.FC<ImportLeadsDialogProps> = ({ open, onClose }) 
             />
           </Button>
 
-                    {fileName ? (
-            <Typography variant=""caption"" sx={{ color: tokens.textMuted }}>
+          {fileName ? (
+            <Typography variant="caption" sx={{ color: tokens.textMuted }}>
               File: {fileName}
-              {kind ?  - ${kind === 'meta' ? 'Meta sheet' : 'Privyr'} : ''} - {preview.length}{' '}
-              row{preview.length === 1 ? '' : 's'} - {readyRows.length} ready
-              {badCount ?  - ${badCount} need fix : ''}
-              {readyRows.length > BATCH_SIZE ?  - will upload in ${batchCount} batches of ${BATCH_SIZE} : ''}
+              {kind ? ` · ${kind === 'meta' ? 'Meta sheet' : 'Privyr'}` : ''} · {preview.length}{' '}
+              row{preview.length === 1 ? '' : 's'} · {readyRows.length} ready
+              {badCount ? ` · ${badCount} need fix` : ''}
+              {batchCount > 1 ? ` · will upload in ${batchCount} batches` : ''}
             </Typography>
           ) : null}
 
-          {parseError ? <Alert severity=""warning"">{parseError}</Alert> : null}
+          {parseError ? <Alert severity="warning">{parseError}</Alert> : null}
 
           {importing || progress.total > 0 ? (
             <Box>
-              <Typography variant=""caption"" sx={{ color: tokens.textMuted, display: 'block', mb: 0.5 }}>
+              <Typography variant="caption" sx={{ color: tokens.textMuted, display: 'block', mb: 0.5 }}>
                 {importing
-                  ? Uploading batch ${Math.min(progress.doneBatches + 1, progress.totalBatches)}/${progress.totalBatches} (${Math.min(progress.processed, progress.total)}/${progress.total} rows)
-                  : Processed ${progress.processed}/${progress.total} rows}
+                  ? `Uploading batch ${Math.min(progress.doneBatches + 1, progress.totalBatches)}/${progress.totalBatches} (${Math.min(progress.processed, progress.total)}/${progress.total} rows done)`
+                  : `Processed ${progress.processed}/${progress.total} rows`}
+                {progress.retrying ? ` · network hiccup, retrying (${progress.retrying}/${MAX_RETRIES})` : ''}
                 {progress.total > 0
-                  ?  - Imported ${progress.created} - Updated ${progress.updated} - Duplicates ${progress.skippedDuplicate} - Invalid ${progress.skippedInvalid}
+                  ? ` · Imported ${progress.created} · Updated ${progress.updated} · Duplicates ${progress.skippedDuplicate} · Invalid ${progress.skippedInvalid}`
                   : ''}
               </Typography>
               <LinearProgress
-                variant=""determinate""
+                variant={importing && progress.processed === 0 ? 'indeterminate' : 'determinate'}
                 value={progress.total ? (progress.processed / progress.total) * 100 : 0}
               />
             </Box>
@@ -271,7 +337,7 @@ const ImportLeadsDialog: React.FC<ImportLeadsDialogProps> = ({ open, onClose }) 
         <Button onClick={handleClose} sx={{ textTransform: 'none' }}>
           Cancel
         </Button>
-                <Button
+        <Button
           variant="contained"
           disabled={!readyRows.length || importing}
           onClick={() => void handleImport()}

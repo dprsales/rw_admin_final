@@ -1085,13 +1085,13 @@ const Employees: React.FC = () => {
           boxShadow: tokens.shadowSoft,
         }}
       >
-        <Box
-          sx={{
+      <Box
+        sx={{
             p: 2,
-            display: 'flex',
-            gap: 2,
+          display: 'flex',
+          gap: 2,
             alignItems: 'center',
-            flexWrap: 'wrap',
+          flexWrap: 'wrap',
             bgcolor: tokens.panelAlt,
             borderBottom: `1px solid ${tokens.border}`,
           }}
@@ -1144,7 +1144,7 @@ const Employees: React.FC = () => {
           <Typography variant="caption" color="text.secondary" sx={{ ml: 'auto' }}>
             {filteredRows.length} of {rows.length} employees
           </Typography>
-        </Box>
+      </Box>
         <Divider />
         <TableContainer sx={{ overflowX: 'auto' }}>
           <Table size="small" sx={{ minWidth: 980 }}>
@@ -1198,7 +1198,7 @@ const Employees: React.FC = () => {
                           <Chip size="small" label={employee.onboardingStatus} />
                           {employee.invitationExpired && employee.canResendJoinLink ? (
                             <Chip
-                              size="small"
+                        size="small"
                               color="warning"
                               variant="outlined"
                               label="Link expired"
