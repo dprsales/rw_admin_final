@@ -262,7 +262,17 @@ const ApplicationDetail: React.FC = () => {
           <Section title="Role & expectations">
             <DetailGrid>
               <Detail label="Role applied for" value={application.jobTitle} />
-              <Detail label="Experience" value={application.experience} />
+              <Detail
+                label="Experience"
+                value={
+                  application.experienceLevel && application.experienceLevel !== 'Fresher'
+                    ? `${application.experience} · ${application.experienceLevel}`
+                    : application.experience
+                }
+              />
+              {application.relevantExperience ? (
+                <Detail label="Sales or real estate experience" value={application.relevantExperience} />
+              ) : null}
               <Detail label="Current CTC" value={application.currentCtc} />
               <Detail label="Expected CTC" value={application.expectedCtc} />
               <Detail label="Notice period" value={application.noticePeriod} />

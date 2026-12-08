@@ -67,6 +67,7 @@ const Applications: React.FC = () => {
       application.number,
       application.jobTitle,
       application.experience,
+      application.experienceLevel,
       application.referenceNo,
       Array.isArray(application.aiTools) ? application.aiTools.join(' ') : '',
     ].some((value) => value?.toLowerCase().includes(query)));
@@ -231,7 +232,7 @@ const Applications: React.FC = () => {
                       <Typography variant="caption" color="text.secondary">{application.email}</Typography>
                     </TableCell>
                     <TableCell>{application.jobTitle || 'General application'}</TableCell>
-                    <TableCell>{application.experience || '-'}</TableCell>
+                    <TableCell>{application.experience || '-'}{application.experienceLevel ? ` (${application.experienceLevel})` : ''}</TableCell>
                     <TableCell>
                       <Chip
                         size="small"

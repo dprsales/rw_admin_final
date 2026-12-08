@@ -7,6 +7,8 @@ export interface Application {
   jobId?: string;
   referenceNo?: string;
   experience?: string;
+  experienceLevel?: string;
+  relevantExperience?: string;
   currentCtc?: string;
   expectedCtc?: string;
   currentLocation?: string;
