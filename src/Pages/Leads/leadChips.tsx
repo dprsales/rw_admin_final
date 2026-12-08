@@ -6,8 +6,8 @@ import AcUnitOutlinedIcon from '@mui/icons-material/AcUnitOutlined';
 import { tokens } from '../../Theme/tokens';
 import {
   CRM_SOURCE_LABEL,
+  STAGE_HINT,
   STAGE_LABEL,
-  TELECALLER_STAGE_LABEL,
   TEMPERATURE_LABEL,
   leadSourceLabel,
   type Lead,
@@ -120,21 +120,15 @@ export function ToneChip({
   );
 }
 
-/** Status: telecaller word on the chip, CRM stage in small text under it. */
-export function StageChip({ stage, showCrmLabel = true }: { stage?: string; showCrmLabel?: boolean }) {
+/** Stage: one plain word on the chip; hover shows what it means. */
+export function StageChip({ stage }: { stage?: string }) {
   if (!stage) return <Typography variant="caption" sx={{ color: tokens.textMuted }}>-</Typography>;
-  const tone = STAGE_TONE[stage] || grey;
-  const desk = TELECALLER_STAGE_LABEL[stage] || STAGE_LABEL[stage] || stage;
-  const crm = STAGE_LABEL[stage] || stage;
   return (
-    <Box sx={{ display: 'inline-flex', flexDirection: 'column', alignItems: 'flex-start', gap: 0.25 }}>
-      <ToneChip label={desk} tone={tone} title={crm} />
-      {showCrmLabel && crm !== desk ? (
-        <Typography variant="caption" sx={{ color: tokens.textMuted, fontSize: 10.5, pl: 0.25 }}>
-          {crm}
-        </Typography>
-      ) : null}
-    </Box>
+    <ToneChip
+      label={STAGE_LABEL[stage] || stage}
+      tone={STAGE_TONE[stage] || grey}
+      title={STAGE_HINT[stage]}
+    />
   );
 }
 

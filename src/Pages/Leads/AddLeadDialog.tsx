@@ -130,9 +130,7 @@ const AddLeadDialog: React.FC<AddLeadDialogProps> = ({ open, onClose }) => {
       }),
     onSuccess: () => {
       toast.success('Lead added');
-      queryClient.invalidateQueries({ queryKey: ['leads'] });
-      queryClient.invalidateQueries({ queryKey: ['marketing-mandate-leads'] });
-      onClose();
+      queryClient.invalidateQueries({ queryKey: ['leads'] });      onClose();
     },
     onError: (err: any) => {
       const msg =
@@ -260,7 +258,7 @@ const AddLeadDialog: React.FC<AddLeadDialogProps> = ({ open, onClose }) => {
                 disableClearable
                 blurOnSelect
                 renderInput={(params) => (
-                  <TextField {...params} label="Status" placeholder="Search status" />
+                  <TextField {...params} label="Stage" placeholder="Search stage" />
                 )}
               />
             </Grid>

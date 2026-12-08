@@ -1,0 +1,359 @@
+import React, { useEffect, useMemo, useState } from 'react';
+import {
+  Box,
+  Button,
+  Chip,
+  Divider,
+  InputAdornment,
+  Pagination,
+  Paper,
+  Table,
+  TableBody,
+  TableCell,
+  TableContainer,
+  TableHead,
+  TableRow,
+  TextField,
+  Typography,
+  type SvgIconProps,
+} from '@mui/material';
+import { Search } from '@mui/icons-material';
+import { useQuery } from '@tanstack/react-query';
+import Cookies from 'js-cookie';
+import { getAssignableLeadOwners, getLeads, type GetLeadsParams } from '../../api/services';
+import EmptyState from '../../Components/EmptyState';
+import { TableSkeleton } from '../../Components/LoadingState';
+import { tokens } from '../../Theme/tokens';
+import AddLeadDialog from '../Leads/AddLeadDialog';
+import ImportLeadsDialog from '../Leads/ImportLeadsDialog';
+import LeadModal from '../Leads/LeadModal';
+import type { Lead } from '../Leads/Leads';
+import {
+  ActiveLeadFilterChips,
+  EMPTY_LEAD_FILTERS,
+  LeadFiltersButton,
+  LeadFiltersDrawer,
+  countActiveLeadFilters,
+  leadFiltersToParams,
+  type LeadFilterField,
+  type LeadFilterValues,
+  type OwnerOption,
+} from '../Leads/LeadFilters';
+import { HeatChip, SourceChip, StageChip } from '../Leads/leadChips';
+import { errorMessage, formatDate } from './shared';
+
+const PAGE_SIZE = 25;
+
+type ListResponse = {
+  leads: Lead[];
+  totalCount?: number;
+  totalPages?: number;
+};
+
+export type MarketingLeadsPanelProps = {
+  /** Cache key part, e.g. 'mandate' or 'contact'. */
+  listKey: string;
+  /** Which slice of the company lead book this tab shows. */
+  baseParams: Pick<GetLeadsParams, 'type' | 'source'>;
+  /** Singular noun for the count chip, e.g. "mandate lead". */
+  noun: string;
+  icon: React.ComponentType<SvgIconProps>;
+  searchPlaceholder: string;
+  filterTitle: string;
+  filterSubtitle: string;
+  filterFields: LeadFilterField[];
+  /** Column after Name (Project for mandate, Interest for contact). */
+  detailColumn: { header: string; render: (lead: Lead) => React.ReactNode };
+  showSourceColumn?: boolean;
+  allowAdd?: boolean;
+  allowImport?: boolean;
+  errorTitle: string;
+  emptyTitle: string;
+  emptyText: string;
+};
+
+function isManagerSeat(): boolean {
+  const role = String(Cookies.get('user_type') || '').toLowerCase();
+  return role === 'admin' || role === 'super_admin';
+}
+
+export function displayEmail(email?: string): string {
+  const value = String(email || '').trim();
+  if (!value) return '';
+  if (/@no-email\.invalid$/i.test(value)) return '';
+  if (/^(import|sheet|desk)\+/i.test(value)) return '';
+  return value;
+}
+
+/**
+ * One marketing lead list for Branding and Marketing tabs (Sales Mandate, Contact).
+ * Same company leads as admin Leads, not a copy. Same filters, colours and lead side panel
+ * (notes, status, heat, follow-up, files, WhatsApp). Marketing works leads that are theirs
+ * or unassigned; the API enforces that.
+ */
+const MarketingLeadsPanel: React.FC<MarketingLeadsPanelProps> = ({
+  listKey,
+  baseParams,
+  noun,
+  icon: Icon,
+  searchPlaceholder,
+  filterTitle,
+  filterSubtitle,
+  filterFields,
+  detailColumn,
+  showSourceColumn = true,
+  allowAdd = false,
+  allowImport = false,
+  errorTitle,
+  emptyTitle,
+  emptyText,
+}) => {
+  const manager = isManagerSeat();
+  const [search, setSearch] = useState('');
+  const [phone, setPhone] = useState('');
+  const [nameQuery, setNameQuery] = useState('');
+  const [page, setPage] = useState(1);
+  const [filters, setFilters] = useState<LeadFilterValues>(EMPTY_LEAD_FILTERS);
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const [selected, setSelected] = useState<Lead | null>(null);
+  const [addOpen, setAddOpen] = useState(false);
+  const [importOpen, setImportOpen] = useState(false);
+
+  const ownersQuery = useQuery({
+    queryKey: ['assignable-lead-owners'],
+    queryFn: getAssignableLeadOwners,
+    enabled: manager,
+  });
+
+  // Managers pick any person; marketing picks between their own book and the open pool.
+  const ownerOptions = useMemo<OwnerOption[]>(() => {
+    if (!manager) {
+      return [
+        { value: '', label: 'Mine and unassigned' },
+        { value: 'me', label: 'Mine only' },
+        { value: 'unassigned', label: 'Unassigned pool' },
+      ];
+    }
+    const people = (ownersQuery.data || []).map((owner) => ({
+      value: owner._id,
+      label: owner.name || owner.email || owner._id,
+    }));
+    return [
+      { value: '', label: 'All owners' },
+      { value: 'unassigned', label: 'Unassigned pool' },
+      ...people,
+    ];
+  }, [manager, ownersQuery.data]);
+
+  // Digits go to the phone search; words wait for a short pause, then search name / email / project.
+  useEffect(() => {
+    const digits = search.replace(/\D/g, '');
+    const nextPhone = digits.length >= 4 ? digits : '';
+    setPhone(nextPhone);
+    const timer = window.setTimeout(() => setNameQuery(nextPhone ? '' : search.trim()), 350);
+    return () => window.clearTimeout(timer);
+  }, [search]);
+
+  const serverFilters = useMemo(() => leadFiltersToParams(filters), [filters]);
+
+  // Key starts with 'leads' so saves in the lead side panel refresh this list too.
+  const listQuery = useQuery<ListResponse>({
+    queryKey: ['leads', listKey, baseParams, page, serverFilters, phone, nameQuery],
+    queryFn: () =>
+      getLeads({
+        page,
+        limit: PAGE_SIZE,
+        ...baseParams,
+        ...serverFilters,
+        ...(phone ? { phone } : {}),
+        ...(nameQuery ? { q: nameQuery } : {}),
+      }),
+    placeholderData: (prev) => prev,
+  });
+
+  const rows = listQuery.data?.leads || [];
+  const totalCount = listQuery.data?.totalCount ?? rows.length;
+  const totalPages = Math.max(1, listQuery.data?.totalPages || Math.ceil(totalCount / PAGE_SIZE) || 1);
+  const activeCount = countActiveLeadFilters(filters);
+  const narrowed = Boolean(activeCount || search.trim());
+
+  // Keep the open side panel on the freshest copy after a save.
+  useEffect(() => {
+    if (!selected?._id || !rows.length) return;
+    const fresh = rows.find((row) => row._id === selected._id);
+    if (fresh && fresh !== selected) setSelected(fresh);
+  }, [rows, selected]);
+
+  const applyFilters = (next: LeadFilterValues) => {
+    setFilters(next);
+    setPage(1);
+  };
+
+  if (listQuery.isLoading) {
+    return <TableSkeleton rows={6} />;
+  }
+
+  if (listQuery.isError) {
+    return <EmptyState icon={Icon} title={errorTitle} description={errorMessage(listQuery.error)} />;
+  }
+
+  const headers = [
+    'Name',
+    detailColumn.header,
+    ...(showSourceColumn ? ['Source'] : []),
+    'Stage',
+    'Heat',
+    'Phone',
+    'Next follow-up',
+    'Added',
+  ];
+
+  return (
+    <>
+      <Paper
+        sx={{
+          border: `1px solid ${tokens.border}`,
+          borderRadius: 2,
+          overflow: 'hidden',
+          bgcolor: tokens.panel,
+        }}
+      >
+        <Box sx={{ p: 2 }}>
+          <Box sx={{ display: 'flex', gap: 1.25, flexWrap: 'wrap', alignItems: 'center' }}>
+            <TextField
+              value={search}
+              onChange={(e) => {
+                setSearch(e.target.value);
+                setPage(1);
+              }}
+              placeholder={searchPlaceholder}
+              size="small"
+              sx={{
+                width: { xs: '100%', sm: 340 },
+                '& .MuiOutlinedInput-root': { borderRadius: '8px', height: 40, bgcolor: tokens.input },
+              }}
+              InputProps={{
+                startAdornment: (
+                  <InputAdornment position="start">
+                    <Search fontSize="small" />
+                  </InputAdornment>
+                ),
+              }}
+            />
+            <LeadFiltersButton count={activeCount} onClick={() => setFiltersOpen(true)} />
+            <Box sx={{ flex: 1 }} />
+            <Chip
+              icon={<Icon />}
+              label={`${totalCount} ${noun}${totalCount === 1 ? '' : 's'}`}
+              sx={{ bgcolor: tokens.goldSoft, color: tokens.goldText, fontWeight: 600 }}
+            />
+            {allowImport ? (
+              <Button
+                variant="outlined"
+                size="small"
+                onClick={() => setImportOpen(true)}
+                sx={{ height: 40, textTransform: 'none', fontWeight: 600 }}
+              >
+                Import
+              </Button>
+            ) : null}
+            {allowAdd ? (
+              <Button
+                variant="contained"
+                size="small"
+                onClick={() => setAddOpen(true)}
+                sx={{ height: 40, textTransform: 'none', fontWeight: 600 }}
+              >
+                Add Lead
+              </Button>
+            ) : null}
+          </Box>
+          <ActiveLeadFilterChips value={filters} ownerOptions={ownerOptions} onChange={applyFilters} />
+        </Box>
+        <Divider />
+
+        {rows.length === 0 ? (
+          <EmptyState
+            icon={Icon}
+            title={narrowed ? 'No leads match these filters' : emptyTitle}
+            description={narrowed ? 'Try changing or clearing the filters.' : emptyText}
+            actionLabel={!narrowed && allowAdd ? 'Add Lead' : undefined}
+            onAction={!narrowed && allowAdd ? () => setAddOpen(true) : undefined}
+          />
+        ) : (
+          <TableContainer>
+            <Table sx={{ minWidth: 900 }}>
+              <TableHead sx={{ bgcolor: tokens.surfaceAlt }}>
+                <TableRow>
+                  {headers.map((h) => (
+                    <TableCell key={h} sx={{ fontWeight: 700, whiteSpace: 'nowrap' }}>
+                      {h}
+                    </TableCell>
+                  ))}
+                </TableRow>
+              </TableHead>
+              <TableBody>
+                {rows.map((row) => (
+                  <TableRow key={row._id} hover onClick={() => setSelected(row)} sx={{ cursor: 'pointer' }}>
+                    <TableCell>
+                      <Typography sx={{ fontWeight: 600 }}>{row.name || 'Unnamed'}</Typography>
+                      <Typography variant="caption" color="text.secondary">
+                        {displayEmail(row.email) || '-'}
+                      </Typography>
+                    </TableCell>
+                    <TableCell>{detailColumn.render(row)}</TableCell>
+                    {showSourceColumn ? (
+                      <TableCell>
+                        <SourceChip lead={row} />
+                      </TableCell>
+                    ) : null}
+                    <TableCell>
+                      <StageChip stage={row.stage} />
+                    </TableCell>
+                    <TableCell>
+                      <HeatChip temperature={row.temperature} />
+                    </TableCell>
+                    <TableCell sx={{ whiteSpace: 'nowrap' }}>{row.phoneNumber || '-'}</TableCell>
+                    <TableCell sx={{ whiteSpace: 'nowrap' }}>
+                      {row.nextFollowUpAt ? formatDate(row.nextFollowUpAt) : '-'}
+                    </TableCell>
+                    <TableCell sx={{ whiteSpace: 'nowrap' }}>{formatDate(row.createdAt)}</TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </TableContainer>
+        )}
+
+        <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: 2, flexWrap: 'wrap', py: 2 }}>
+          <Typography variant="caption" color="text.secondary">
+            {totalCount} lead{totalCount === 1 ? '' : 's'} · page {page} of {totalPages}
+          </Typography>
+          {totalPages > 1 ? (
+            <Pagination count={totalPages} page={page} onChange={(_e, next) => setPage(next)} shape="rounded" size="small" />
+          ) : null}
+        </Box>
+      </Paper>
+
+      <LeadFiltersDrawer
+        open={filtersOpen}
+        title={filterTitle}
+        subtitle={filterSubtitle}
+        fields={filterFields}
+        value={filters}
+        ownerOptions={ownerOptions}
+        onClose={() => setFiltersOpen(false)}
+        onApply={applyFilters}
+      />
+
+      {selected ? (
+        <LeadModal lead={selected} open={Boolean(selected)} handleClose={() => setSelected(null)} />
+      ) : null}
+
+      {allowAdd ? <AddLeadDialog open={addOpen} onClose={() => setAddOpen(false)} /> : null}
+      {allowImport ? <ImportLeadsDialog open={importOpen} onClose={() => setImportOpen(false)} /> : null}
+    </>
+  );
+};
+
+export default MarketingLeadsPanel;

@@ -18,9 +18,10 @@ import { tokens } from '../../Theme/tokens';
 import {
   CRM_SOURCE_LABEL,
   SERVICE_LABEL,
+  STAGE_GROUPS,
+  STAGE_HINT,
   STAGE_LABEL,
   STAGE_OPTIONS,
-  TELECALLER_STAGE_LABEL,
   TEMPERATURE_LABEL,
   TEMPERATURE_OPTIONS,
   type KrisahStatus,
@@ -102,7 +103,7 @@ const FOLLOW_UP_OPTIONS: { value: LeadFilterValues['followUp']; label: string }[
 const neutralTone: ChipTone = { bg: tokens.overlayStrong, fg: tokens.text, dot: tokens.gold };
 
 function stageShortLabel(stage: string): string {
-  return TELECALLER_STAGE_LABEL[stage] || STAGE_LABEL[stage] || stage;
+  return STAGE_LABEL[stage] || stage;
 }
 
 function dayLabel(value: string): string {
@@ -135,7 +136,7 @@ export function describeLeadFilters(value: LeadFilterValues, ownerOptions: Owner
   if (value.crmSources.length) {
     lines.push(`Source: ${value.crmSources.map((s) => CRM_SOURCE_LABEL[s] || s).join(', ')}`);
   }
-  if (value.stages.length) lines.push(`Status: ${value.stages.map(stageShortLabel).join(', ')}`);
+  if (value.stages.length) lines.push(`Stage: ${value.stages.map(stageShortLabel).join(', ')}`);
   if (value.temperatures.length) {
     lines.push(`Heat: ${value.temperatures.map((t) => TEMPERATURE_LABEL[t] || t).join(', ')}`);
   }
@@ -341,17 +342,20 @@ function OptionChip({
   label,
   selected,
   tone,
+  title,
   onClick,
 }: {
   label: string;
   selected: boolean;
   tone?: ChipTone;
+  title?: string;
   onClick: () => void;
 }) {
   const t = tone || neutralTone;
   return (
     <Chip
       label={label}
+      title={title}
       clickable
       onClick={onClick}
       icon={
@@ -494,12 +498,34 @@ export function LeadFiltersDrawer({
         ) : null}
 
         {has('stage') ? (
-          <Section title="Status">
+          <Section title="Stage" hint="Tap a group to pick all its stages, or pick single stages below.">
+            <Box sx={{ display: 'flex', gap: 0.75, flexWrap: 'wrap', mb: 1.25 }}>
+              {STAGE_GROUPS.map((group) => {
+                const allOn = group.stages.every((s) => draft.stages.includes(s));
+                return (
+                  <OptionChip
+                    key={group.key}
+                    label={group.label}
+                    title={group.stages.map(stageShortLabel).join(', ')}
+                    tone={STAGE_TONE[group.stages[0]]}
+                    selected={allOn}
+                    onClick={() =>
+                      set({
+                        stages: allOn
+                          ? draft.stages.filter((s) => !group.stages.includes(s))
+                          : [...new Set([...draft.stages, ...group.stages])],
+                      })
+                    }
+                  />
+                );
+              })}
+            </Box>
             <Box sx={{ display: 'flex', gap: 0.75, flexWrap: 'wrap' }}>
               {STAGE_OPTIONS.map((o) => (
                 <OptionChip
                   key={o.value}
-                  label={stageShortLabel(o.value) === o.label ? o.label : `${stageShortLabel(o.value)} · ${o.label}`}
+                  label={o.label}
+                  title={STAGE_HINT[o.value]}
                   tone={STAGE_TONE[o.value]}
                   selected={draft.stages.includes(o.value)}
                   onClick={() => set({ stages: toggle(draft.stages, o.value) })}

@@ -204,8 +204,6 @@ const ImportLeadsDialog: React.FC<ImportLeadsDialogProps> = ({ open, onClose }) 
 
     setImporting(false);
     queryClient.invalidateQueries({ queryKey: ['leads'] });
-    queryClient.invalidateQueries({ queryKey: ['marketing-mandate-leads'] });
-
     const summary = `Imported ${totals.created}. Updated ${totals.updated}. Skipped duplicates ${totals.skippedDuplicate}. Invalid ${totals.skippedInvalid}.`;
     if (failedMessage) {
       if (completedBatches > 0) {

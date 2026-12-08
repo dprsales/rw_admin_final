@@ -902,10 +902,10 @@ const LeadModal: React.FC<LeadModalProps> = ({
                 )}
                 <Grid item xs={12} sm={6}>
                   <FormControl fullWidth size="small">
-                    <InputLabel id="lead-stage-label">Status</InputLabel>
+                    <InputLabel id="lead-stage-label">Stage</InputLabel>
                     <Select
                       labelId="lead-stage-label"
-                      label="Status"
+                      label="Stage"
                       value={stage}
                       onChange={(e) => setStage(e.target.value)}
                     >

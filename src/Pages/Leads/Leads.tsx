@@ -284,49 +284,64 @@ export const FORM_ANSWER_LABELS: Record<string, string> = {
   'When Are You Planning To Invest In Solving This Challenge?': 'Investment timeline',
 };
 
-/** Locked funnel — must match merchandising_backend LEAD_STAGES. */
+/**
+ * Locked funnel, must match merchandising_backend LEAD_STAGES / LEAD_STAGE_LABELS.
+ * One plain label per stage, same on every screen and export (8 Dec). Words follow common
+ * CRM defaults (HubSpot / Zoho / real-estate CRMs). Stored values never change.
+ */
 export const STAGE_OPTIONS = [
-  { value: 'new_lead', label: 'New Lead' },
-  { value: 'attempted_contact', label: 'Attempted Contact' },
+  { value: 'new_lead', label: 'New' },
+  { value: 'attempted_contact', label: 'Attempted contact' },
   { value: 'connected', label: 'Connected' },
   { value: 'qualified', label: 'Qualified' },
-  { value: 'site_visit_planned', label: 'Site Visit Planned' },
-  { value: 'site_visit_done', label: 'Site Visit Done' },
+  { value: 'site_visit_planned', label: 'Site visit scheduled' },
+  { value: 'site_visit_done', label: 'Site visit done' },
   { value: 'negotiation', label: 'Negotiation' },
-  { value: 'booking_token', label: 'Booking / Token' },
-  { value: 'won_booked', label: 'Won / Booked' },
+  { value: 'booking_token', label: 'Token received' },
+  { value: 'won_booked', label: 'Booked (Won)' },
   { value: 'lost', label: 'Lost' },
-  { value: 'nurture', label: 'Nurture' },
+  { value: 'nurture', label: 'Contact later' },
 ] as const;
 
 export const STAGE_LABEL: Record<string, string> = Object.fromEntries(
   STAGE_OPTIONS.map((o) => [o.value, o.label]),
 );
 
-/**
- * Interim telecaller words on top of mandate stages (same values underneath).
- * Heat (hot / warm / cold) stays on the temperature field.
- */
-export const TELECALLER_STAGE_LABEL: Record<string, string> = {
-  new_lead: 'Incoming',
-  attempted_contact: 'Pending',
-  connected: 'In process',
-  qualified: 'In process',
-  site_visit_planned: 'Visit planned',
-  site_visit_done: 'Visit done',
-  negotiation: 'In process',
-  booking_token: 'Closing',
-  won_booked: 'Closed won',
-  lost: 'Closed lost',
-  nurture: 'Cold hold',
+/** One-line meaning, shown on hover. */
+export const STAGE_HINT: Record<string, string> = {
+  new_lead: 'Just came in. Nobody has called yet.',
+  attempted_contact: 'Called or messaged. No reply yet.',
+  connected: 'Spoke to them at least once.',
+  qualified: 'Budget and need fit. Worth pursuing.',
+  site_visit_planned: 'Site visit date is fixed.',
+  site_visit_done: 'They have seen the site.',
+  negotiation: 'Discussing price or terms.',
+  booking_token: 'Token received. Booking in progress.',
+  won_booked: 'Sale closed.',
+  lost: 'Not buying. Reason recorded.',
+  nurture: 'Not now. Keep in touch.',
 };
 
-/** Desk label: telecaller word first, CRM stage in brackets. */
+/**
+ * Stage groups for filters and dashboard counts. "In process" is a group, never a stage label.
+ */
+export const STAGE_GROUPS: { key: string; label: string; stages: string[] }[] = [
+  { key: 'new', label: 'New', stages: ['new_lead'] },
+  {
+    key: 'in_process',
+    label: 'In process',
+    stages: ['attempted_contact', 'connected', 'qualified', 'negotiation'],
+  },
+  { key: 'site_visit', label: 'Site visit', stages: ['site_visit_planned', 'site_visit_done'] },
+  { key: 'closing', label: 'Closing', stages: ['booking_token'] },
+  { key: 'closed', label: 'Closed', stages: ['won_booked', 'lost'] },
+  { key: 'later', label: 'Contact later', stages: ['nurture'] },
+];
+
+/** The one label for a stage (kept as a function so older callers keep working). */
 export function stageDeskLabel(stage?: string): string {
   if (!stage) return '-';
-  const desk = TELECALLER_STAGE_LABEL[stage];
-  const crm = STAGE_LABEL[stage] || stage;
-  return desk ? `${desk} (${crm})` : crm;
+  return STAGE_LABEL[stage] || stage;
 }
 
 /** Locked temperatures — separate from stage. */
@@ -1214,7 +1229,7 @@ const AllLeads: React.FC = () => {
                 'Email',
                 'Source',
                 'Campaign',
-                'Status',
+                'Stage',
                 'Heat',
                 canFilterOwners ? 'Assign to' : 'Owner',
                 'Project',
