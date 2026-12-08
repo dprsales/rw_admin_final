@@ -1,4 +1,5 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import {
   Autocomplete,
   Box, TextField, InputAdornment, Paper, Table,
@@ -20,6 +21,7 @@ import {
   assignLeadOwner,
   deleteLead,
   getAssignableLeadOwners,
+  getLeadDetails,
   getLeads,
   releaseLeadCall,
   sendLeadCall,
@@ -841,9 +843,34 @@ const AllLeads: React.FC = () => {
     setOpenModal(true);
   };
 
+  /** Team emails link here as /leads?lead=<id>: open that lead's side panel once. */
+  const [searchParams, setSearchParams] = useSearchParams();
+  const linkedLeadId = searchParams.get('lead');
+  useEffect(() => {
+    if (!linkedLeadId) return;
+    let cancelled = false;
+    getLeadDetails(linkedLeadId)
+      .then((res) => {
+        if (cancelled || !res?.data?._id) return;
+        setSelectedLead(res.data as Lead);
+        setOpenModal(true);
+      })
+      .catch(() => {
+        if (!cancelled) toast.error('That lead could not be opened. It may be deleted or outside your book.');
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [linkedLeadId]);
+
   const handleModalClose = () => {
     setOpenModal(false);
     setSelectedLead(null);
+    if (linkedLeadId) {
+      const next = new URLSearchParams(searchParams);
+      next.delete('lead');
+      setSearchParams(next, { replace: true });
+    }
   };
 
   const handleChangePage = (event: React.ChangeEvent<unknown>, newPage: number) => {

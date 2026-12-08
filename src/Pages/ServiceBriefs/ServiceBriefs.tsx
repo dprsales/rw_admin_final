@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { Box, Tab, Tabs } from '@mui/material';
+import { useSearchParams } from 'react-router-dom';
 import PageHeader from '../../Components/PageHeader';
 import BrandConsultingEnquiriesPanel from './BrandConsultingEnquiriesPanel';
 import SocialMediaEnquiriesPanel from './SocialMediaEnquiriesPanel';
@@ -9,9 +10,15 @@ import MandateLeadsPanel from './MandateLeadsPanel';
 import ContactLeadsPanel from './ContactLeadsPanel';
 
 type BriefTab = 'brand' | 'social' | 'hh' | 'mandate' | 'contact' | 'checklist';
+const BRIEF_TABS: BriefTab[] = ['brand', 'social', 'hh', 'mandate', 'contact', 'checklist'];
 
 const ServiceBriefs: React.FC = () => {
-  const [tab, setTab] = useState<BriefTab>('brand');
+  const [searchParams] = useSearchParams();
+  /** Team emails link here as /service-briefs?tab=brand|social|contact... */
+  const [tab, setTab] = useState<BriefTab>(() => {
+    const wanted = searchParams.get('tab') as BriefTab | null;
+    return wanted && BRIEF_TABS.includes(wanted) ? wanted : 'brand';
+  });
 
   return (
     <Box sx={{ p: { xs: 1, sm: 2 } }}>
