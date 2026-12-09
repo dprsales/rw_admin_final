@@ -22,7 +22,7 @@ import {
 } from './crmLeadRows';
 import { isPhoneQuery, phoneNeedle } from './crmLeadSearch';
 
-type FilterKey = 'all' | 'mine' | 'today' | 'overdue' | 'hot' | 'warm' | 'cold' | 'none';
+type FilterKey = 'all' | 'mine' | 'today' | 'overdue' | 'hot' | 'warm' | 'cold' | 'dead' | 'none';
 
 const FILTERS: { key: FilterKey; label: string }[] = [
   { key: 'all', label: 'All' },
@@ -32,6 +32,7 @@ const FILTERS: { key: FilterKey; label: string }[] = [
   { key: 'hot', label: 'Hot' },
   { key: 'warm', label: 'Warm' },
   { key: 'cold', label: 'Cold' },
+  { key: 'dead', label: 'Dead' },
   { key: 'none', label: 'No follow-up' },
 ];
 
@@ -56,6 +57,7 @@ function leadFilterParams(filter: FilterKey): GetLeadsParams {
     case 'hot':
     case 'warm':
     case 'cold':
+    case 'dead':
       return { temperature: filter };
     default:
       return {};

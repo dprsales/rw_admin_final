@@ -283,6 +283,9 @@ const ActivityRow: React.FC<{ item: ActivityItem; divider: boolean }> = ({ item,
 };
 
 /* ── main dashboard ─────────────────────────────────────────── */
+/** Cards hidden for now. Remove a label from this list to show it again. */
+const HIDDEN_KPIS: string[] = ['Collected'];
+
 const MasterData: React.FC = () => {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -482,7 +485,7 @@ const MasterData: React.FC = () => {
 
       {/* KPI grid */}
       <Box sx={{ display: 'grid', gap: 1.75, gridTemplateColumns: { xs: 'repeat(2, 1fr)', md: 'repeat(4, 1fr)' }, mb: 2 }}>
-        {kpis.map((kpi) => <KpiCard key={kpi.label} {...kpi} />)}
+        {kpis.filter((kpi) => !HIDDEN_KPIS.includes(kpi.label)).map((kpi) => <KpiCard key={kpi.label} {...kpi} />)}
       </Box>
 
       {/* traffic + queue */}

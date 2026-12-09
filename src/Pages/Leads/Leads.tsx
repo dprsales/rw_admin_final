@@ -352,6 +352,7 @@ export const TEMPERATURE_OPTIONS = [
   { value: 'hot', label: 'Hot' },
   { value: 'warm', label: 'Warm' },
   { value: 'cold', label: 'Cold' },
+  { value: 'dead', label: 'Dead' },
 ] as const;
 
 export const TEMPERATURE_LABEL: Record<string, string> = Object.fromEntries(

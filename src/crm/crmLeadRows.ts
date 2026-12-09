@@ -5,7 +5,7 @@ import {
   TEMPERATURE_LABEL,
 } from '../Pages/Leads/Leads';
 
-export type CrmTemp = 'hot' | 'warm' | 'cold';
+export type CrmTemp = 'hot' | 'warm' | 'cold' | 'dead';
 
 export type CrmLeadRow = {
   id: string;
@@ -41,7 +41,7 @@ type ApiLead = {
 
 function asTemp(value?: string): CrmTemp | null {
   const t = String(value || '').toLowerCase().trim();
-  if (t === 'hot' || t === 'warm' || t === 'cold') return t;
+  if (t === 'hot' || t === 'warm' || t === 'cold' || t === 'dead') return t;
   return null;
 }
 

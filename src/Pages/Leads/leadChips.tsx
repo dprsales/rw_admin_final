@@ -3,6 +3,7 @@ import { Box, Chip, Typography } from '@mui/material';
 import LocalFireDepartmentOutlinedIcon from '@mui/icons-material/LocalFireDepartmentOutlined';
 import WbSunnyOutlinedIcon from '@mui/icons-material/WbSunnyOutlined';
 import AcUnitOutlinedIcon from '@mui/icons-material/AcUnitOutlined';
+import BlockOutlinedIcon from '@mui/icons-material/BlockOutlined';
 import { tokens } from '../../Theme/tokens';
 import {
   CRM_SOURCE_LABEL,
@@ -48,6 +49,7 @@ export const TEMPERATURE_TONE: Record<string, ChipTone> = {
   hot: red,
   warm: amber,
   cold: blue,
+  dead: grey,
 };
 
 export const CRM_SOURCE_TONE: Record<string, ChipTone> = {
@@ -67,6 +69,7 @@ const TEMPERATURE_ICON: Record<string, React.ElementType> = {
   hot: LocalFireDepartmentOutlinedIcon,
   warm: WbSunnyOutlinedIcon,
   cold: AcUnitOutlinedIcon,
+  dead: BlockOutlinedIcon,
 };
 
 const chipBaseSx = {

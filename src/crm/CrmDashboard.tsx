@@ -88,6 +88,7 @@ const CrmDashboard: React.FC = () => {
       { name: 'Hot', value: rows.filter((row) => row.temperature === 'hot').length, color: '#f04438' },
       { name: 'Warm', value: rows.filter((row) => row.temperature === 'warm').length, color: '#f5a524' },
       { name: 'Cold', value: rows.filter((row) => row.temperature === 'cold').length, color: '#3b82f6' },
+      { name: 'Dead', value: rows.filter((row) => row.temperature === 'dead').length, color: '#6b7280' },
     ],
     [rows],
   );
