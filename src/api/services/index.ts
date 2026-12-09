@@ -579,10 +579,12 @@ export const setUserAccess = (userId: string, enabled: boolean) => {
   return http.patch(`/users/${userId}/access`, { enabled });
 };
 
-/** Super admin: department + custom staff menu allowlist. */
+/** Super admin: name/phone, department + custom staff menu allowlist. */
 export const updateUserAccessProfile = (
   userId: string,
   data: {
+    name?: string;
+    phone?: string;
     department?: string;
     deskAccess?: string[];
     menuAccess?: string[];

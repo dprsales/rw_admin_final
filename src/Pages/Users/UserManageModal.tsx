@@ -96,6 +96,8 @@ const UserManageModal: React.FC<UserManageModalProps> = ({
   const canWrite = useCanWrite();
   const allowedRoles = useMemo(() => assignableRoles(actorRole), [actorRole]);
 
+  const [displayName, setDisplayName] = useState('');
+  const [phone, setPhone] = useState('');
   const [usertype, setUsertype] = useState<UserRole>('customer');
   const [department, setDepartment] = useState('');
   const [desks, setDesks] = useState<DeskAccess[]>([]);
@@ -105,9 +107,14 @@ const UserManageModal: React.FC<UserManageModalProps> = ({
   const [nextPassword, setNextPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const roleDefaults = useMemo(() => roleDefaultRoutes(usertype), [usertype]);
+  const phoneDigits = phone.replace(/\D/g, '').slice(-10);
+  const phoneInvalid = phone.length > 0 && !/^[6-9][0-9]{9}$/.test(phoneDigits);
+  const nameInvalid = displayName.trim().length > 0 && displayName.trim().length < 2;
 
   useEffect(() => {
     if (!open || !user) return;
+    setDisplayName(user.name || '');
+    setPhone(user.phone || '');
     setUsertype(user.usertype);
     setDepartment(user.department || defaultDepartmentForRole(user.usertype) || '');
     const hasCustom = Array.isArray(user.menuAccess);
@@ -139,7 +146,14 @@ const UserManageModal: React.FC<UserManageModalProps> = ({
     mutationFn: async () => {
       if (!user) throw new Error('No user');
       if (!desks.length) throw new Error('Pick at least one desk');
+      const nextName = displayName.trim();
+      if (nextName.length < 2) throw new Error('Enter a name (at least 2 characters)');
+      if (!/^[6-9][0-9]{9}$/.test(phoneDigits)) {
+        throw new Error('Enter a valid 10-digit Indian mobile number');
+      }
       return updateUserAccessProfile(user._id, {
+        name: nextName,
+        phone: phoneDigits,
         usertype: usertype !== user.usertype ? usertype : undefined,
         department: department || undefined,
         deskAccess: desks,
@@ -389,13 +403,45 @@ const UserManageModal: React.FC<UserManageModalProps> = ({
       <DialogContent>
         <Stack spacing={2.5} sx={{ mt: 1 }}>
           <Box>
-            <Typography variant="h6" sx={{ fontWeight: 700, lineHeight: 1.3 }}>
-              {user.name || user.email}
+            <Typography variant="subtitle2" sx={{ fontWeight: 700, mb: 1 }}>
+              Profile
             </Typography>
-            <Typography variant="body2" color="text.secondary">
-              {user.email}
-              {user.phone ? ` · ${user.phone}` : ''}
-            </Typography>
+            <Grid container spacing={2}>
+              <Grid item xs={12} sm={6}>
+                <TextField
+                  size="small"
+                  fullWidth
+                  label="Name"
+                  value={displayName}
+                  onChange={(e) => setDisplayName(e.target.value)}
+                  disabled={!canWrite}
+                  error={nameInvalid}
+                  helperText={nameInvalid ? 'At least 2 characters' : undefined}
+                />
+              </Grid>
+              <Grid item xs={12} sm={6}>
+                <TextField
+                  size="small"
+                  fullWidth
+                  label="Mobile"
+                  value={phone}
+                  onChange={(e) => setPhone(e.target.value)}
+                  disabled={!canWrite}
+                  error={phoneInvalid}
+                  helperText={
+                    phoneInvalid
+                      ? '10-digit Indian mobile (starts with 6-9)'
+                      : 'Login email stays the same'
+                  }
+                  inputProps={{ inputMode: 'tel', maxLength: 14 }}
+                />
+              </Grid>
+              <Grid item xs={12}>
+                <Typography variant="body2" color="text.secondary">
+                  Email: {user.email}
+                </Typography>
+              </Grid>
+            </Grid>
           </Box>
 
           <Alert severity="info" sx={{ py: 0.75 }}>
@@ -703,6 +749,10 @@ const UserManageModal: React.FC<UserManageModalProps> = ({
             disabled={
               saveMutation.isPending ||
               !desks.length ||
+              nameInvalid ||
+              phoneInvalid ||
+              displayName.trim().length < 2 ||
+              !/^[6-9][0-9]{9}$/.test(phoneDigits) ||
               (useCustomMenus && menus.length === 0)
             }
             sx={{
