@@ -426,7 +426,7 @@ const MasterData: React.FC = () => {
 
   const kpis = [
     { icon: FolderOpenRounded, label: 'Projects', value: projectCount, note: 'live projects', tone: GOLD, route: '/projects', loading: projectsQ.isPending },
-    { icon: VisibilityRounded, label: 'Visitors today', value: num(visits.today), note: 'site traffic', tone: GOLD_DARK, route: '/dashboard', loading: visitsQ.isPending },
+    { icon: VisibilityRounded, label: 'Unique browsers today', value: num(visits.today), note: `${num(visits.unique7Days)} this week · ${num(visits.unique30Days)} in 30 days`, tone: GOLD_DARK, route: '/dashboard', loading: visitsQ.isPending },
     { icon: PersonSearchRounded, label: 'Open leads', value: openLeads, note: `${leadRows.length} in view`, tone: GOLD_SOFT, route: '/leads', loading: leadsQ.isPending },
     { icon: DescriptionRounded, label: 'Careers', value: applications.length, note: 'career resumes', tone: tokens.goldDark, route: '/applications', loading: applicationsQ.isPending },
     { icon: PaymentsRounded, label: 'Collected', value: money(collected), note: 'paid payments', tone: tokens.successText, route: '/payments', loading: paymentsQ.isPending },
@@ -487,7 +487,7 @@ const MasterData: React.FC = () => {
 
       {/* traffic + queue */}
       <Box sx={{ display: 'grid', gap: 2, gridTemplateColumns: { xs: '1fr', lg: 'minmax(0, 2fr) minmax(0, 1fr)' }, mb: 2 }}>
-        <Panel title="Visitor trend" subtitle="Website traffic · last 7 days" minHeight={286}>
+        <Panel title="Visitor trend" subtitle="Unique browsers per day · live site, India time · last 7 days" minHeight={286}>
           {visitsQ.isPending ? <Skeleton variant="rounded" height={210} sx={{ bgcolor: tokens.overlay }} />
             : visitorData.length === 0 ? <Empty label="No visitor data yet" />
               : (
@@ -503,8 +503,8 @@ const MasterData: React.FC = () => {
                       <CartesianGrid stroke={tokens.border} vertical={false} />
                       <XAxis dataKey="name" {...axisProps} />
                       <YAxis allowDecimals={false} {...axisProps} width={34} />
-                      <ChartTipBox content={<ChartTip unit=" visits" />} cursor={{ stroke: GOLD, strokeDasharray: '3 3' }} />
-                      <Area type="monotone" dataKey="visits" name="Visits" stroke={GOLD_DARK} strokeWidth={2} fill="url(#visitFill)" activeDot={{ r: 5, fill: GOLD, stroke: CARD, strokeWidth: 2 }} />
+                      <ChartTipBox content={<ChartTip unit=" browsers" />} cursor={{ stroke: GOLD, strokeDasharray: '3 3' }} />
+                      <Area type="monotone" dataKey="visits" name="Unique browsers" stroke={GOLD_DARK} strokeWidth={2} fill="url(#visitFill)" activeDot={{ r: 5, fill: GOLD, stroke: CARD, strokeWidth: 2 }} />
                     </AreaChart>
                   </ResponsiveContainer>
                 </Box>
