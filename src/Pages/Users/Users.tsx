@@ -95,6 +95,8 @@ const ROLE_COLORS: Record<UserRole, 'default' | 'primary' | 'info' | 'warning' |
   super_admin: 'error',
   admin: 'warning',
   ceo: 'secondary',
+  director_ops: 'warning',
+  director_sales: 'success',
   hr: 'info',
   account: 'primary',
   finance: 'secondary',

@@ -428,7 +428,7 @@ const MasterData: React.FC = () => {
     { icon: FolderOpenRounded, label: 'Projects', value: projectCount, note: 'live projects', tone: GOLD, route: '/projects', loading: projectsQ.isPending },
     { icon: VisibilityRounded, label: 'Visitors today', value: num(visits.today), note: 'site traffic', tone: GOLD_DARK, route: '/dashboard', loading: visitsQ.isPending },
     { icon: PersonSearchRounded, label: 'Open leads', value: openLeads, note: `${leadRows.length} in view`, tone: GOLD_SOFT, route: '/leads', loading: leadsQ.isPending },
-    { icon: DescriptionRounded, label: 'Applications', value: applications.length, note: 'career resumes', tone: tokens.goldDark, route: '/applications', loading: applicationsQ.isPending },
+    { icon: DescriptionRounded, label: 'Careers', value: applications.length, note: 'career resumes', tone: tokens.goldDark, route: '/applications', loading: applicationsQ.isPending },
     { icon: PaymentsRounded, label: 'Collected', value: money(collected), note: 'paid payments', tone: tokens.successText, route: '/payments', loading: paymentsQ.isPending },
     { icon: FactCheckRounded, label: 'Approval queue', value: queueTotal, note: 'needs a look', tone: tokens.warningText, route: '/listings', loading: listingsQ.isPending || partnersQ.isPending || vendorAppsQ.isPending },
     { icon: BadgeRounded, label: 'Employees', value: employees.length, note: `${onboarding} onboarding`, tone: GOLD, route: '/employees', loading: employeesQ.isPending },
@@ -645,7 +645,7 @@ const MasterData: React.FC = () => {
           <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' }, gap: 1 }}>
             {[
               { label: 'Leads', route: '/leads', icon: PersonSearchRounded },
-              { label: 'Applications', route: '/applications', icon: DescriptionRounded },
+              { label: 'Careers', route: '/applications', icon: DescriptionRounded },
               { label: 'Payments', route: '/payments', icon: PaymentsRounded },
               { label: 'Listings', route: '/listings', icon: FolderOpenRounded },
               { label: 'Employees', route: '/employees', icon: BadgeRounded },

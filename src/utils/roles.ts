@@ -10,6 +10,8 @@ export const USER_ROLES = [
   'super_admin',
   'admin',
   'ceo',
+  'director_ops',
+  'director_sales',
   'hr',
   'account',
   'finance',
@@ -30,8 +32,13 @@ const LADDER_RANK = {
 
 const DEPARTMENT_ROLES = ['hr', 'account', 'finance', 'sales', 'marketing'] as const;
 
-/** Leadership view seat: small menu, not full admin privilege. */
-const VIEW_ROLES = ['ceo'] as const;
+/** Leadership seats: not full admin. Directors inherit their domain APIs in the backend. */
+const LEADERSHIP_ROLES = ['ceo', 'director_ops', 'director_sales'] as const;
+
+const LEADERSHIP_ALSO_SATISFIES: Partial<Record<UserRole, readonly UserRole[]>> = {
+  director_ops: ['hr', 'ceo'],
+  director_sales: ['sales', 'ceo'],
+};
 
 type LadderRole = keyof typeof LADDER_RANK;
 
@@ -43,8 +50,8 @@ function isDepartmentRole(role: string): boolean {
   return (DEPARTMENT_ROLES as readonly string[]).includes(role);
 }
 
-function isViewRole(role: string): boolean {
-  return (VIEW_ROLES as readonly string[]).includes(role);
+function isLeadershipRole(role: string): boolean {
+  return (LEADERSHIP_ROLES as readonly string[]).includes(role);
 }
 
 /** True when `actualRole` holds at least the privilege of `requiredRole`. Unknown roles fail closed. */
@@ -63,15 +70,16 @@ export function roleSatisfies(actualRole: unknown, requiredRole: unknown): boole
     if (isLadderRole(requiredRole)) {
       return LADDER_RANK[actualRole] >= LADDER_RANK[requiredRole];
     }
-    return isDepartmentRole(requiredRole) || isViewRole(requiredRole);
+    return isDepartmentRole(requiredRole) || isLeadershipRole(requiredRole);
   }
 
   if (isDepartmentRole(actualRole)) {
     return isLadderRole(requiredRole) && LADDER_RANK[requiredRole] <= LADDER_RANK.employee;
   }
 
-  if (isViewRole(actualRole)) {
-    return false;
+  if (isLeadershipRole(actualRole)) {
+    const also = LEADERSHIP_ALSO_SATISFIES[actualRole as UserRole] || [];
+    return also.includes(requiredRole as UserRole);
   }
 
   if (isLadderRole(actualRole) && isLadderRole(requiredRole)) {
@@ -88,6 +96,8 @@ export const ROLE_LABELS: Record<UserRole, string> = {
   super_admin: 'Super admin',
   admin: 'Admin',
   ceo: 'CEO',
+  director_ops: 'Director of Ops',
+  director_sales: 'Director of Sales',
   hr: 'Human resources',
   account: 'Account',
   finance: 'Finance',
@@ -102,10 +112,27 @@ export const ROLE_LABELS: Record<UserRole, string> = {
  * user management, which stays with super admin. One person, one seat.
  * Super admin may override per person via `menuAccess` (cookie / login profile).
  * CEO: command pulse (dashboard + spend). Not Users / Integrations by default.
- * Custom menus may add more screens; those are view seats (API write stays blocked).
+ * Directors: leadership seats with domain screens (Both by default; custom menus OK).
  */
 const WORKSPACES: Partial<Record<UserRole, string[]>> = {
   ceo: ['/dashboard', '/money'],
+  director_ops: [
+    '/dashboard',
+    '/money',
+    '/projects',
+    '/employees',
+    '/applications',
+    '/listings',
+    '/vendors',
+    '/vendor-partners',
+  ],
+  director_sales: [
+    '/dashboard',
+    '/crm',
+    '/leads',
+    '/projects',
+    '/channel-partners',
+  ],
   hr: ['/applications', '/employees', '/vendors', '/vendor-partners'],
   account: ['/payments'],
   finance: ['/payments'],
@@ -167,7 +194,7 @@ export const STAFF_MENU_LABELS: Record<string, string> = {
   '/projects': 'Projects',
   '/leads': 'Leads (admin)',
   '/crm': 'Sales CRM desk',
-  '/applications': 'Applications',
+  '/applications': 'Careers',
   '/channel-partners': 'Channel partners',
   '/service-briefs': 'Branding & Marketing',
   '/vendors': 'Vendor list',
@@ -204,10 +231,11 @@ export const DEPARTMENT_LABELS: Record<UserDepartment, string> = {
 };
 
 export function defaultDepartmentForRole(role: unknown): UserDepartment | '' {
-  if (role === 'sales') return 'sales';
+  if (role === 'sales' || role === 'director_sales') return 'sales';
   if (role === 'marketing') return 'marketing';
   if (role === 'hr') return 'hr';
   if (role === 'account' || role === 'finance') return 'accounts';
+  if (role === 'director_ops') return 'operations';
   if (role === 'admin' || role === 'super_admin' || role === 'ceo') return 'leadership';
   if (role === 'employee') return 'operations';
   return '';
@@ -258,7 +286,15 @@ export function homeRoute(role: unknown, menuAccess?: string[] | null): string {
     if (routes?.includes('/dashboard')) return '/dashboard';
     if (routes?.includes('/money')) return '/money';
   }
-  if (typeof role === 'string' && role === 'sales' && routes?.includes('/crm')) {
+  if (typeof role === 'string' && role === 'director_ops') {
+    if (routes?.includes('/dashboard')) return '/dashboard';
+    if (routes?.includes('/employees')) return '/employees';
+  }
+  if (
+    typeof role === 'string' &&
+    (role === 'sales' || role === 'director_sales') &&
+    routes?.includes('/crm')
+  ) {
     return '/crm';
   }
   if (typeof role === 'string' && role === 'marketing' && routes?.includes('/service-briefs')) {
@@ -364,8 +400,10 @@ export type DeskAccess = (typeof DESK_ACCESS)[number];
 
 export function defaultDeskAccessForRole(role: unknown): DeskAccess[] {
   if (role === 'super_admin' || role === 'admin') return ['admin', 'crm'];
-  if (role === 'ceo') return ['admin'];
-  if (role === 'sales' || role === 'marketing') return ['admin', 'crm'];
+  if (role === 'ceo' || role === 'director_ops') return ['admin'];
+  if (role === 'sales' || role === 'director_sales' || role === 'marketing') {
+    return ['admin', 'crm'];
+  }
   if (role === 'hr' || role === 'account' || role === 'finance' || role === 'employee') {
     return ['admin'];
   }

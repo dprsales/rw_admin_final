@@ -106,7 +106,7 @@ const ApplicationDetail: React.FC = () => {
       <Box sx={{ p: { xs: 1, sm: 2 } }}>
         <PageHeader
           title="Application detail"
-          crumbs={[{ label: 'Applications', to: '/applications' }, { label: 'Detail' }]}
+          crumbs={[{ label: 'Careers', to: '/applications' }, { label: 'Detail' }]}
         />
         <Paper sx={{ borderRadius: 3 }}>
           <EmptyState
@@ -142,7 +142,7 @@ const ApplicationDetail: React.FC = () => {
         title={application.name || 'Candidate details'}
         description={application.jobTitle || 'General application'}
         crumbs={[
-          { label: 'Applications', to: '/applications' },
+          { label: 'Careers', to: '/applications' },
           { label: application.name || 'Detail' },
         ]}
         actions={

@@ -80,7 +80,7 @@ const Header: React.FC<HeaderProps> = ({
     '/dashboard': 'Dashboard',
     '/projects': 'Projects',
     '/leads': 'Leads',
-    '/applications': 'Applications',
+    '/applications': 'Careers',
     '/channel-partners': 'Channel Partners',
     '/service-briefs': 'Branding & Marketing',
     '/vendors': 'Vendor List',

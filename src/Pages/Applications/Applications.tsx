@@ -134,7 +134,7 @@ const Applications: React.FC = () => {
   if (isPending) {
     return (
       <Box sx={{ p: { xs: 1, sm: 2 } }}>
-        <PageHeader title="Career applications" description="Review candidates who have applied to join the team." crumbs={[{ label: 'Applications' }]} />
+        <PageHeader title="Careers" description="Review candidates who have applied to join the team." crumbs={[{ label: 'Careers' }]} />
         <Paper sx={{ borderRadius: 3, overflow: 'hidden' }}>
           <TableSkeleton rows={7} columns={6} />
         </Paper>
@@ -149,9 +149,9 @@ const Applications: React.FC = () => {
   return (
     <Box sx={{ p: { xs: 1, sm: 2 } }}>
       <PageHeader
-        title="Career applications"
+        title="Careers"
         description="Review candidates who have applied to join the team."
-        crumbs={[{ label: 'Applications' }]}
+        crumbs={[{ label: 'Careers' }]}
         actions={
           <Chip icon={<WorkOutline />} label={`${applications.length} total`} sx={{ bgcolor: tokens.goldSoft, color: tokens.goldText, fontWeight: 600 }} />
         }
