@@ -276,9 +276,64 @@ export function homeRoute(role: unknown, menuAccess?: string[] | null): string {
   return routes[0] ?? '/login';
 }
 
-/** CEO (and future view seats): screens may open, but edits stay with staff roles. */
-export function isViewOnlySeat(role: unknown): boolean {
-  return typeof role === 'string' && role === 'ceo';
+/** CEO with role defaults (no custom menus): view seat. Custom Write overrides this. */
+export function isViewOnlySeat(role: unknown, menuWriteAccess?: string[] | null): boolean {
+  if (typeof role !== 'string' || role !== 'ceo') return false;
+  if (Array.isArray(menuWriteAccess) && menuWriteAccess.length) return false;
+  return true;
+}
+
+/** Same cookie parse helper as menu_access. */
+export function menuWriteAccessFromCookie(raw: string | undefined | null): string[] | null {
+  if (!raw || raw === 'null' || raw === '') return null;
+  try {
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed.map(String) : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Can this seat mutate on `path`?
+ * Super admin: always. Custom menus: only if listed in menuWriteAccess.
+ * Legacy custom (menuAccess set, write list missing): staff write, CEO read.
+ * Role defaults: CEO read; others write.
+ */
+export function canWriteRoute(
+  role: unknown,
+  path: string,
+  menuAccess?: string[] | null,
+  menuWriteAccess?: string[] | null,
+): boolean {
+  if (roleSatisfies(role, 'super_admin')) return true;
+  const routes = allowedRoutes(role, menuAccess);
+  const matched =
+    routes === null
+      ? path
+      : routes.find((route) => path === route || path.startsWith(`${route}/`));
+  if (routes !== null && !matched) return false;
+  const menuKey = matched || (routes === null ? path.split('/').slice(0, 2).join('/') || path : '');
+
+  if (Array.isArray(menuAccess)) {
+    if (Array.isArray(menuWriteAccess)) {
+      return menuWriteAccess.some(
+        (route) => path === route || path.startsWith(`${route}/`) || menuKey === route,
+      );
+    }
+    return role !== 'ceo';
+  }
+
+  return role !== 'ceo';
+}
+
+/** Default Write set when turning on custom menus for a seat. */
+export function defaultWriteRoutesForRole(role: unknown, menus: string[]): string[] {
+  if (role === 'ceo') return [];
+  if (roleSatisfies(role, 'super_admin') || roleSatisfies(role, 'admin')) {
+    return [...menus];
+  }
+  return [...menus];
 }
 
 export function canOpenRoute(

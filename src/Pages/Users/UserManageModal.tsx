@@ -16,6 +16,8 @@ import {
   InputAdornment,
   InputLabel,
   MenuItem,
+  Radio,
+  RadioGroup,
   Select,
   Stack,
   Switch,
@@ -41,6 +43,7 @@ import {
   USER_ROLES,
   defaultDepartmentForRole,
   defaultDeskAccessForRole,
+  defaultWriteRoutesForRole,
   roleDefaultRoutes,
   roleSatisfies,
   type DeskAccess,
@@ -60,6 +63,7 @@ export type ManageUser = {
   usertype: UserRole;
   department?: string | null;
   menuAccess?: string[] | null;
+  menuWriteAccess?: string[] | null;
   deskAccess?: string[] | null;
   accessEnabled?: boolean;
 };
@@ -95,6 +99,7 @@ const UserManageModal: React.FC<UserManageModalProps> = ({
   const [desks, setDesks] = useState<DeskAccess[]>([]);
   const [useCustomMenus, setUseCustomMenus] = useState(false);
   const [menus, setMenus] = useState<string[]>([]);
+  const [writeMenus, setWriteMenus] = useState<string[]>([]);
   const [nextPassword, setNextPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const roleDefaults = useMemo(() => roleDefaultRoutes(usertype), [usertype]);
@@ -104,8 +109,21 @@ const UserManageModal: React.FC<UserManageModalProps> = ({
     setUsertype(user.usertype);
     setDepartment(user.department || defaultDepartmentForRole(user.usertype) || '');
     const hasCustom = Array.isArray(user.menuAccess);
+    const openMenus = hasCustom
+      ? [...user.menuAccess!]
+      : [...(roleDefaultRoutes(user.usertype) ?? [])];
     setUseCustomMenus(hasCustom);
-    setMenus(hasCustom ? [...user.menuAccess!] : [...(roleDefaultRoutes(user.usertype) ?? [])]);
+    setMenus(openMenus);
+    if (hasCustom) {
+      const writes = Array.isArray(user.menuWriteAccess)
+        ? user.menuWriteAccess.filter((r) => openMenus.includes(r))
+        : user.usertype === 'ceo'
+          ? []
+          : [...openMenus];
+      setWriteMenus(writes);
+    } else {
+      setWriteMenus(defaultWriteRoutesForRole(user.usertype, openMenus));
+    }
     setDesks(
       Array.isArray(user.deskAccess) && user.deskAccess.length
         ? (user.deskAccess.filter((d) => d === 'admin' || d === 'crm') as DeskAccess[])
@@ -124,7 +142,10 @@ const UserManageModal: React.FC<UserManageModalProps> = ({
         department: department || undefined,
         deskAccess: desks,
         ...(useCustomMenus
-          ? { menuAccess: menus }
+          ? {
+              menuAccess: menus,
+              menuWriteAccess: writeMenus.filter((r) => menus.includes(r)),
+            }
           : { useRoleDefaults: true }),
       });
     },
@@ -180,17 +201,41 @@ const UserManageModal: React.FC<UserManageModalProps> = ({
   };
 
   const toggleMenu = (route: string) => {
-    setMenus((current) =>
-      current.includes(route)
-        ? current.filter((r) => r !== route)
-        : [...current, route],
-    );
+    setMenus((current) => {
+      if (current.includes(route)) {
+        setWriteMenus((writes) => writes.filter((r) => r !== route));
+        return current.filter((r) => r !== route);
+      }
+      if (usertype !== 'ceo') {
+        setWriteMenus((writes) =>
+          writes.includes(route) ? writes : [...writes, route],
+        );
+      }
+      return [...current, route];
+    });
+  };
+
+  const setMenuLevel = (route: string, level: 'read' | 'write') => {
+    if (!menus.includes(route)) return;
+    setWriteMenus((current) => {
+      if (level === 'write') {
+        return current.includes(route) ? current : [...current, route];
+      }
+      return current.filter((r) => r !== route);
+    });
   };
 
   const setGroupMenus = (group: string[], selected: boolean) => {
     setMenus((current) => {
       const without = current.filter((r) => !group.includes(r));
-      return selected ? [...without, ...group] : without;
+      const next = selected ? [...without, ...group] : without;
+      setWriteMenus((writes) => {
+        const cleared = writes.filter((r) => !group.includes(r));
+        if (!selected) return cleared;
+        if (usertype === 'ceo') return cleared;
+        return [...cleared, ...group];
+      });
+      return next;
     });
   };
 
@@ -201,10 +246,16 @@ const UserManageModal: React.FC<UserManageModalProps> = ({
       const without = current.filter((r) => !group.includes(r));
       return [...without, ...fromRole];
     });
+    setWriteMenus((current) => {
+      const without = current.filter((r) => !group.includes(r));
+      if (usertype === 'ceo') return without;
+      return [...without, ...fromRole];
+    });
   };
 
   const renderMenuGroup = (title: string, blurb: string, group: string[]) => {
     const selectedCount = group.filter((r) => menus.includes(r)).length;
+    const writeCount = group.filter((r) => writeMenus.includes(r)).length;
     return (
       <Box
         sx={{
@@ -227,7 +278,7 @@ const UserManageModal: React.FC<UserManageModalProps> = ({
             </Typography>
             <Typography variant="caption" color="text.secondary">
               {blurb}
-              {` · ${selectedCount}/${group.length} selected`}
+              {` · ${selectedCount}/${group.length} open · ${writeCount} write`}
             </Typography>
           </Box>
           <Stack direction="row" spacing={0.5} flexWrap="wrap" useFlexGap>
@@ -242,26 +293,60 @@ const UserManageModal: React.FC<UserManageModalProps> = ({
             </Button>
           </Stack>
         </Stack>
-        <Grid container spacing={0.5}>
-          {group.map((route) => (
-            <Grid item xs={12} sm={6} md={4} key={route}>
-              <FormControlLabel
-                control={
-                  <Checkbox
-                    size="small"
-                    checked={menus.includes(route)}
-                    onChange={() => toggleMenu(route)}
-                  />
-                }
-                label={
-                  <Typography variant="body2">
-                    {STAFF_MENU_LABELS[route] || route}
-                  </Typography>
-                }
-              />
-            </Grid>
-          ))}
-        </Grid>
+        <Stack spacing={1}>
+          {group.map((route) => {
+            const on = menus.includes(route);
+            const level = writeMenus.includes(route) ? 'write' : 'read';
+            return (
+              <Box
+                key={route}
+                sx={{
+                  display: 'grid',
+                  gridTemplateColumns: { xs: '1fr', sm: '1fr auto' },
+                  gap: 1,
+                  alignItems: 'center',
+                  py: 0.5,
+                  borderBottom: `1px solid ${tokens.border}`,
+                }}
+              >
+                <FormControlLabel
+                  control={
+                    <Checkbox
+                      size="small"
+                      checked={on}
+                      onChange={() => toggleMenu(route)}
+                    />
+                  }
+                  label={
+                    <Typography variant="body2">
+                      {STAFF_MENU_LABELS[route] || route}
+                    </Typography>
+                  }
+                />
+                {on ? (
+                  <RadioGroup
+                    row
+                    value={level}
+                    onChange={(e) =>
+                      setMenuLevel(route, e.target.value as 'read' | 'write')
+                    }
+                  >
+                    <FormControlLabel
+                      value="read"
+                      control={<Radio size="small" />}
+                      label={<Typography variant="caption">Read</Typography>}
+                    />
+                    <FormControlLabel
+                      value="write"
+                      control={<Radio size="small" />}
+                      label={<Typography variant="caption">Write</Typography>}
+                    />
+                  </RadioGroup>
+                ) : null}
+              </Box>
+            );
+          })}
+        </Stack>
       </Box>
     );
   };
@@ -306,7 +391,9 @@ const UserManageModal: React.FC<UserManageModalProps> = ({
                       setUsertype(next);
                       setDepartment(defaultDepartmentForRole(next) || department);
                       if (!useCustomMenus) {
-                        setMenus([...(roleDefaultRoutes(next) ?? [])]);
+                        const open = [...(roleDefaultRoutes(next) ?? [])];
+                        setMenus(open);
+                        setWriteMenus(defaultWriteRoutesForRole(next, open));
                       }
                       setDesks(defaultDeskAccessForRole(next));
                     }}
@@ -380,9 +467,9 @@ const UserManageModal: React.FC<UserManageModalProps> = ({
               Screen menus
             </Typography>
             <Typography variant="caption" color="text.secondary" display="block" sx={{ mb: 1 }}>
-              Role sets the starting list. Turn on custom to pick Admin and CRM screens
-              separately. Desk login above still controls which login they may open.
-              CEO screens are view only. After you save, they must sign out and sign in again.
+              Role sets the starting list. Turn on custom to pick screens and Read or Write
+              for each tab (CEO included). Desk login above still controls which login they
+              may open. After you save, they must sign out and sign in again.
             </Typography>
             <FormControlLabel
               control={
@@ -392,11 +479,12 @@ const UserManageModal: React.FC<UserManageModalProps> = ({
                     const on = e.target.checked;
                     setUseCustomMenus(on);
                     if (!on) {
-                      setMenus(
+                      const next =
                         roleDefaults === null
                           ? [...STAFF_MENU_ROUTES]
-                          : [...roleDefaults],
-                      );
+                          : [...roleDefaults];
+                      setMenus(next);
+                      setWriteMenus(defaultWriteRoutesForRole(usertype, next));
                     }
                   }}
                 />
@@ -407,9 +495,11 @@ const UserManageModal: React.FC<UserManageModalProps> = ({
               <Alert severity="info" sx={{ mt: 1, py: 0.5 }}>
                 Role defaults for {ROLE_LABELS[usertype]}
                 {roleDefaults === null
-                  ? ': all screens'
+                  ? ': all screens (Write)'
                   : roleDefaults.length
-                    ? `: ${roleDefaults.map((r) => STAFF_MENU_LABELS[r] || r).join(', ')}`
+                    ? `: ${roleDefaults.map((r) => STAFF_MENU_LABELS[r] || r).join(', ')}${
+                        usertype === 'ceo' ? ' (Read only)' : ' (Write)'
+                      }`
                     : ' (no staff menus)'}
               </Alert>
             ) : (
@@ -418,23 +508,34 @@ const UserManageModal: React.FC<UserManageModalProps> = ({
                   <Button
                     size="small"
                     variant="outlined"
-                    onClick={() =>
-                      setMenus(
+                    onClick={() => {
+                      const next =
                         roleDefaults === null
                           ? [...STAFF_MENU_ROUTES]
-                          : [...roleDefaults],
-                      )
-                    }
+                          : [...roleDefaults];
+                      setMenus(next);
+                      setWriteMenus(defaultWriteRoutesForRole(usertype, next));
+                    }}
                   >
                     Load full role defaults
                   </Button>
                   <Button
                     size="small"
-                    onClick={() => setMenus([...STAFF_MENU_ROUTES])}
+                    onClick={() => {
+                      const next = [...STAFF_MENU_ROUTES];
+                      setMenus(next);
+                      setWriteMenus(defaultWriteRoutesForRole(usertype, next));
+                    }}
                   >
                     Select every screen
                   </Button>
-                  <Button size="small" onClick={() => setMenus([])}>
+                  <Button
+                    size="small"
+                    onClick={() => {
+                      setMenus([]);
+                      setWriteMenus([]);
+                    }}
+                  >
                     Clear all
                   </Button>
                 </Stack>

@@ -73,6 +73,7 @@ export interface AdminUser {
   usertype: UserRole;
   department?: string | null;
   menuAccess?: string[] | null;
+  menuWriteAccess?: string[] | null;
   deskAccess?: string[] | null;
   accessEnabled?: boolean;
   createdAt?: string;
@@ -563,7 +564,12 @@ const Users: React.FC = () => {
                           {Array.isArray(user.menuAccess) && (
                             <Chip
                               size="small"
-                              label="Custom menus"
+                              label={
+                                Array.isArray(user.menuWriteAccess) &&
+                                user.menuWriteAccess.length
+                                  ? `Custom · ${user.menuWriteAccess.length} write`
+                                  : 'Custom · read'
+                              }
                               sx={{ height: 20, fontSize: 10 }}
                             />
                           )}

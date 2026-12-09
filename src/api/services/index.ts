@@ -586,6 +586,7 @@ export const updateUserAccessProfile = (
     department?: string;
     deskAccess?: string[];
     menuAccess?: string[];
+    menuWriteAccess?: string[];
     useRoleDefaults?: boolean;
     usertype?: string;
   },

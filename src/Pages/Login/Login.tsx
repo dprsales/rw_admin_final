@@ -69,6 +69,9 @@ const Login: React.FC = () => {
         const menuAccess = Array.isArray(user_profile.menuAccess)
           ? user_profile.menuAccess.map(String)
           : null;
+        const menuWriteAccess = Array.isArray(user_profile.menuWriteAccess)
+          ? user_profile.menuWriteAccess.map(String)
+          : null;
         const deskAccess = Array.isArray(user_profile.deskAccess)
           ? user_profile.deskAccess.map(String)
           : null;
@@ -87,6 +90,10 @@ const Login: React.FC = () => {
         Cookies.set(
           "menu_access",
           menuAccess ? JSON.stringify(menuAccess) : "",
+        );
+        Cookies.set(
+          "menu_write_access",
+          menuWriteAccess ? JSON.stringify(menuWriteAccess) : "",
         );
         Cookies.set(
           "desk_access",
@@ -113,6 +120,7 @@ const Login: React.FC = () => {
               "user_name",
               "crm_role",
               "menu_access",
+              "menu_write_access",
               "desk_access",
               "user_department",
               "rw_service",
@@ -141,6 +149,7 @@ const Login: React.FC = () => {
             "user_name",
             "crm_role",
             "menu_access",
+            "menu_write_access",
             "desk_access",
             "user_department",
             "rw_service",

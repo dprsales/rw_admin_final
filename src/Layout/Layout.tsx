@@ -1,12 +1,17 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Outlet, useLocation } from 'react-router-dom';
 import Header from './Admin/Header';
 import Tabs, { SIDEBAR_COLLAPSED, SIDEBAR_EXPANDED, TOPBAR_H } from './Admin/Tabs';
 import './Layout.css';
 import Cookies from 'js-cookie';
-import { useMediaQuery } from '@mui/material';
+import { Alert, useMediaQuery } from '@mui/material';
 import { useTheme } from '@mui/material/styles';
-import { canEnterApp } from '../utils/roles';
+import {
+  canEnterApp,
+  canWriteRoute,
+  menuAccessFromCookie,
+  menuWriteAccessFromCookie,
+} from '../utils/roles';
 import { tokens } from '../Theme/tokens';
 
 const COLLAPSE_KEY = 'rw_admin_sidebar_collapsed';
@@ -28,6 +33,8 @@ const Layout = () => {
   });
   const [mobileOpen, setMobileOpen] = useState(false);
   const userType = Cookies.get('user_type');
+  const menus = menuAccessFromCookie(Cookies.get('menu_access'));
+  const writeMenus = menuWriteAccessFromCookie(Cookies.get('menu_write_access'));
 
   useEffect(() => {
     const path = location.pathname.split('/')[1];
@@ -43,7 +50,12 @@ const Layout = () => {
     }
   }, [collapsed]);
 
-  if (!canEnterApp(userType)) {
+  const readOnlyHere = useMemo(
+    () => !canWriteRoute(userType, selectedTab, menus, writeMenus),
+    [userType, selectedTab, menus, writeMenus],
+  );
+
+  if (!canEnterApp(userType, menus)) {
     return (
       <div style={{ padding: 40, textAlign: 'center', color: tokens.dangerText }}>Access denied.</div>
     );
@@ -82,6 +94,12 @@ const Layout = () => {
           overflowY: 'auto',
         }}
       >
+        {readOnlyHere ? (
+          <Alert severity="info" sx={{ mx: 2, mt: 2, mb: 0 }}>
+            Read only on this screen. You can view data, not save or delete. A super admin can
+            grant Write in People and access.
+          </Alert>
+        ) : null}
         <Outlet />
       </div>
     </div>
