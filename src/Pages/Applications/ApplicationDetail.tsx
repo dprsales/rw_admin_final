@@ -16,6 +16,7 @@ import {
   MailOutline,
   OpenInNew,
   PhoneOutlined,
+  PrintOutlined,
   WorkOutline,
 } from '@mui/icons-material';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -32,6 +33,7 @@ import {
   getApplicationDetails,
 } from '../../api/services';
 import { WriteOnly } from '../../utils/menuWrite';
+import { printApplication } from './printApplication';
 import {
   Application,
   CHARACTER_PROMPTS,
@@ -153,6 +155,14 @@ const ApplicationDetail: React.FC = () => {
               sx={{ minHeight: 44 }}
             >
               Back to applications
+            </Button>
+            <Button
+              variant="outlined"
+              startIcon={<PrintOutlined />}
+              onClick={() => printApplication(application)}
+              sx={{ minHeight: 44 }}
+            >
+              Print
             </Button>
             {application.resumeUrl && (
               <Button
