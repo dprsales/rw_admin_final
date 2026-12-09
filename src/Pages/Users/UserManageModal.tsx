@@ -382,6 +382,7 @@ const UserManageModal: React.FC<UserManageModalProps> = ({
             <Typography variant="caption" color="text.secondary" display="block" sx={{ mb: 1 }}>
               Role sets the starting list. Turn on custom to pick Admin and CRM screens
               separately. Desk login above still controls which login they may open.
+              CEO screens are view only. After you save, they must sign out and sign in again.
             </Typography>
             <FormControlLabel
               control={

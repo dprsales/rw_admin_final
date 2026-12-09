@@ -101,10 +101,11 @@ export const ROLE_LABELS: Record<UserRole, string> = {
  * Screens each seat is allowed to open. Admin keeps the whole office except
  * user management, which stays with super admin. One person, one seat.
  * Super admin may override per person via `menuAccess` (cookie / login profile).
- * CEO: command pulse only (dashboard). Not Users, Projects, Integrations, etc.
+ * CEO: command pulse (dashboard + spend). Not Users / Integrations by default.
+ * Custom menus may add more screens; those are view seats (API write stays blocked).
  */
 const WORKSPACES: Partial<Record<UserRole, string[]>> = {
-  ceo: ['/money'],
+  ceo: ['/dashboard', '/money'],
   hr: ['/applications', '/employees', '/vendors', '/vendor-partners'],
   account: ['/payments'],
   finance: ['/payments'],
@@ -253,8 +254,9 @@ export const canEnterApp = (role: unknown, menuAccess?: string[] | null): boolea
 
 export function homeRoute(role: unknown, menuAccess?: string[] | null): string {
   const routes = allowedRoutes(role, menuAccess);
-  if (typeof role === 'string' && role === 'ceo' && routes?.includes('/money')) {
-    return '/money';
+  if (typeof role === 'string' && role === 'ceo') {
+    if (routes?.includes('/dashboard')) return '/dashboard';
+    if (routes?.includes('/money')) return '/money';
   }
   if (typeof role === 'string' && role === 'sales' && routes?.includes('/crm')) {
     return '/crm';
@@ -272,6 +274,11 @@ export function homeRoute(role: unknown, menuAccess?: string[] | null): string {
     return '/crm';
   }
   return routes[0] ?? '/login';
+}
+
+/** CEO (and future view seats): screens may open, but edits stay with staff roles. */
+export function isViewOnlySeat(role: unknown): boolean {
+  return typeof role === 'string' && role === 'ceo';
 }
 
 export function canOpenRoute(
