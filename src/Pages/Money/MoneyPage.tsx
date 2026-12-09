@@ -26,6 +26,7 @@ import AddRoundedIcon from '@mui/icons-material/AddRounded';
 import DeleteOutlineRoundedIcon from '@mui/icons-material/DeleteOutlineRounded';
 import EditRoundedIcon from '@mui/icons-material/EditRounded';
 import SavingsRoundedIcon from '@mui/icons-material/SavingsRounded';
+import { useCanWrite, WriteOnly } from '../../utils/menuWrite';
 import {
   Area,
   AreaChart,
@@ -145,6 +146,7 @@ const errorMessage = (error: any): string => {
 const MoneyPage: React.FC = () => {
   const year = String(new Date().getFullYear());
   const queryClient = useQueryClient();
+  const canWrite = useCanWrite();
   const [month, setMonth] = useState<string>('all');
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editing, setEditing] = useState<MoneyEntry | null>(null);
@@ -284,14 +286,16 @@ const MoneyPage: React.FC = () => {
         crumbs={[{ label: 'Spend' }]}
         homeTo="/money"
         actions={
-          <Button
-            variant="contained"
-            startIcon={<AddRoundedIcon />}
-            onClick={openCreate}
-            sx={{ textTransform: 'none', fontWeight: 700 }}
-          >
-            Add expense
-          </Button>
+          <WriteOnly>
+            <Button
+              variant="contained"
+              startIcon={<AddRoundedIcon />}
+              onClick={openCreate}
+              sx={{ textTransform: 'none', fontWeight: 700 }}
+            >
+              Add expense
+            </Button>
+          </WriteOnly>
         }
       />
 
@@ -464,8 +468,8 @@ const MoneyPage: React.FC = () => {
           icon={SavingsRoundedIcon}
           title="No spend entries yet"
           description="Push from the Gmail Sheet, or add an expense here."
-          actionLabel="Add expense"
-          onAction={openCreate}
+          actionLabel={canWrite ? 'Add expense' : undefined}
+          onAction={canWrite ? openCreate : undefined}
         />
       ) : (
         <TableContainer
@@ -511,27 +515,35 @@ const MoneyPage: React.FC = () => {
                   </TableCell>
                   <TableCell>{row.source || '-'}</TableCell>
                   <TableCell align="right">
-                    <Button
-                      size="small"
-                      onClick={() => openEdit(row)}
-                      startIcon={<EditRoundedIcon sx={{ fontSize: 16 }} />}
-                      sx={{ textTransform: 'none', minWidth: 0 }}
-                    >
-                      Edit
-                    </Button>
-                    <Button
-                      size="small"
-                      color="error"
-                      onClick={() => {
-                        if (window.confirm(`Delete ${row.merchant}?`)) {
-                          deleteMutation.mutate(row._id);
-                        }
-                      }}
-                      startIcon={<DeleteOutlineRoundedIcon sx={{ fontSize: 16 }} />}
-                      sx={{ textTransform: 'none', minWidth: 0 }}
-                    >
-                      Delete
-                    </Button>
+                    {canWrite ? (
+                      <>
+                        <Button
+                          size="small"
+                          onClick={() => openEdit(row)}
+                          startIcon={<EditRoundedIcon sx={{ fontSize: 16 }} />}
+                          sx={{ textTransform: 'none', minWidth: 0 }}
+                        >
+                          Edit
+                        </Button>
+                        <Button
+                          size="small"
+                          color="error"
+                          onClick={() => {
+                            if (window.confirm(`Delete ${row.merchant}?`)) {
+                              deleteMutation.mutate(row._id);
+                            }
+                          }}
+                          startIcon={<DeleteOutlineRoundedIcon sx={{ fontSize: 16 }} />}
+                          sx={{ textTransform: 'none', minWidth: 0 }}
+                        >
+                          Delete
+                        </Button>
+                      </>
+                    ) : (
+                      <Typography variant="caption" sx={{ color: tokens.textMuted }}>
+                        View only
+                      </Typography>
+                    )}
                   </TableCell>
                 </TableRow>
               ))}

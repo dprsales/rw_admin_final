@@ -12,6 +12,7 @@ import {
   menuAccessFromCookie,
   menuWriteAccessFromCookie,
 } from '../utils/roles';
+import { MenuWriteProvider } from '../utils/menuWrite';
 import { tokens } from '../Theme/tokens';
 
 const COLLAPSE_KEY = 'rw_admin_sidebar_collapsed';
@@ -86,7 +87,7 @@ const Layout = () => {
         onMobileClose={() => setMobileOpen(false)}
       />
       <div
-        className="content-container"
+        className={`content-container${readOnlyHere ? ' rw-readonly' : ''}`}
         style={{
           marginLeft: sidebarWidth,
           transition: 'margin-left 0.2s ease',
@@ -94,13 +95,15 @@ const Layout = () => {
           overflowY: 'auto',
         }}
       >
-        {readOnlyHere ? (
-          <Alert severity="info" sx={{ mx: 2, mt: 2, mb: 0 }}>
-            Read only on this screen. You can view data, not save or delete. A super admin can
-            grant Write in People and access.
-          </Alert>
-        ) : null}
-        <Outlet />
+        <MenuWriteProvider forcePath={selectedTab}>
+          {readOnlyHere ? (
+            <Alert severity="info" sx={{ mx: 2, mt: 2, mb: 0 }}>
+              Read only on this screen. You can view data, not save or delete. Add, Edit, and Delete
+              stay hidden. A super admin can grant Both (Read + Write) in People and access.
+            </Alert>
+          ) : null}
+          <Outlet />
+        </MenuWriteProvider>
       </div>
     </div>
   );

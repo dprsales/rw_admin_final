@@ -58,6 +58,7 @@ import {
   type LeadFileRow,
 } from '../../api/services';
 import { tokens } from '../../Theme/tokens';
+import { useCanWrite } from '../../utils/menuWrite';
 
 function isManagerSeat(): boolean {
   const role = String(Cookies.get('user_type') || '').toLowerCase();
@@ -220,6 +221,7 @@ const LeadModal: React.FC<LeadModalProps> = ({
   callInfo = '',
 }) => {
   const queryClient = useQueryClient();
+  const canWrite = useCanWrite();
   const [waOpen, setWaOpen] = useState(false);
   const [waTemplates, setWaTemplates] = useState<WhatsappTemplateOption[]>([]);
   const [waConfigured, setWaConfigured] = useState(false);
@@ -769,7 +771,7 @@ const LeadModal: React.FC<LeadModalProps> = ({
             )}
           </Stack>
 
-          {(canOutperoCall || canSendWhatsapp) && (
+          {canWrite && (canOutperoCall || canSendWhatsapp) && (
             <Box sx={{ mt: 1.75, display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 1 }}>
               {canOutperoCall && onStartCall && (
                 <Button
@@ -855,7 +857,7 @@ const LeadModal: React.FC<LeadModalProps> = ({
           <Section title="CRM">
             <Box sx={{ py: 1.5 }}>
               <Grid container spacing={2}>
-                {canAssign && (
+                {canWrite && canAssign && (
                   <Grid item xs={12}>
                     <Autocomplete
                       size="small"
@@ -901,7 +903,7 @@ const LeadModal: React.FC<LeadModalProps> = ({
                   </Grid>
                 )}
                 <Grid item xs={12} sm={6}>
-                  <FormControl fullWidth size="small">
+                  <FormControl fullWidth size="small" disabled={!canWrite}>
                     <InputLabel id="lead-stage-label">Stage</InputLabel>
                     <Select
                       labelId="lead-stage-label"
@@ -918,7 +920,7 @@ const LeadModal: React.FC<LeadModalProps> = ({
                   </FormControl>
                 </Grid>
                 <Grid item xs={12} sm={6}>
-                  <FormControl fullWidth size="small">
+                  <FormControl fullWidth size="small" disabled={!canWrite}>
                     <InputLabel id="lead-temp-label">Temperature</InputLabel>
                     <Select
                       labelId="lead-temp-label"
@@ -934,7 +936,7 @@ const LeadModal: React.FC<LeadModalProps> = ({
                 </Grid>
                 {stage === 'lost' && (
                   <Grid item xs={12}>
-                    <FormControl fullWidth size="small" required>
+                    <FormControl fullWidth size="small" required disabled={!canWrite}>
                       <InputLabel id="lead-lost-label">Lost reason</InputLabel>
                       <Select
                         labelId="lead-lost-label"
@@ -950,7 +952,7 @@ const LeadModal: React.FC<LeadModalProps> = ({
                   </Grid>
                 )}
                 <Grid item xs={12} sm={6}>
-                  <FormControl fullWidth size="small">
+                  <FormControl fullWidth size="small" disabled={!canWrite}>
                     <InputLabel id="lead-next-action-label">Next action</InputLabel>
                     <Select
                       labelId="lead-next-action-label"
@@ -976,6 +978,7 @@ const LeadModal: React.FC<LeadModalProps> = ({
                     value={nextFollowUpAt}
                     onChange={(e) => setNextFollowUpAt(e.target.value)}
                     InputLabelProps={{ shrink: true }}
+                    disabled={!canWrite}
                   />
                 </Grid>
               </Grid>
@@ -1070,25 +1073,27 @@ const LeadModal: React.FC<LeadModalProps> = ({
                 WhatsApp files land here when the inbound webhook is live. If a brochure
                 already sat in the chat, upload that PDF here.
               </Typography>
-              <Button
-                component="label"
-                variant="outlined"
-                size="small"
-                disabled={fileBusyId === 'upload'}
-                sx={{ textTransform: 'none', fontWeight: 600, mb: 1.5 }}
-              >
-                {fileBusyId === 'upload' ? 'Saving…' : 'Upload brochure'}
-                <input
-                  hidden
-                  type="file"
-                  accept=".pdf,.png,.jpg,.jpeg,.webp,.doc,.docx,application/pdf,image/*"
-                  onChange={(e) => {
-                    const picked = e.target.files?.[0] || null;
-                    e.target.value = '';
-                    void onPickBrochure(picked);
-                  }}
-                />
-              </Button>
+              {canWrite ? (
+                <Button
+                  component="label"
+                  variant="outlined"
+                  size="small"
+                  disabled={fileBusyId === 'upload'}
+                  sx={{ textTransform: 'none', fontWeight: 600, mb: 1.5 }}
+                >
+                  {fileBusyId === 'upload' ? 'Saving…' : 'Upload brochure'}
+                  <input
+                    hidden
+                    type="file"
+                    accept=".pdf,.png,.jpg,.jpeg,.webp,.doc,.docx,application/pdf,image/*"
+                    onChange={(e) => {
+                      const picked = e.target.files?.[0] || null;
+                      e.target.value = '';
+                      void onPickBrochure(picked);
+                    }}
+                  />
+                </Button>
+              ) : null}
               {fileError && (
                 <Alert severity="error" sx={{ mb: 1.5 }}>{fileError}</Alert>
               )}
@@ -1131,25 +1136,27 @@ const LeadModal: React.FC<LeadModalProps> = ({
                 Claude, GPT, or Grok can save this report onto the lead. The team can also
                 upload the PDF here. Filename: Project-or-Builder-Brand-Audit-and-Strategy.pdf
               </Typography>
-              <Button
-                component="label"
-                variant="outlined"
-                size="small"
-                disabled={fileBusyId === 'report'}
-                sx={{ textTransform: 'none', fontWeight: 600, mb: 1.5 }}
-              >
-                {fileBusyId === 'report' ? 'Saving…' : 'Upload report PDF'}
-                <input
-                  hidden
-                  type="file"
-                  accept=".pdf,.md,application/pdf,text/markdown"
-                  onChange={(e) => {
-                    const picked = e.target.files?.[0] || null;
-                    e.target.value = '';
-                    void onPickReport(picked);
-                  }}
-                />
-              </Button>
+              {canWrite ? (
+                <Button
+                  component="label"
+                  variant="outlined"
+                  size="small"
+                  disabled={fileBusyId === 'report'}
+                  sx={{ textTransform: 'none', fontWeight: 600, mb: 1.5 }}
+                >
+                  {fileBusyId === 'report' ? 'Saving…' : 'Upload report PDF'}
+                  <input
+                    hidden
+                    type="file"
+                    accept=".pdf,.md,application/pdf,text/markdown"
+                    onChange={(e) => {
+                      const picked = e.target.files?.[0] || null;
+                      e.target.value = '';
+                      void onPickReport(picked);
+                    }}
+                  />
+                </Button>
+              ) : null}
               {!filesQuery.isLoading && reportFiles.length === 0 && (
                 <Typography variant="body2" color="text.secondary">No Brand Audit and Strategy file yet.</Typography>
               )}
@@ -1194,53 +1201,55 @@ const LeadModal: React.FC<LeadModalProps> = ({
                 bgcolor: tokens.input,
               }}
             >
-              <Box sx={{ px: 2, pt: 2, pb: 1.5, bgcolor: tokens.panelAlt, borderBottom: '1px solid', borderColor: 'divider' }}>
-                <Typography variant="body2" sx={{ fontWeight: 600, mb: 1, color: 'text.primary' }}>
-                  Log a call, summary, or follow-up
-                </Typography>
-                <TextField
-                  fullWidth
-                  multiline
-                  minRows={3}
-                  maxRows={8}
-                  placeholder="Example: Called at 3pm, interested in coaching, send KRISAH link..."
-                  value={draft}
-                  onChange={(e) => setDraft(e.target.value)}
-                  onKeyDown={onNoteKeyDown}
-                  disabled={saving}
-                  inputProps={{ maxLength: 4000 }}
-                  sx={{
-                    '& .MuiOutlinedInput-root': {
-                      bgcolor: tokens.input,
-                      fontSize: '0.9rem',
-                      lineHeight: 1.55,
-                    },
-                  }}
-                />
-                <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mt: 1.25, gap: 1 }}>
-                  <Typography variant="caption" color="text.secondary">
-                    {draft.trim().length > 0
-                      ? `${draft.trim().length} / 4000 · Ctrl+Enter to save`
-                      : 'Each save adds a dated entry below'}
+              {canWrite ? (
+                <Box sx={{ px: 2, pt: 2, pb: 1.5, bgcolor: tokens.panelAlt, borderBottom: '1px solid', borderColor: 'divider' }}>
+                  <Typography variant="body2" sx={{ fontWeight: 600, mb: 1, color: 'text.primary' }}>
+                    Log a call, summary, or follow-up
                   </Typography>
-                  <Button
-                    variant="contained"
-                    size="small"
-                    disableElevation
-                    endIcon={saving ? <CircularProgress size={14} color="inherit" /> : <SendOutlinedIcon sx={{ fontSize: 16 }} />}
-                    onClick={() => void handleSaveNote()}
-                    disabled={!draft.trim() || saving}
-                    sx={{ textTransform: 'none', fontWeight: 600, px: 1.75 }}
-                  >
-                    {saving ? 'Saving...' : 'Save note'}
-                  </Button>
+                  <TextField
+                    fullWidth
+                    multiline
+                    minRows={3}
+                    maxRows={8}
+                    placeholder="Example: Called at 3pm, interested in coaching, send KRISAH link..."
+                    value={draft}
+                    onChange={(e) => setDraft(e.target.value)}
+                    onKeyDown={onNoteKeyDown}
+                    disabled={saving}
+                    inputProps={{ maxLength: 4000 }}
+                    sx={{
+                      '& .MuiOutlinedInput-root': {
+                        bgcolor: tokens.input,
+                        fontSize: '0.9rem',
+                        lineHeight: 1.55,
+                      },
+                    }}
+                  />
+                  <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mt: 1.25, gap: 1 }}>
+                    <Typography variant="caption" color="text.secondary">
+                      {draft.trim().length > 0
+                        ? `${draft.trim().length} / 4000 · Ctrl+Enter to save`
+                        : 'Each save adds a dated entry below'}
+                    </Typography>
+                    <Button
+                      variant="contained"
+                      size="small"
+                      disableElevation
+                      endIcon={saving ? <CircularProgress size={14} color="inherit" /> : <SendOutlinedIcon sx={{ fontSize: 16 }} />}
+                      onClick={() => void handleSaveNote()}
+                      disabled={!draft.trim() || saving}
+                      sx={{ textTransform: 'none', fontWeight: 600, px: 1.75 }}
+                    >
+                      {saving ? 'Saving...' : 'Save note'}
+                    </Button>
+                  </Box>
+                  {saveError && (
+                    <Alert severity="error" sx={{ mt: 1.25, py: 0 }} onClose={() => setSaveError('')}>
+                      {saveError}
+                    </Alert>
+                  )}
                 </Box>
-                {saveError && (
-                  <Alert severity="error" sx={{ mt: 1.25, py: 0 }} onClose={() => setSaveError('')}>
-                    {saveError}
-                  </Alert>
-                )}
-              </Box>
+              ) : null}
 
               <Box sx={{ px: 2, py: 2 }}>
                 {notesLoading && notes.length === 0 && (
@@ -1330,7 +1339,7 @@ const LeadModal: React.FC<LeadModalProps> = ({
                                 {when.date}
                                 {when.time ? ` · ${when.time}` : ''}
                               </Typography>
-                              {canManage && !isEditing && (
+                              {canWrite && canManage && !isEditing && (
                                 <Box sx={{ ml: 'auto', display: 'flex', gap: 0.25 }}>
                                   <IconButton
                                     size="small"
@@ -1562,13 +1571,15 @@ const LeadModal: React.FC<LeadModalProps> = ({
           <Button onClick={handleClose} variant="outlined">
             Close
           </Button>
-          <Button
-            onClick={() => saveMutation.mutate()}
-            variant="contained"
-            disabled={!canSave || saveMutation.isPending}
-          >
-            {saveMutation.isPending ? 'Saving…' : 'Save CRM'}
-          </Button>
+          {canWrite ? (
+            <Button
+              onClick={() => saveMutation.mutate()}
+              variant="contained"
+              disabled={!canSave || saveMutation.isPending}
+            >
+              {saveMutation.isPending ? 'Saving…' : 'Save CRM'}
+            </Button>
+          ) : null}
         </Box>
       </Box>
     </Drawer>

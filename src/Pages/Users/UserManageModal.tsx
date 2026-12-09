@@ -51,6 +51,7 @@ import {
   type UserRole,
 } from '../../utils/roles';
 import { tokens } from '../../Theme/tokens';
+import { useCanWrite } from '../../utils/menuWrite';
 
 const ADMIN_ROUTES_LIST = [...ADMIN_MENU_ROUTES];
 const CRM_ROUTES_LIST = [...CRM_MENU_ROUTES];
@@ -92,6 +93,7 @@ const UserManageModal: React.FC<UserManageModalProps> = ({
   onSaved,
   onRequestDelete,
 }) => {
+  const canWrite = useCanWrite();
   const allowedRoles = useMemo(() => assignableRoles(actorRole), [actorRole]);
 
   const [usertype, setUsertype] = useState<UserRole>('customer');
@@ -278,7 +280,7 @@ const UserManageModal: React.FC<UserManageModalProps> = ({
             </Typography>
             <Typography variant="caption" color="text.secondary">
               {blurb}
-              {` · ${selectedCount}/${group.length} open · ${writeCount} write`}
+              {` · ${selectedCount}/${group.length} open · ${writeCount} both · ${Math.max(0, selectedCount - writeCount)} read only`}
             </Typography>
           </Box>
           <Stack direction="row" spacing={0.5} flexWrap="wrap" useFlexGap>
@@ -290,6 +292,31 @@ const UserManageModal: React.FC<UserManageModalProps> = ({
             </Button>
             <Button size="small" onClick={() => setGroupMenus(group, false)}>
               None
+            </Button>
+            <Button
+              size="small"
+              disabled={!selectedCount}
+              onClick={() =>
+                setWriteMenus((current) => {
+                  const without = current.filter((r) => !group.includes(r));
+                  return without;
+                })
+              }
+            >
+              All read only
+            </Button>
+            <Button
+              size="small"
+              disabled={!selectedCount}
+              onClick={() =>
+                setWriteMenus((current) => {
+                  const without = current.filter((r) => !group.includes(r));
+                  const openInGroup = group.filter((r) => menus.includes(r));
+                  return [...without, ...openInGroup];
+                })
+              }
+            >
+              All both
             </Button>
           </Stack>
         </Stack>
@@ -334,12 +361,14 @@ const UserManageModal: React.FC<UserManageModalProps> = ({
                     <FormControlLabel
                       value="read"
                       control={<Radio size="small" />}
-                      label={<Typography variant="caption">Read</Typography>}
+                      label={<Typography variant="caption">Read only</Typography>}
                     />
                     <FormControlLabel
                       value="write"
                       control={<Radio size="small" />}
-                      label={<Typography variant="caption">Write</Typography>}
+                      label={
+                        <Typography variant="caption">Both (Read + Write)</Typography>
+                      }
                     />
                   </RadioGroup>
                 ) : null}
@@ -467,9 +496,10 @@ const UserManageModal: React.FC<UserManageModalProps> = ({
               Screen menus
             </Typography>
             <Typography variant="caption" color="text.secondary" display="block" sx={{ mb: 1 }}>
-              Role sets the starting list. Turn on custom to pick screens and Read or Write
-              for each tab (CEO included). Desk login above still controls which login they
-              may open. After you save, they must sign out and sign in again.
+              Role sets the starting list. Turn on custom to pick screens, then choose Read
+              only or Both (Read + Write) for each tab (CEO included). Both means they can
+              view and edit. Desk login above still controls which login they may open.
+              After you save, they must sign out and sign in again.
             </Typography>
             <FormControlLabel
               control={
@@ -495,10 +525,10 @@ const UserManageModal: React.FC<UserManageModalProps> = ({
               <Alert severity="info" sx={{ mt: 1, py: 0.5 }}>
                 Role defaults for {ROLE_LABELS[usertype]}
                 {roleDefaults === null
-                  ? ': all screens (Write)'
+                  ? ': all screens (Both: Read + Write)'
                   : roleDefaults.length
                     ? `: ${roleDefaults.map((r) => STAFF_MENU_LABELS[r] || r).join(', ')}${
-                        usertype === 'ceo' ? ' (Read only)' : ' (Write)'
+                        usertype === 'ceo' ? ' (Read only)' : ' (Both: Read + Write)'
                       }`
                     : ' (no staff menus)'}
               </Alert>
@@ -566,8 +596,9 @@ const UserManageModal: React.FC<UserManageModalProps> = ({
             )}
           </Box>
 
-          <Divider />
+          {canWrite ? <Divider /> : null}
 
+          {canWrite ? (
           <Box>
             <Typography variant="subtitle2" sx={{ fontWeight: 700, mb: 0.5 }}>
               Set temporary password
@@ -633,51 +664,56 @@ const UserManageModal: React.FC<UserManageModalProps> = ({
               </Button>
             </Stack>
           </Box>
+          ) : null}
 
-          <Divider />
+          {canWrite ? <Divider /> : null}
 
-          <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
-            <Button
-              size="small"
-              disabled={isSelf || signInMutation.isPending}
-              onClick={() => signInMutation.mutate(!active)}
-            >
-              {active ? 'Remove sign-in' : 'Restore sign-in'}
-            </Button>
-            <Button
-              size="small"
-              color="error"
-              disabled={isSelf}
-              onClick={() => {
-                onClose();
-                onRequestDelete(user);
-              }}
-            >
-              Delete account
-            </Button>
-          </Stack>
+          {canWrite ? (
+            <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
+              <Button
+                size="small"
+                disabled={isSelf || signInMutation.isPending}
+                onClick={() => signInMutation.mutate(!active)}
+              >
+                {active ? 'Remove sign-in' : 'Restore sign-in'}
+              </Button>
+              <Button
+                size="small"
+                color="error"
+                disabled={isSelf}
+                onClick={() => {
+                  onClose();
+                  onRequestDelete(user);
+                }}
+              >
+                Delete account
+              </Button>
+            </Stack>
+          ) : null}
         </Stack>
       </DialogContent>
       <DialogActions sx={{ px: 3, pb: 2 }}>
         <Button onClick={onClose} disabled={saveMutation.isPending}>
-          Cancel
+          {canWrite ? 'Cancel' : 'Close'}
         </Button>
-        <Button
-          variant="contained"
-          onClick={() => saveMutation.mutate()}
-          disabled={
-            saveMutation.isPending ||
-            !desks.length ||
-            (useCustomMenus && menus.length === 0)
-          }
-          sx={{
-            bgcolor: tokens.gold,
-            color: tokens.black,
-            '&:hover': { bgcolor: tokens.goldDark },
-          }}
-        >
-          {saveMutation.isPending ? 'Saving…' : 'Save changes'}
-        </Button>
+        {canWrite ? (
+          <Button
+            variant="contained"
+            onClick={() => saveMutation.mutate()}
+            disabled={
+              saveMutation.isPending ||
+              !desks.length ||
+              (useCustomMenus && menus.length === 0)
+            }
+            sx={{
+              bgcolor: tokens.gold,
+              color: tokens.black,
+              '&:hover': { bgcolor: tokens.goldDark },
+            }}
+          >
+            {saveMutation.isPending ? 'Saving…' : 'Save changes'}
+          </Button>
+        ) : null}
       </DialogActions>
     </Dialog>
   );

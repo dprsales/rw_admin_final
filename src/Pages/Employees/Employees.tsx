@@ -86,6 +86,7 @@ import EmptyState from '../../Components/EmptyState';
 import { useTableSort, SortableHeadCell, type SortAccessors } from '../../Components/TableSort';
 import { tokens } from '../../Theme/tokens';
 import { roleSatisfies } from '../../utils/roles';
+import { useCanWrite } from '../../utils/menuWrite';
 import EmployeeEditDialog from './EmployeeEditDialog';
 import OnboardingConfigDialog from './OnboardingConfigDialog';
 
@@ -225,12 +226,15 @@ const HrDocumentRow = ({
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [reason, setReason] = useState('');
   const hasFile = (doc.sizeBytes || 0) > 0 && Boolean(doc.mimeType);
+  const canWriteDocs = useCanWrite();
   const canReview =
+    canWriteDocs &&
     hasFile &&
     doc.status !== 'Approved' &&
     doc.status !== 'Locked' &&
     doc.status !== 'Re-upload Required';
   const canDelete =
+    canWriteDocs &&
     (hasFile || doc.status === 'Re-upload Required') &&
     doc.status !== 'Approved' &&
     doc.status !== 'Locked';
@@ -824,7 +828,8 @@ const Employees: React.FC = () => {
   const [queueFilter, setQueueFilter] = useState<(typeof QUEUE_FILTERS)[number]['key']>('all');
   const [currentPage, setCurrentPage] = useState(1);
   const queryClient = useQueryClient();
-  const canManageRecords = roleSatisfies(Cookies.get('user_type'), 'admin');
+  const canWrite = useCanWrite();
+  const canManageRecords = roleSatisfies(Cookies.get('user_type'), 'admin') && canWrite;
 
   const closeRowMenu = () => {
     setMenuAnchor(null);
@@ -1047,9 +1052,11 @@ const Employees: React.FC = () => {
                 Joining settings
               </Button>
             ) : null}
-            <Button onClick={openCreate} startIcon={<PersonAddAlt1 />} variant="contained">
-              Add employee
-            </Button>
+            {canWrite ? (
+              <Button onClick={openCreate} startIcon={<PersonAddAlt1 />} variant="contained">
+                Add employee
+              </Button>
+            ) : null}
           </>
         }
       />
@@ -1175,8 +1182,8 @@ const Employees: React.FC = () => {
                           ? 'Add the first employee record.'
                           : 'Try a different search or onboarding status.'
                       }
-                      actionLabel={rows.length === 0 ? 'Add employee' : undefined}
-                      onAction={rows.length === 0 ? openCreate : undefined}
+                      actionLabel={rows.length === 0 && canWrite ? 'Add employee' : undefined}
+                      onAction={rows.length === 0 && canWrite ? openCreate : undefined}
                     />
                   </TableCell>
                 </TableRow>

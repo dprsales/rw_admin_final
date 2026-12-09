@@ -64,6 +64,7 @@ import ConfirmDialog from '../../Components/ConfirmDialog';
 import { useTableSort, SortableHeadCell } from '../../Components/TableSort';
 import { tokens } from '../../Theme/tokens';
 import UserManageModal from './UserManageModal';
+import { useCanWrite, WriteOnly } from '../../utils/menuWrite';
 
 export interface AdminUser {
   _id: string;
@@ -159,6 +160,7 @@ const isValidForm = (form: typeof EMPTY_FORM) =>
   form.password.length >= 6;
 
 const Users: React.FC = () => {
+  const canWrite = useCanWrite();
   const [searchText, setSearchText] = useState('');
   const [accessFilter, setAccessFilter] = useState<'all' | 'active' | 'removed'>('all');
   const [deptFilter, setDeptFilter] = useState<string>('all');
@@ -389,9 +391,11 @@ const Users: React.FC = () => {
               label={`${users.length} total`}
               sx={{ bgcolor: tokens.goldSoft, color: tokens.goldText, fontWeight: 600 }}
             />
-            <Button onClick={openCreate} startIcon={<PersonAddAlt1 />} variant="contained">
-              Add user
-            </Button>
+            <WriteOnly>
+              <Button onClick={openCreate} startIcon={<PersonAddAlt1 />} variant="contained">
+                Add user
+              </Button>
+            </WriteOnly>
           </>
         }
       />
@@ -452,7 +456,7 @@ const Users: React.FC = () => {
           </Stack>
         </Box>
         <Divider />
-        {selected.length > 0 && (
+        {canWrite && selected.length > 0 && (
           <Stack direction="row" spacing={1} alignItems="center" sx={{ px: 2, py: 1.5, bgcolor: tokens.surfaceAlt }} flexWrap="wrap" useFlexGap>
             <Typography variant="body2" sx={{ fontWeight: 600, mr: 1 }}>
               {selected.length} selected
@@ -567,8 +571,8 @@ const Users: React.FC = () => {
                               label={
                                 Array.isArray(user.menuWriteAccess) &&
                                 user.menuWriteAccess.length
-                                  ? `Custom · ${user.menuWriteAccess.length} write`
-                                  : 'Custom · read'
+                                  ? `Custom · ${user.menuWriteAccess.length} both`
+                                  : 'Custom · read only'
                               }
                               sx={{ height: 20, fontSize: 10 }}
                             />
@@ -870,50 +874,56 @@ const Users: React.FC = () => {
           </ListItemIcon>
           <ListItemText>Manage access</ListItemText>
         </MenuItem>
-        <MenuItem
-          disabled={rowMenu?.user._id === selfId}
-          onClick={() => {
-            if (!rowMenu) return;
-            setPasswordFor(rowMenu.user);
-            setNextPassword('');
-            setShowPassword(false);
-            setRowMenu(null);
-          }}
-        >
-          <ListItemIcon>
-            <LockReset fontSize="small" />
-          </ListItemIcon>
-          <ListItemText>Set password</ListItemText>
-        </MenuItem>
-        <MenuItem
-          disabled={rowMenu?.user._id === selfId || busy}
-          onClick={() => {
-            if (!rowMenu) return;
-            const active = hasAccess(rowMenu.user);
-            setConfirm({ kind: active ? 'remove' : 'restore', ids: [rowMenu.user._id] });
-            setRowMenu(null);
-          }}
-        >
-          <ListItemIcon>
-            <PersonOff fontSize="small" />
-          </ListItemIcon>
-          <ListItemText>
-            {rowMenu && hasAccess(rowMenu.user) ? 'Remove sign-in' : 'Restore sign-in'}
-          </ListItemText>
-        </MenuItem>
-        <MenuItem
-          disabled={rowMenu?.user._id === selfId || busy}
-          onClick={() => {
-            if (!rowMenu) return;
-            setConfirm({ kind: 'delete', ids: [rowMenu.user._id] });
-            setRowMenu(null);
-          }}
-        >
-          <ListItemIcon>
-            <DeleteOutline fontSize="small" color="error" />
-          </ListItemIcon>
-          <ListItemText>Delete account</ListItemText>
-        </MenuItem>
+        {canWrite ? (
+          <MenuItem
+            disabled={rowMenu?.user._id === selfId}
+            onClick={() => {
+              if (!rowMenu) return;
+              setPasswordFor(rowMenu.user);
+              setNextPassword('');
+              setShowPassword(false);
+              setRowMenu(null);
+            }}
+          >
+            <ListItemIcon>
+              <LockReset fontSize="small" />
+            </ListItemIcon>
+            <ListItemText>Set password</ListItemText>
+          </MenuItem>
+        ) : null}
+        {canWrite ? (
+          <MenuItem
+            disabled={rowMenu?.user._id === selfId || busy}
+            onClick={() => {
+              if (!rowMenu) return;
+              const active = hasAccess(rowMenu.user);
+              setConfirm({ kind: active ? 'remove' : 'restore', ids: [rowMenu.user._id] });
+              setRowMenu(null);
+            }}
+          >
+            <ListItemIcon>
+              <PersonOff fontSize="small" />
+            </ListItemIcon>
+            <ListItemText>
+              {rowMenu && hasAccess(rowMenu.user) ? 'Remove sign-in' : 'Restore sign-in'}
+            </ListItemText>
+          </MenuItem>
+        ) : null}
+        {canWrite ? (
+          <MenuItem
+            disabled={rowMenu?.user._id === selfId || busy}
+            onClick={() => {
+              if (!rowMenu) return;
+              setConfirm({ kind: 'delete', ids: [rowMenu.user._id] });
+              setRowMenu(null);
+            }}
+          >
+            <ListItemIcon>
+              <DeleteOutline fontSize="small" color="error" />
+            </ListItemIcon>
+            <ListItemText>Delete account</ListItemText>
+          </MenuItem>
+        ) : null}
       </Menu>
 
       <UserManageModal

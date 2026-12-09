@@ -28,6 +28,7 @@ import ConfirmDialog from '../../Components/ConfirmDialog';
 import { TableSkeleton } from '../../Components/LoadingState';
 import { useTableSort, SortableHeadCell } from '../../Components/TableSort';
 import { tokens } from '../../Theme/tokens';
+import { WriteOnly } from '../../utils/menuWrite';
 import {
   Application,
   formatApplicationDate,
@@ -169,16 +170,18 @@ const Applications: React.FC = () => {
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, flexWrap: 'wrap' }}>
             <Typography variant="caption" color="text.secondary">{filteredApplications.length} matching applications</Typography>
             {selectedCount > 0 && (
-              <Button
-                variant="contained"
-                color="error"
-                size="small"
-                startIcon={<DeleteOutline />}
-                disabled={bulkDeleting}
-                onClick={() => setBulkConfirmOpen(true)}
-              >
-                {bulkDeleting ? 'Deleting...' : `Delete selected (${selectedCount})`}
-              </Button>
+              <WriteOnly>
+                <Button
+                  variant="contained"
+                  color="error"
+                  size="small"
+                  startIcon={<DeleteOutline />}
+                  disabled={bulkDeleting}
+                  onClick={() => setBulkConfirmOpen(true)}
+                >
+                  {bulkDeleting ? 'Deleting...' : `Delete selected (${selectedCount})`}
+                </Button>
+              </WriteOnly>
             )}
           </Box>
         </Box>

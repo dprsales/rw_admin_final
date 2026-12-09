@@ -31,6 +31,7 @@ import {
   downloadApplicationResume,
   getApplicationDetails,
 } from '../../api/services';
+import { WriteOnly } from '../../utils/menuWrite';
 import {
   Application,
   CHARACTER_PROMPTS,
@@ -177,15 +178,17 @@ const ApplicationDetail: React.FC = () => {
                 {downloading ? 'Downloading...' : 'Download resume'}
               </Button>
             )}
-            <IconButton
-              color="error"
-              aria-label="Delete application"
-              disabled={deleteMutation.isPending}
-              onClick={() => setDeleteOpen(true)}
-              sx={{ minWidth: 44, minHeight: 44 }}
-            >
-              <DeleteOutline />
-            </IconButton>
+            <WriteOnly>
+              <IconButton
+                color="error"
+                aria-label="Delete application"
+                disabled={deleteMutation.isPending}
+                onClick={() => setDeleteOpen(true)}
+                sx={{ minWidth: 44, minHeight: 44 }}
+              >
+                <DeleteOutline />
+              </IconButton>
+            </WriteOnly>
           </>
         }
       />
@@ -423,20 +426,22 @@ const ApplicationDetail: React.FC = () => {
             </Stack>
           </Section>
 
-          <Section title="Danger zone">
-            <Typography variant="body2" color="text.secondary" sx={{ mb: 1.5 }}>
-              Permanently remove this application and any stored resume.
-            </Typography>
-            <Button
-              color="error"
-              variant="outlined"
-              startIcon={<DeleteOutline />}
-              disabled={deleteMutation.isPending}
-              onClick={() => setDeleteOpen(true)}
-            >
-              Delete application
-            </Button>
-          </Section>
+          <WriteOnly>
+            <Section title="Danger zone">
+              <Typography variant="body2" color="text.secondary" sx={{ mb: 1.5 }}>
+                Permanently remove this application and any stored resume.
+              </Typography>
+              <Button
+                color="error"
+                variant="outlined"
+                startIcon={<DeleteOutline />}
+                disabled={deleteMutation.isPending}
+                onClick={() => setDeleteOpen(true)}
+              >
+                Delete application
+              </Button>
+            </Section>
+          </WriteOnly>
         </Stack>
       </Box>
 

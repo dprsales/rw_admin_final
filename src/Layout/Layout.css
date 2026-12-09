@@ -14,6 +14,11 @@
   overflow-y: auto;
 }
 
+/* Screens with Read only: hide controls marked for Write (Add / Edit / Delete / Save). */
+.content-container.rw-readonly [data-rw-write] {
+  display: none !important;
+}
+
 /* Thin gold-tinted scrollbar on the black sidebar */
 .admin-sidebar-scroll {
   scrollbar-width: thin;

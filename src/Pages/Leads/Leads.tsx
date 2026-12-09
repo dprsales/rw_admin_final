@@ -31,6 +31,7 @@ import PageHeader from '../../Components/PageHeader';
 import EmptyState from '../../Components/EmptyState';
 import { TableSkeleton } from '../../Components/LoadingState';
 import { tokens } from '../../Theme/tokens';
+import { useCanWrite, WriteOnly } from '../../utils/menuWrite';
 import {
   ActiveLeadFilterChips,
   EMPTY_LEAD_FILTERS,
@@ -594,6 +595,7 @@ const filterChromeSx = {
 const AllLeads: React.FC = () => {
   const theme = useTheme();
   const queryClient = useQueryClient();
+  const canWrite = useCanWrite();
 
   const [searchText, setSearchText] = useState('');
   const [phoneFilter, setPhoneFilter] = useState('');
@@ -618,7 +620,7 @@ const AllLeads: React.FC = () => {
   const [importOpen, setImportOpen] = useState(false);
   const canFilterOwners = isLeadManagerSeat();
   const canExportLeads = canFilterOwners;
-  const canImportLeads = canFilterOwners;
+  const canImportLeads = canFilterOwners && canWrite;
 
   const ownersQuery = useQuery({
     queryKey: ['assignable-lead-owners'],
@@ -997,14 +999,16 @@ const AllLeads: React.FC = () => {
         actions={
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
             <Chip label={`${data?.totalCount ?? filteredLeads.length} leads`} sx={{ bgcolor: tokens.goldSoft, color: tokens.goldText, fontWeight: 600 }} />
-            <Button
-              variant="contained"
-              size="small"
-              onClick={() => setAddLeadOpen(true)}
-              sx={{ textTransform: 'none', fontWeight: 600 }}
-            >
-              Add Lead
-            </Button>
+            <WriteOnly>
+              <Button
+                variant="contained"
+                size="small"
+                onClick={() => setAddLeadOpen(true)}
+                sx={{ textTransform: 'none', fontWeight: 600 }}
+              >
+                Add Lead
+              </Button>
+            </WriteOnly>
           </Box>
         }
       />
@@ -1145,24 +1149,26 @@ const AllLeads: React.FC = () => {
                 </Typography>
               </MenuItem>
                     )}
-          <MenuItem
-            disabled={!selectedCount || deleteMutation.isPending}
-            onClick={() => {
-              setActionsAnchor(null);
-              setDeleteError('');
-              setConfirmDelete(true);
-            }}
-          >
-                      <Typography
-                        variant="body2"
-                          sx={{
-                          color: selectedCount ? tokens.dangerText : tokens.text,
-                          fontWeight: 600,
-                        }}
-                      >
-              Delete{selectedCount ? ` (${selectedCount})` : ''}
-            </Typography>
-          </MenuItem>
+          {canWrite ? (
+            <MenuItem
+              disabled={!selectedCount || deleteMutation.isPending}
+              onClick={() => {
+                setActionsAnchor(null);
+                setDeleteError('');
+                setConfirmDelete(true);
+              }}
+            >
+              <Typography
+                variant="body2"
+                sx={{
+                  color: selectedCount ? tokens.dangerText : tokens.text,
+                  fontWeight: 600,
+                }}
+              >
+                Delete{selectedCount ? ` (${selectedCount})` : ''}
+              </Typography>
+            </MenuItem>
+          ) : null}
                   </MenuList>
                 </Paper>
               </Popper>

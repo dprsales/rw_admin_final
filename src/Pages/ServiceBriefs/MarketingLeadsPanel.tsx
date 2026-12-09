@@ -41,6 +41,7 @@ import {
 } from '../Leads/LeadFilters';
 import { HeatChip, SourceChip, StageChip } from '../Leads/leadChips';
 import { errorMessage, formatDate } from './shared';
+import { useCanWrite } from '../../utils/menuWrite';
 
 const PAGE_SIZE = 25;
 
@@ -109,6 +110,9 @@ const MarketingLeadsPanel: React.FC<MarketingLeadsPanelProps> = ({
   emptyText,
 }) => {
   const manager = isManagerSeat();
+  const canWrite = useCanWrite();
+  const showAdd = allowAdd && canWrite;
+  const showImport = allowImport && canWrite;
   const [search, setSearch] = useState('');
   const [phone, setPhone] = useState('');
   const [nameQuery, setNameQuery] = useState('');
@@ -247,7 +251,7 @@ const MarketingLeadsPanel: React.FC<MarketingLeadsPanelProps> = ({
               label={`${totalCount} ${noun}${totalCount === 1 ? '' : 's'}`}
               sx={{ bgcolor: tokens.goldSoft, color: tokens.goldText, fontWeight: 600 }}
             />
-            {allowImport ? (
+            {showImport ? (
               <Button
                 variant="outlined"
                 size="small"
@@ -257,7 +261,7 @@ const MarketingLeadsPanel: React.FC<MarketingLeadsPanelProps> = ({
                 Import
               </Button>
             ) : null}
-            {allowAdd ? (
+            {showAdd ? (
               <Button
                 variant="contained"
                 size="small"
@@ -277,8 +281,8 @@ const MarketingLeadsPanel: React.FC<MarketingLeadsPanelProps> = ({
             icon={Icon}
             title={narrowed ? 'No leads match these filters' : emptyTitle}
             description={narrowed ? 'Try changing or clearing the filters.' : emptyText}
-            actionLabel={!narrowed && allowAdd ? 'Add Lead' : undefined}
-            onAction={!narrowed && allowAdd ? () => setAddOpen(true) : undefined}
+            actionLabel={!narrowed && showAdd ? 'Add Lead' : undefined}
+            onAction={!narrowed && showAdd ? () => setAddOpen(true) : undefined}
           />
         ) : (
           <TableContainer>
@@ -350,8 +354,8 @@ const MarketingLeadsPanel: React.FC<MarketingLeadsPanelProps> = ({
         <LeadModal lead={selected} open={Boolean(selected)} handleClose={() => setSelected(null)} />
       ) : null}
 
-      {allowAdd ? <AddLeadDialog open={addOpen} onClose={() => setAddOpen(false)} /> : null}
-      {allowImport ? <ImportLeadsDialog open={importOpen} onClose={() => setImportOpen(false)} /> : null}
+      {showAdd ? <AddLeadDialog open={addOpen} onClose={() => setAddOpen(false)} /> : null}
+      {showImport ? <ImportLeadsDialog open={importOpen} onClose={() => setImportOpen(false)} /> : null}
     </>
   );
 };
