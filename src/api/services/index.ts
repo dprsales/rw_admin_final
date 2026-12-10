@@ -1690,9 +1690,12 @@ const stripLine = (description: string, pay?: string): string => {
   const salary = sentences.find((s) => /salary|₹|ctc|lpa/i.test(s));
   const first = sentences.find((s) => s !== salary) || '';
   const payText = salary || (pay && !/not disclosed/i.test(pay) ? `Salary ${pay}.` : '');
-  let line = [first, payText].filter(Boolean).join(' ');
-  if (line.length > LINE_MAX) line = `${line.slice(0, LINE_MAX - 1).replace(/\s+\S*$/, '')}…`;
-  return line;
+  // Never cut a sentence in half: drop the salary sentence if both do not fit,
+  // and only shorten the first sentence (at a word) when it is too long on its own.
+  const both = [first, payText].filter(Boolean).join(' ');
+  if (both.length <= LINE_MAX) return both;
+  if (first.length <= LINE_MAX) return first;
+  return `${first.slice(0, LINE_MAX - 1).replace(/\s+\S*$/, '').replace(/[,;:]$/, '')}…`;
 };
 
 /**
