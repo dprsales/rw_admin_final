@@ -1637,6 +1637,36 @@ export const deleteGalleryPhoto = (photoId: string) => {
   return http.delete(`/gallery-photos/${photoId}`);
 };
 
+/** Hiring posters on the website careers pages (Urgent hiring strip and popup). */
+export interface HiringPostRecord {
+  _id: string;
+  title: string;
+  location?: string;
+  line?: string;
+  imageUrl?: string;
+  filename?: string;
+  startsOn?: string;
+  until?: string;
+  sortOrder?: number;
+  published?: boolean;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export type HiringPostInput = Partial<Omit<HiringPostRecord, '_id' | 'createdAt' | 'updatedAt'>>;
+
+export const getAdminHiringPosts = async (): Promise<HiringPostRecord[]> => {
+  const response = await http.get('/hiring-posts/admin');
+  return response.data;
+};
+
+export const createHiringPost = (data: HiringPostInput) => http.post('/hiring-posts', data);
+
+export const updateHiringPost = (postId: string, data: HiringPostInput) =>
+  http.patch(`/hiring-posts/${postId}`, data);
+
+export const deleteHiringPost = (postId: string) => http.delete(`/hiring-posts/${postId}`);
+
 
 
 

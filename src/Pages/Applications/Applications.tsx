@@ -17,7 +17,7 @@ import {
   TextField,
   Typography,
 } from '@mui/material';
-import { DeleteOutline, Search, WorkOutline } from '@mui/icons-material';
+import { CampaignOutlined, DeleteOutline, Search, WorkOutline } from '@mui/icons-material';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'react-toastify';
@@ -153,7 +153,12 @@ const Applications: React.FC = () => {
         description="Review candidates who have applied to join the team."
         crumbs={[{ label: 'Careers' }]}
         actions={
-          <Chip icon={<WorkOutline />} label={`${applications.length} total`} sx={{ bgcolor: tokens.goldSoft, color: tokens.goldText, fontWeight: 600 }} />
+          <Box sx={{ display: 'flex', gap: 1, alignItems: 'center', flexWrap: 'wrap' }}>
+            <Button variant="outlined" startIcon={<CampaignOutlined />} onClick={() => navigate('/applications/hiring-posters')}>
+              Hiring posters
+            </Button>
+            <Chip icon={<WorkOutline />} label={`${applications.length} total`} sx={{ bgcolor: tokens.goldSoft, color: tokens.goldText, fontWeight: 600 }} />
+          </Box>
         }
       />
 

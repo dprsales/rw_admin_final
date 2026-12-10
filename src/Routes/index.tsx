@@ -24,6 +24,7 @@ import EmployeeOnboardingDemo from "../Pages/EmployeeOnboardingDemo/EmployeeOnbo
 import Join from "../Pages/Join/Join";
 import Blogs from "../Pages/Blogs/Blogs";
 import GalleryPhotos from "../Pages/Gallery/GalleryPhotos";
+import HiringPosters from "../Pages/Applications/HiringPosters";
 import Listings from "../Pages/Listings/Listings";
 import ListingDetail from "../Pages/Listings/ListingDetail";
 import {
@@ -182,6 +183,10 @@ const router = createBrowserRouter([
       {
         path: "/applications",
         element: <ProtectedRoute allow="/applications" component={<Applications />} />,
+      },
+      {
+        path: "/applications/hiring-posters",
+        element: <ProtectedRoute allow="/applications" component={<HiringPosters />} />,
       },
       {
         path: "/applications/:id",
