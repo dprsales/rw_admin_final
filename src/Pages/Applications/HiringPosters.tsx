@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import {
+  Autocomplete,
   Box,
   Button,
   Chip,
@@ -31,6 +32,8 @@ import { toast } from 'react-toastify';
 import {
   FileUpload,
   createHiringPost,
+  getCareerRoleOptions,
+  type CareerRoleOption,
   deleteHiringPost,
   getAdminHiringPosts,
   updateHiringPost,
@@ -123,6 +126,28 @@ const HiringPosters: React.FC = () => {
     queryKey: ['hiring-posts'],
     queryFn: getAdminHiringPosts,
   });
+
+  const { data: roleOptions = [], isPending: rolesLoading } = useQuery<CareerRoleOption[], Error>({
+    queryKey: ['career-role-options'],
+    queryFn: getCareerRoleOptions,
+    staleTime: 5 * 60 * 1000,
+  });
+  const roleByTitle = useMemo(
+    () => new Map(roleOptions.map((role) => [role.title.trim().toLowerCase(), role])),
+    [roleOptions],
+  );
+  const isOpenRole = (title: string) => roleByTitle.has(title.trim().toLowerCase());
+
+  /** Picking an open role fills location and the strip line; HR can still edit both. */
+  const pickRole = (value: string | CareerRoleOption | null) => {
+    if (value && typeof value !== 'string') {
+      setForm((current) =>
+        current ? { ...current, title: value.title, location: value.location, line: value.line } : current,
+      );
+      return;
+    }
+    setForm((current) => (current ? { ...current, title: value || '' } : current));
+  };
 
   const posts = useMemo(
     () => [...(data || [])].sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0)),
@@ -363,13 +388,32 @@ const HiringPosters: React.FC = () => {
         <DialogTitle>{form?.id ? 'Edit hiring poster' : 'Add hiring poster'}</DialogTitle>
         <DialogContent>
           <Stack spacing={2} mt={1}>
-            <TextField
-              label="Role title"
-              value={form?.title || ''}
-              onChange={field('title')}
-              fullWidth
-              required
-              helperText="Apply opens the careers form for this role, so match the job title."
+            <Autocomplete<CareerRoleOption, false, false, true>
+              freeSolo
+              options={roleOptions}
+              loading={rolesLoading}
+              groupBy={(role) => role.category}
+              getOptionLabel={(role) => (typeof role === 'string' ? role : role.title)}
+              isOptionEqualToValue={(a, b) => a.title === b.title}
+              inputValue={form?.title || ''}
+              onInputChange={(_, value, reason) => {
+                if (reason === 'input' || reason === 'clear') pickRole(value);
+              }}
+              onChange={(_, value) => pickRole(value)}
+              renderInput={(params) => (
+                <TextField
+                  {...params}
+                  label="Role"
+                  required
+                  helperText={
+                    !form?.title.trim()
+                      ? 'Pick an open role to fill the location and strip line, or type a custom role.'
+                      : isOpenRole(form.title)
+                        ? 'Open role: Apply opens the careers form for this role.'
+                        : 'Custom role: not in the open roles list, so Apply opens the general application form.'
+                  }
+                />
+              )}
             />
             <TextField label="Location" value={form?.location || ''} onChange={field('location')} fullWidth />
             <TextField
@@ -378,7 +422,7 @@ const HiringPosters: React.FC = () => {
               onChange={field('line')}
               fullWidth
               inputProps={{ maxLength: 200 }}
-              helperText="For example the main duties or the salary range."
+              helperText={`Filled from the role when you pick one. Edit freely. ${(form?.line || '').length}/200`}
             />
             <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2}>
               <TextField

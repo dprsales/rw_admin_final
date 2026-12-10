@@ -1667,6 +1667,77 @@ export const updateHiringPost = (postId: string, data: HiringPostInput) =>
 
 export const deleteHiringPost = (postId: string) => http.delete(`/hiring-posts/${postId}`);
 
+/** An open role HR can pick for a hiring poster, with text to prefill the strip. */
+export interface CareerRoleOption {
+  title: string;
+  category: string;
+  location: string;
+  line: string;
+  source: 'website' | 'jobs';
+}
+
+/** The website build publishes the open roles its careers page lists. */
+const SITE_ROLES_URL =
+  ((import.meta as any).env?.VITE_SITE_URL || 'https://www.rajivwilliams.com').replace(/\/+$/, '') +
+  '/careers-roles.json';
+
+const LINE_MAX = 200;
+
+/** First sentence of the role description, plus its salary sentence if it has one. */
+const stripLine = (description: string, pay?: string): string => {
+  const text = String(description || '').replace(/\s+/g, ' ').trim();
+  const sentences = text.match(/[^.!?]+[.!?]?/g)?.map((s) => s.trim()).filter(Boolean) || [];
+  const salary = sentences.find((s) => /salary|₹|ctc|lpa/i.test(s));
+  const first = sentences.find((s) => s !== salary) || '';
+  const payText = salary || (pay && !/not disclosed/i.test(pay) ? `Salary ${pay}.` : '');
+  let line = [first, payText].filter(Boolean).join(' ');
+  if (line.length > LINE_MAX) line = `${line.slice(0, LINE_MAX - 1).replace(/\s+\S*$/, '')}…`;
+  return line;
+};
+
+/**
+ * Open roles for the Hiring posters picker: the careers page list first, then any live job
+ * from the jobs API that the page list does not already have. Either source may fail.
+ */
+export const getCareerRoleOptions = async (): Promise<CareerRoleOption[]> => {
+  const [site, jobs] = await Promise.allSettled([
+    fetch(SITE_ROLES_URL, { credentials: 'omit' }).then((r) => (r.ok ? r.json() : null)),
+    http.get('/jobs').then((r) => r.data),
+  ]);
+  const out: CareerRoleOption[] = [];
+  const seen = new Set<string>();
+  const add = (row: CareerRoleOption) => {
+    const key = row.title.trim().toLowerCase();
+    if (!key || seen.has(key)) return;
+    seen.add(key);
+    out.push(row);
+  };
+  if (site.status === 'fulfilled' && Array.isArray(site.value?.roles)) {
+    for (const role of site.value.roles) {
+      add({
+        title: String(role.title || ''),
+        category: String(role.category || 'Other'),
+        location: String(role.location || 'Hyderabad'),
+        line: stripLine(role.description),
+        source: 'website',
+      });
+    }
+  }
+  const jobRows = jobs.status === 'fulfilled' ? (Array.isArray(jobs.value) ? jobs.value : jobs.value?.jobs) : null;
+  if (Array.isArray(jobRows)) {
+    for (const job of jobRows) {
+      add({
+        title: String(job.jobTitle || job.title || ''),
+        category: 'Live jobs',
+        location: String(job.location || 'Hyderabad'),
+        line: stripLine(job.description, job.package),
+        source: 'jobs',
+      });
+    }
+  }
+  return out;
+};
+
 
 
 
