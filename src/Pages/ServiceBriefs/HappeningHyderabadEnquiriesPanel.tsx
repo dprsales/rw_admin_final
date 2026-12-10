@@ -18,7 +18,7 @@ import {
   TextField,
   Typography,
 } from '@mui/material';
-import { Close, DeleteOutline, Search } from '@mui/icons-material';
+import { Close, DeleteOutline, PrintOutlined, Search } from '@mui/icons-material';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'react-toastify';
 import {
@@ -37,6 +37,7 @@ import {
   formatDate,
   StepSection,
 } from './shared';
+import { printBrief, type PrintDoc } from './printBrief';
 
 export interface HappeningHyderabadEnquiryRow {
   _id: string;
@@ -130,6 +131,59 @@ function briefView(detail: HappeningHyderabadEnquiryRow) {
     additionalNotes: pick(additional.additionalNotes, brief.additionalNotes, detail.message),
   };
 }
+
+const toPrintDoc = (detail: HappeningHyderabadEnquiryRow): PrintDoc => {
+  const brief = briefView(detail);
+  const utmBits = [
+    detail.utmSource && `source=${detail.utmSource}`,
+    detail.utmMedium && `medium=${detail.utmMedium}`,
+    detail.utmCampaign && `campaign=${detail.utmCampaign}`,
+    detail.utmContent && `content=${detail.utmContent}`,
+  ].filter(Boolean) as string[];
+  return {
+    kind: 'Happening Hyderabad brief',
+    title: detail.name || 'Happening Hyderabad brief',
+    subtitle: detail.businessName || '',
+    meta: [`Submitted ${formatDate(detail.createdAt)}`, brief.preferredMonth ? `Month: ${brief.preferredMonth}` : ''],
+    sections: [
+      {
+        step: '01',
+        title: 'Contact',
+        fields: [
+          { label: 'Name', value: detail.name },
+          { label: 'Business', value: detail.businessName },
+          { label: 'Email', value: detail.email },
+          { label: 'Phone', value: detail.phoneNumber },
+          { label: 'Website', value: brief.websiteUrl },
+          { label: 'LinkedIn', value: brief.linkedIn },
+        ],
+      },
+      {
+        step: '02',
+        title: 'Feature request',
+        fields: [
+          { label: 'Promote', value: detail.promoteGoal },
+          { label: 'Preferred month', value: brief.preferredMonth },
+          { label: 'Director feature', value: brief.includeDirector },
+          { label: 'Whom to tag on the post', value: brief.tagOnPost },
+          { label: 'Person to feature', value: brief.directorName },
+          { label: 'Designation', value: brief.directorDesignation },
+        ],
+        chips: [{ label: 'Feature type', items: brief.featureTypes }],
+        texts: [
+          { label: 'About the brand', value: brief.aboutBrand },
+          { label: 'Why feature', value: brief.whyFeature },
+          { label: 'Notes', value: brief.additionalNotes },
+        ],
+      },
+      {
+        step: '03',
+        title: 'Source',
+        fields: [{ label: 'UTM', value: utmBits.join(' · '), full: true }],
+      },
+    ],
+  };
+};
 
 const HappeningHyderabadEnquiriesPanel: React.FC = () => {
   const queryClient = useQueryClient();
@@ -314,6 +368,9 @@ const HappeningHyderabadEnquiriesPanel: React.FC = () => {
               <DialogActions>
                 <Button color="error" startIcon={<DeleteOutline />} onClick={() => setDeleteId(detail._id)}>
                   Delete
+                </Button>
+                <Button variant="outlined" startIcon={<PrintOutlined />} onClick={() => printBrief(toPrintDoc(detail))}>
+                  Print
                 </Button>
                 <Button onClick={() => setDetail(null)}>Close</Button>
               </DialogActions>

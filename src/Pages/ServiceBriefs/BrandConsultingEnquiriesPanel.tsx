@@ -25,7 +25,7 @@ import {
   TextField,
   Typography,
 } from '@mui/material';
-import { Close, DeleteOutline, EditOutlined, Search, StyleOutlined } from '@mui/icons-material';
+import { Close, DeleteOutline, EditOutlined, PrintOutlined, Search, StyleOutlined } from '@mui/icons-material';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'react-toastify';
 import {
@@ -50,6 +50,7 @@ import {
   splitPicks,
   StepSection,
 } from './shared';
+import { printBrief, type PrintDoc } from './printBrief';
 
 export interface BrandAssetRow {
   key: string;
@@ -79,6 +80,56 @@ export interface BrandConsultingEnquiryRow {
   createdAt: string;
   updatedAt?: string;
 }
+
+const toPrintDoc = (row: BrandConsultingEnquiryRow): PrintDoc => ({
+  kind: 'Brand consulting brief',
+  title: row.name || 'Brand consulting brief',
+  subtitle: row.projectName || row.company || '',
+  meta: [`Submitted ${formatDate(row.createdAt)}`, row.pageSource ? `Source: ${row.pageSource}` : ''],
+  sections: [
+    {
+      step: '01',
+      title: 'Details',
+      fields: [
+        { label: 'Name', value: row.name },
+        { label: 'Role', value: row.role },
+        { label: 'Email', value: row.email },
+        { label: 'Phone', value: row.phoneNumber },
+        { label: 'Company', value: row.company },
+        { label: 'Project', value: row.projectName },
+        { label: 'Location', value: row.location },
+        { label: 'Source', value: row.pageSource },
+      ],
+    },
+    {
+      step: '02',
+      title: 'Need',
+      chips: [
+        { label: 'What you need', items: row.brandNeed ? [row.brandNeed] : [] },
+        { label: 'Areas of help', items: row.helpAreas },
+        { label: 'Project stage', items: row.projectStage ? [row.projectStage] : [] },
+        { label: 'Timeline', items: row.timeline ? [row.timeline] : [] },
+      ],
+    },
+    {
+      step: '03',
+      title: 'Assets',
+      assets: {
+        items: row.brandAssets,
+        skipped: row.assetsMode === 'skipped',
+        skipReason: row.assetsSkipReason,
+      },
+    },
+    {
+      step: '04',
+      title: 'Challenge',
+      chips: [
+        { label: 'Biggest brand challenge', items: splitPicks(row.challenge) },
+        { label: 'Anything else', items: splitPicks(row.moreDetail) },
+      ],
+    },
+  ],
+});
 
 const EMPTY: BrandConsultingEnquiryRow[] = [];
 
@@ -498,6 +549,15 @@ const BrandConsultingEnquiriesPanel: React.FC = () => {
                 Delete
               </Button>
               <Box sx={{ display: 'flex', gap: 1 }}>
+                {!editing ? (
+                  <Button
+                    variant="outlined"
+                    startIcon={<PrintOutlined />}
+                    onClick={() => printBrief(toPrintDoc(selected))}
+                  >
+                    Print
+                  </Button>
+                ) : null}
                 {!editing ? (
                   <Button
                     variant="contained"
