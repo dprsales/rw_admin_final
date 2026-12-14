@@ -692,6 +692,7 @@ export const updateAdminListing = async (
     ownerName?: string;
     email?: string;
     mobile?: string;
+    hiddenMedia?: string[];
   },
 ) => {
   const response = await http.patch(`/properties/admin/${id}`, data);
@@ -709,6 +710,12 @@ export const uploadAdminListingMedia = async (id: string, files: File[]) => {
 
 export const approveAdminListing = async (id: string) => {
   const response = await http.patch(`/properties/admin/${id}/approve`);
+  return response.data;
+};
+
+/** Move a listing to any status (see Pages/Listings/listingStatus.tsx). */
+export const setAdminListingStatus = async (id: string, status: string, reason?: string) => {
+  const response = await http.patch(`/properties/admin/${id}/status`, { status, reason: reason || undefined });
   return response.data;
 };
 

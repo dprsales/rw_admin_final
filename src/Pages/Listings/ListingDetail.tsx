@@ -20,12 +20,14 @@ import {
   IconButton,
   InputLabel,
   Link,
+  Menu,
   MenuItem,
   Paper,
   Select,
   Stack,
   Switch,
   TextField,
+  Tooltip,
   Typography,
 } from '@mui/material'
 import {
@@ -39,10 +41,11 @@ import {
   DeleteOutline,
   EditOutlined,
   ExpandMore,
-  HighlightOff,
   OpenInNew,
   PlayCircleOutline,
   SaveOutlined,
+  VisibilityOffOutlined,
+  VisibilityOutlined,
   ZoomIn,
 } from '@mui/icons-material'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -53,16 +56,16 @@ import EmptyState from '../../Components/EmptyState'
 import ConfirmDialog from '../../Components/ConfirmDialog'
 import { PageSkeleton } from '../../Components/LoadingState'
 import { tokens } from '../../Theme/tokens'
+import { ListingStatus, StatusAction, StatusChip, StatusNoteDialog, statusActions, statusLabel } from './listingStatus'
 import {
   approveAdminListing,
   uploadAdminListingMedia,
+  setAdminListingStatus,
   deleteAdminListing,
   getAdminListing,
-  rejectAdminListing,
   updateAdminListing,
 } from '../../api/services'
 
-type ListingStatus = 'pending' | 'approved' | 'rejected'
 
 interface AdminListing {
   _id: string
@@ -75,6 +78,7 @@ interface AdminListing {
   status: ListingStatus
   priceValue?: number
   coverImage?: string
+  hiddenMedia?: string[]
   email?: string
   mobile?: string
   ownerName?: string
@@ -153,6 +157,7 @@ type EditForm = {
   negativeNote: string
   imagesText: string
   videosText: string
+  hiddenMedia: string[]
   additionalSpaces: string
   propertyHighlights: string
   priceAdvantages: string
@@ -161,11 +166,6 @@ type EditForm = {
   locationAdvantagesText: string
 }
 
-const STATUS_COLOR: Record<ListingStatus, 'warning' | 'success' | 'error'> = {
-  pending: 'warning',
-  approved: 'success',
-  rejected: 'error',
-}
 
 const LISTING_TYPES = ['Sale', 'Rent']
 const PROPERTY_TYPES = ['Apartment', 'Villa', 'Plot', 'Builder Floor', 'Penthouse', 'Independent House']
@@ -273,11 +273,33 @@ function RichText({ text, clampLines = 8 }: { text?: string; clampLines?: number
   )
 }
 
-const STATUS_LABEL: Record<string, string> = {
-  pending: 'Waiting for review',
-  approved: 'Live',
-  rejected: 'Rejected',
-}
+
+const HiddenTag = () => (
+  <Box
+    sx={{
+      position: 'absolute',
+      top: 8,
+      right: 8,
+      zIndex: 2,
+      display: 'inline-flex',
+      alignItems: 'center',
+      gap: 0.5,
+      px: 1,
+      py: 0.25,
+      borderRadius: 999,
+      fontSize: 11,
+      fontWeight: 700,
+      bgcolor: 'rgba(12,14,18,0.85)',
+      color: tokens.goldText,
+      border: `1px solid ${tokens.gold}`,
+    }}
+  >
+    <VisibilityOffOutlined sx={{ fontSize: 13 }} /> Hidden
+  </Box>
+)
+
+/** Dimmed look for a photo / video hidden from the website. */
+const hiddenMediaSx = { opacity: 0.35, filter: 'grayscale(1)' } as const
 
 const MediaEditor: React.FC<{
   title: string
@@ -287,7 +309,10 @@ const MediaEditor: React.FC<{
   value: string
   onChange: (v: string) => void
   upload: (files: File[]) => Promise<{ url: string }[]>
-}> = ({ title, helper, accept, kind, value, onChange, upload }) => {
+  /** URLs hidden from the website (file kept). */
+  hidden: string[]
+  onHiddenChange: (next: string[]) => void
+}> = ({ title, helper, accept, kind, value, onChange, upload, hidden, onHiddenChange }) => {
   const [busy, setBusy] = useState(false)
   const [dragFrom, setDragFrom] = useState<number | null>(null)
   const [dragOver, setDragOver] = useState<number | null>(null)
@@ -296,6 +321,17 @@ const MediaEditor: React.FC<{
   const urls = textToUrls(value)
   const isImage = kind === 'image'
   const set = (list: string[]) => onChange(list.join('\n'))
+  const hiddenSet = new Set(hidden)
+  const coverUrl = isImage ? urls.find((u) => !hiddenSet.has(u)) : undefined
+  const hiddenCount = urls.filter((u) => hiddenSet.has(u)).length
+  const toggleHidden = (u: string) => {
+    if (hiddenSet.has(u)) return onHiddenChange(hidden.filter((h) => h !== u))
+    if (isImage && urls.filter((x) => !hiddenSet.has(x)).length <= 1) {
+      toast.error('Keep at least one photo visible on the website.')
+      return
+    }
+    onHiddenChange([...hidden, u])
+  }
 
   const moveTo = (from: number, to: number) => {
     if (from === to || to < 0 || to >= urls.length) return
@@ -351,7 +387,7 @@ const MediaEditor: React.FC<{
       >
         <Box>
           <Typography variant="subtitle2" sx={{ fontWeight: 700 }}>
-            {title} <Box component="span" sx={{ color: tokens.textMuted, fontWeight: 500 }}>({urls.length})</Box>
+            {title} <Box component="span" sx={{ color: tokens.textMuted, fontWeight: 500 }}>({urls.length}{hiddenCount ? ` · ${hiddenCount} hidden` : ''})</Box>
           </Typography>
           <Typography variant="caption" color="text.secondary">{helper}</Typography>
         </Box>
@@ -399,7 +435,8 @@ const MediaEditor: React.FC<{
         }}
       >
         {urls.map((u, i) => {
-          const isCover = isImage && i === 0
+          const isHidden = hiddenSet.has(u)
+          const isCover = isImage && u === coverUrl
           return (
             <Box
               key={`${u}-${i}`}
@@ -431,6 +468,7 @@ const MediaEditor: React.FC<{
                 overflow: 'hidden',
                 border: '1px solid',
                 borderColor: isCover ? tokens.gold : dragOver === i ? tokens.goldHover : tokens.border,
+                borderStyle: isHidden ? 'dashed' : 'solid',
                 bgcolor: tokens.panelAlt,
                 opacity: dragFrom === i ? 0.45 : 1,
                 cursor: 'grab',
@@ -440,10 +478,10 @@ const MediaEditor: React.FC<{
               <Box sx={{ position: 'relative', aspectRatio: '4 / 3', bgcolor: tokens.black }}>
                 {isImage ? (
                   <Box component="img" src={u} alt={`${title} ${i + 1}`} loading="lazy" draggable={false}
-                    sx={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
+                    sx={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', display: 'block', ...(isHidden ? hiddenMediaSx : {}) }} />
                 ) : (
                   <Box component="video" src={u} muted preload="metadata"
-                    sx={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
+                    sx={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', display: 'block', ...(isHidden ? hiddenMediaSx : {}) }} />
                 )}
                 <Box
                   sx={{
@@ -457,11 +495,32 @@ const MediaEditor: React.FC<{
                     fontWeight: 700,
                     letterSpacing: 0.3,
                     bgcolor: isCover ? tokens.gold : 'rgba(12,14,18,0.78)',
-                    color: isCover ? tokens.black : tokens.text,
+                    color: isCover ? tokens.black : isHidden ? tokens.textMuted : tokens.text,
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 0.5,
                   }}
                 >
-                  {isCover ? 'Cover' : i + 1}
+                  {isHidden && <VisibilityOffOutlined sx={{ fontSize: 13 }} />}
+                  {isCover ? 'Cover' : isHidden ? 'Hidden' : i + 1}
                 </Box>
+                <Tooltip title={isHidden ? 'Show on website' : 'Hide from website (file is kept)'}>
+                  <IconButton
+                    size="small"
+                    aria-label={isHidden ? `Show ${isImage ? 'photo' : 'video'} ${i + 1} on website` : `Hide ${isImage ? 'photo' : 'video'} ${i + 1} from website`}
+                    aria-pressed={isHidden}
+                    onClick={() => toggleHidden(u)}
+                    sx={{
+                      ...ctrlSx,
+                      position: 'absolute',
+                      top: 6,
+                      right: 44,
+                      ...(isHidden ? { bgcolor: tokens.goldSoft, color: tokens.goldText, borderColor: tokens.gold } : {}),
+                    }}
+                  >
+                    {isHidden ? <VisibilityOffOutlined sx={{ fontSize: 18 }} /> : <VisibilityOutlined sx={{ fontSize: 18 }} />}
+                  </IconButton>
+                </Tooltip>
                 <IconButton
                   size="small"
                   aria-label={`Remove ${isImage ? 'photo' : 'video'} ${i + 1}`}
@@ -475,7 +534,7 @@ const MediaEditor: React.FC<{
                 <IconButton size="small" aria-label="Move earlier" disabled={i === 0} onClick={() => moveTo(i, i - 1)} sx={ctrlSx}>
                   <ChevronLeft sx={{ fontSize: 20 }} />
                 </IconButton>
-                {isImage && !isCover ? (
+                {isImage && !isCover && !isHidden ? (
                   <Button size="small" onClick={() => moveTo(i, 0)} sx={{ minWidth: 0, px: 1, fontSize: 12, whiteSpace: 'nowrap' }}>
                     Make cover
                   </Button>
@@ -626,6 +685,7 @@ function toForm(listing: AdminListing): EditForm {
     negativeNote: d.negativeNote || '',
     imagesText: urlsToText(d.images),
     videosText: urlsToText(d.videos),
+    hiddenMedia: Array.isArray(listing.hiddenMedia) ? listing.hiddenMedia : [],
     additionalSpaces: joinList(d.additionalSpaces),
     propertyHighlights: joinList(d.propertyHighlights),
     priceAdvantages: joinList(d.priceAdvantages),
@@ -638,7 +698,9 @@ function toForm(listing: AdminListing): EditForm {
 function formToPayload(form: EditForm) {
   const images = textToUrls(form.imagesText)
   const videos = textToUrls(form.videosText)
+  const all = new Set([...images, ...videos])
   return {
+    hiddenMedia: form.hiddenMedia.filter((u) => all.has(u)),
     city: form.city.trim(),
     listingType: form.listingType,
     ownerName: form.ownerName.trim(),
@@ -776,8 +838,6 @@ export default function ListingDetail() {
   const [editing, setEditing] = useState(false)
   const [form, setForm] = useState<EditForm | null>(null)
   const [formError, setFormError] = useState('')
-  const [rejectOpen, setRejectOpen] = useState(false)
-  const [rejectReason, setRejectReason] = useState('')
   const [expanded, setExpanded] = useState<string[]>(['overview', 'owner', 'basic'])
   const [mediaPreview, setMediaPreview] = useState<{ kind: 'image' | 'video'; index: number } | null>(null)
   const [pendingDelete, setPendingDelete] = useState<AdminListing | null>(null)
@@ -847,25 +907,25 @@ export default function ListingDetail() {
     setExpanded((cur) => (cur.includes(key) ? cur.filter((k) => k !== key) : [...cur, key]))
   }
 
-  const approveMut = useMutation({
-    mutationFn: () => approveAdminListing(id!),
-    onSuccess: () => {
-      toast.success('Listing approved and live')
+  const [noteAction, setNoteAction] = useState<StatusAction | null>(null)
+  const [statusMenu, setStatusMenu] = useState<HTMLElement | null>(null)
+  const statusMut = useMutation({
+    mutationFn: ({ to, note }: { to: ListingStatus; note?: string }) => setAdminListingStatus(id!, to, note),
+    onSuccess: (_res, vars) => {
+      toast.success(`Status changed to ${statusLabel(vars.to)}`)
+      setNoteAction(null)
       invalidate()
     },
-    onError: () => toast.error('Could not approve listing'),
-  })
-
-  const rejectMut = useMutation({
-    mutationFn: (reason?: string) => rejectAdminListing(id!, reason),
-    onSuccess: () => {
-      toast.success('Listing rejected')
-      setRejectOpen(false)
-      setRejectReason('')
-      invalidate()
+    onError: (err: any) => {
+      const msg = err?.response?.data?.message
+      toast.error(Array.isArray(msg) ? msg[0] : msg || 'Could not change status')
     },
-    onError: () => toast.error('Could not reject listing'),
   })
+  const runAction = (action: StatusAction) => {
+    setStatusMenu(null)
+    if (action.note) setNoteAction(action)
+    else statusMut.mutate({ to: action.to })
+  }
 
   const deleteMut = useMutation({
     mutationFn: () => deleteAdminListing(id!),
@@ -910,6 +970,8 @@ export default function ListingDetail() {
   const d = listing?.details || {}
   const images = Array.isArray(d.images) ? d.images.filter((u: unknown) => typeof u === 'string') : []
   const videos = Array.isArray(d.videos) ? d.videos.filter((u: unknown) => typeof u === 'string') : []
+  const hiddenSet = new Set<string>(Array.isArray(listing?.hiddenMedia) ? listing!.hiddenMedia : [])
+  const hiddenCount = [...images, ...videos].filter((u: string) => hiddenSet.has(u)).length
   const amenityEntries = useMemo(() => {
     if (!d.amenities || typeof d.amenities !== 'object') return [] as [string, string[]][]
     return Object.entries(d.amenities as Record<string, string[]>).filter(([, list]) => Array.isArray(list) && list.length)
@@ -981,8 +1043,8 @@ export default function ListingDetail() {
       return false
     }
     const images = textToUrls(form.imagesText)
-    if (!images.length) {
-      setFormError('Keep at least one photo.')
+    if (!images.length || images.every((u) => form.hiddenMedia.includes(u))) {
+      setFormError(images.length ? 'Keep at least one photo visible on the website.' : 'Keep at least one photo.')
       setExpanded((cur) => (cur.includes('media') ? cur : [...cur, 'media']))
       return false
     }
@@ -1000,6 +1062,11 @@ export default function ListingDetail() {
     if (!form || !validForm()) return
     saveAcceptMut.mutate(formToPayload(form))
   }
+
+  const isLiveish = ['approved', 'sold', 'rented'].includes(listing.status)
+  const allActions = statusActions(listing.status as ListingStatus, listing.listingType)
+  const primaryAction = allActions[0]
+  const moreActions = allActions.slice(1)
 
   const accordionSx = {
     borderRadius: '12px !important',
@@ -1038,14 +1105,14 @@ export default function ListingDetail() {
           borderColor: editing ? tokens.gold : 'divider',
           bgcolor: editing ? tokens.goldSoft : 'background.paper',
           display: 'flex',
-          flexDirection: { xs: 'column', md: 'row' },
-          alignItems: { xs: 'stretch', md: 'center' },
+          flexDirection: { xs: 'column', lg: 'row' },
+          alignItems: { xs: 'stretch', lg: 'center' },
           justifyContent: 'space-between',
           gap: 1.5,
         }}
       >
         <Stack direction="row" spacing={1} useFlexGap flexWrap="wrap" alignItems="center">
-          <Chip size="small" label={STATUS_LABEL[listing.status] || listing.status} color={STATUS_COLOR[listing.status]} />
+          <StatusChip status={listing.status} />
           <Chip size="small" variant="outlined" label={listing.listingType || '-'} />
           {listing.bhk && <Chip size="small" variant="outlined" label={listing.bhk} />}
           <Chip size="small" variant="outlined" label={formatPrice(listing.priceValue)} />
@@ -1060,32 +1127,33 @@ export default function ListingDetail() {
         {!editing && (
           <Box
             sx={{
-              display: 'grid',
-              gridTemplateColumns: { xs: '1fr 1fr', sm: 'repeat(4, auto)' },
+              // Buttons wrap to the next line instead of overlapping on narrow screens.
+              display: 'flex',
+              flexWrap: 'wrap',
               gap: 1,
               alignItems: 'center',
-              justifyContent: { sm: 'flex-start', md: 'flex-end' },
+              justifyContent: { xs: 'stretch', lg: 'flex-end' },
+              '& > .MuiButton-root': {
+                minHeight: 44,
+                whiteSpace: 'nowrap',
+                flex: { xs: '1 1 calc(50% - 4px)', sm: '0 0 auto' },
+              },
             }}
           >
-            {listing.status !== 'approved' && (
+            {primaryAction && (
               <Button
-                color="success"
+                color={primaryAction.color}
                 variant="contained"
-                startIcon={approveMut.isPending ? <CircularProgress size={16} color="inherit" /> : <CheckCircleOutline />}
-                disabled={approveMut.isPending}
-                onClick={() => approveMut.mutate()}
-                sx={{ minHeight: 44, gridColumn: { xs: '1 / -1', sm: 'auto' } }}
+                startIcon={statusMut.isPending ? <CircularProgress size={16} color="inherit" /> : <CheckCircleOutline />}
+                disabled={statusMut.isPending}
+                onClick={() => runAction(primaryAction)}
+                sx={{ flexBasis: { xs: '100% !important', sm: 'auto !important' } }}
               >
-                Accept listing
+                {primaryAction.label}
               </Button>
             )}
-            <Button
-              variant={listing.status === 'approved' ? 'contained' : 'outlined'}
-              startIcon={<EditOutlined />}
-              onClick={onStartEdit}
-              sx={{ minHeight: 44 }}
-            >
-              {listing.status === 'approved' ? (
+            <Button variant="outlined" startIcon={<EditOutlined />} onClick={onStartEdit}>
+              {isLiveish ? (
                 'Edit listing'
               ) : (
                 <>
@@ -1094,15 +1162,15 @@ export default function ListingDetail() {
                 </>
               )}
             </Button>
-            {listing.status !== 'rejected' && (
+            {moreActions.length > 0 && (
               <Button
-                color="warning"
                 variant="outlined"
-                startIcon={<HighlightOff />}
-                onClick={() => { setRejectReason(''); setRejectOpen(true) }}
-                sx={{ minHeight: 44 }}
+                endIcon={<ExpandMore />}
+                aria-haspopup="menu"
+                onClick={(e) => setStatusMenu(e.currentTarget)}
+                disabled={statusMut.isPending}
               >
-                Reject listing
+                Change status
               </Button>
             )}
             <Button
@@ -1111,10 +1179,34 @@ export default function ListingDetail() {
               startIcon={<DeleteOutline />}
               disabled={deleteMut.isPending}
               onClick={() => setPendingDelete(listing)}
-              sx={{ minHeight: 44, gridColumn: { xs: listing.status === 'rejected' ? 'auto' : '1 / -1', sm: 'auto' } }}
+              sx={{ flexBasis: { xs: moreActions.length > 0 ? '100% !important' : undefined, sm: 'auto !important' } }}
             >
               Delete
             </Button>
+            <Menu
+              anchorEl={statusMenu}
+              open={!!statusMenu}
+              onClose={() => setStatusMenu(null)}
+              anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
+              transformOrigin={{ vertical: 'top', horizontal: 'right' }}
+              slotProps={{ paper: { sx: { mt: 0.75, minWidth: 320, maxWidth: 380 } } }}
+            >
+              {moreActions.map((action) => (
+                <MenuItem key={action.to} onClick={() => runAction(action)} sx={{ alignItems: 'flex-start', py: 1.25, whiteSpace: 'normal' }}>
+                  <Box sx={{ width: '100%' }}>
+                    <Stack direction="row" alignItems="center" justifyContent="space-between" spacing={1.5}>
+                      <Typography variant="body2" sx={{ fontWeight: 600, color: action.color === 'error' ? tokens.dangerText : tokens.text }}>
+                        {action.label}
+                      </Typography>
+                      <StatusChip status={action.to} />
+                    </Stack>
+                    <Typography variant="caption" sx={{ color: tokens.textMuted, lineHeight: 1.4, display: 'block', mt: 0.25 }}>
+                      {action.help}
+                    </Typography>
+                  </Box>
+                </MenuItem>
+              ))}
+            </Menu>
           </Box>
         )}
       </Paper>
@@ -1204,7 +1296,7 @@ export default function ListingDetail() {
             <SectionTitle>Overview</SectionTitle>
             <Box sx={{ mt: 1 }}>
                 <Grid container columnSpacing={2} rowSpacing={1}>
-                  <Grid item xs={6} sm={4} md={6} lg={3}><FieldRow label="Status" value={STATUS_LABEL[listing.status] || listing.status} /></Grid>
+                  <Grid item xs={6} sm={4} md={6} lg={3}><FieldRow label="Status" value={statusLabel(listing.status)} /></Grid>
                   <Grid item xs={6} sm={4} md={6} lg={3}><FieldRow label="Views" value={listing.views ?? 0} /></Grid>
                   <Grid item xs={6} sm={4} md={6} lg={3}><FieldRow label="Enquiries" value={listing.enquiryCount ?? listing.enquiries?.length ?? 0} /></Grid>
                   <Grid item xs={6} sm={4} md={6} lg={3}><FieldRow label="Created" value={formatDate(listing.createdAt)} placeholder="Not yet" /></Grid>
@@ -1223,7 +1315,7 @@ export default function ListingDetail() {
                         }}
                       >
                         <Typography variant="caption" sx={{ display: 'block', mb: 0.5, color: tokens.warningText, fontWeight: 700, letterSpacing: 0.2 }}>
-                          Rejection note sent to the owner
+                          {listing.status === 'changes_requested' ? 'Changes the owner was asked to make' : 'Note sent to the owner'}
                         </Typography>
                         <Typography variant="body2" sx={{ whiteSpace: 'pre-wrap', lineHeight: 1.6 }}>{listing.rejectionReason}</Typography>
                       </Box>
@@ -1747,10 +1839,12 @@ export default function ListingDetail() {
               <Grid item xs={12}>
                 <MediaEditor
                   title="Photos"
-                  helper="Drag to reorder or use the arrows. The first photo is the cover."
+                  helper="Drag to reorder. The first visible photo is the cover. The eye hides a photo from the website without deleting it."
                   accept="image/*"
                   value={form.imagesText}
                   onChange={(v) => setField('imagesText', v)}
+                  hidden={form.hiddenMedia}
+                  onHiddenChange={(next) => setField('hiddenMedia', next)}
                   upload={(files) => uploadAdminListingMedia(id as string, files)}
                   kind="image"
                 />
@@ -1758,10 +1852,12 @@ export default function ListingDetail() {
               <Grid item xs={12}>
                 <MediaEditor
                   title="Videos"
-                  helper="Drag to reorder. Remove any video that should not show."
+                  helper="Drag to reorder. The eye hides a video from the website without deleting it."
                   accept="video/*"
                   value={form.videosText}
                   onChange={(v) => setField('videosText', v)}
+                  hidden={form.hiddenMedia}
+                  onHiddenChange={(next) => setField('hiddenMedia', next)}
                   upload={(files) => uploadAdminListingMedia(id as string, files)}
                   kind="video"
                 />
@@ -1770,7 +1866,7 @@ export default function ListingDetail() {
           ) : (
             <Stack spacing={2}>
               <Typography variant="caption" sx={{ color: tokens.textMuted }}>
-                Photos ({images.length}){videos.length === 0 ? ' · no videos' : ''} · click a photo to see it full size
+                Photos ({images.length}){hiddenCount ? ` · ${hiddenCount} hidden from the website` : ''}{videos.length === 0 ? ' · no videos' : ''} · click a photo to see it full size
               </Typography>
               {images.length === 0 && (
                 <Typography variant="body2" sx={{ color: tokens.textMuted, opacity: 0.6 }}>No photos</Typography>
@@ -1798,7 +1894,8 @@ export default function ListingDetail() {
                       position: 'relative',
                       p: 0,
                       border: '1px solid',
-                      borderColor: index === 0 ? tokens.gold : 'divider',
+                      borderStyle: hiddenSet.has(url) ? 'dashed' : 'solid',
+                      borderColor: url === listing.coverImage ? tokens.gold : 'divider',
                       borderRadius: 2,
                       overflow: 'hidden',
                       cursor: 'pointer',
@@ -1814,9 +1911,10 @@ export default function ListingDetail() {
                       component="img"
                       src={url}
                       alt={`Listing photo ${index + 1}`}
-                      sx={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
+                      sx={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', display: 'block', ...(hiddenSet.has(url) ? hiddenMediaSx : {}) }}
                     />
-                    {index === 0 && (
+                    {hiddenSet.has(url) && <HiddenTag />}
+                    {url === listing.coverImage && (
                       <Box
                         sx={{
                           position: 'absolute',
@@ -1863,13 +1961,15 @@ export default function ListingDetail() {
               {videos.length === 0 ? null : (
                 <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: 'repeat(2, minmax(0, 1fr))' }, gap: 2 }}>
                   {videos.map((url: string, index: number) => (
-                    <Paper key={url} variant="outlined" sx={{ p: 1.5, borderRadius: 2 }}>
+                    <Paper key={url} variant="outlined" sx={{ p: 1.5, borderRadius: 2, position: 'relative', borderStyle: hiddenSet.has(url) ? 'dashed' : 'solid' }}>
+                      {hiddenSet.has(url) && <HiddenTag />}
                       <Box
                         component="video"
                         src={url}
                         controls
                         preload="metadata"
                         sx={{
+                          ...(hiddenSet.has(url) ? hiddenMediaSx : {}),
                           width: '100%',
                           aspectRatio: '16 / 9',
                           objectFit: 'contain',
@@ -2019,7 +2119,9 @@ export default function ListingDetail() {
         </AccordionDetails>
       </Accordion>
 
-      {editing && scrollArea && createPortal(
+      {editing && scrollArea && (
+        // Fragment wrapper: MUI Box prop types do not accept a bare portal as a child.
+        <>{createPortal(
         <Box
           sx={{
             position: 'sticky',
@@ -2056,7 +2158,7 @@ export default function ListingDetail() {
                   Unsaved changes
                 </Typography>
                 <Typography variant="body2" color="text.secondary" sx={{ display: { xs: 'none', lg: 'block' } }}>
-                  {listing.status === 'approved' ? '· Saving keeps this listing live.' : '· Save keeps it waiting. Save and accept puts it live.'}
+                  {isLiveish ? `· Saving keeps it ${statusLabel(listing.status)}.` : '· Save keeps it waiting. Save and accept puts it live.'}
                 </Typography>
               </Stack>
             ) : (
@@ -2067,7 +2169,7 @@ export default function ListingDetail() {
             <Box
               sx={{
                 display: 'grid',
-                gridTemplateColumns: { xs: '1fr 1fr', sm: `repeat(${listing.status !== 'approved' ? 3 : 2}, auto)` },
+                gridTemplateColumns: { xs: '1fr 1fr', sm: `repeat(${!isLiveish ? 3 : 2}, auto)` },
                 gap: 1,
                 ml: { sm: 'auto' },
               }}
@@ -2076,7 +2178,7 @@ export default function ListingDetail() {
                 Cancel
               </Button>
               <Button
-                variant={listing.status === 'approved' ? 'contained' : 'outlined'}
+                variant={isLiveish ? 'contained' : 'outlined'}
                 startIcon={saveMut.isPending ? <CircularProgress size={16} color="inherit" /> : <SaveOutlined />}
                 disabled={!dirty || saveMut.isPending || saveAcceptMut.isPending}
                 onClick={() => formRef.current?.requestSubmit()}
@@ -2084,7 +2186,7 @@ export default function ListingDetail() {
                 <Box component="span" sx={{ display: { xs: 'none', sm: 'inline' } }}>Save changes</Box>
                 <Box component="span" sx={{ display: { xs: 'inline', sm: 'none' } }}>Save</Box>
               </Button>
-              {listing.status !== 'approved' && (
+              {!isLiveish && (
                 <Button
                   color="success"
                   variant="contained"
@@ -2100,6 +2202,7 @@ export default function ListingDetail() {
           </Box>
         </Box>,
         scrollArea,
+      )}</>
       )}
 
       <Dialog
@@ -2170,32 +2273,12 @@ export default function ListingDetail() {
         </DialogActions>
       </Dialog>
 
-      <Dialog open={rejectOpen} onClose={() => setRejectOpen(false)} maxWidth="sm" fullWidth>
-        <DialogTitle>Reject listing</DialogTitle>
-        <DialogContent>
-          <TextField
-            autoFocus
-            fullWidth
-            multiline
-            minRows={3}
-            label="Reason (emailed to the owner)"
-            value={rejectReason}
-            onChange={(e) => setRejectReason(e.target.value)}
-            sx={{ mt: 1 }}
-          />
-        </DialogContent>
-        <DialogActions>
-          <Button onClick={() => setRejectOpen(false)}>Cancel</Button>
-          <Button
-            color="warning"
-            variant="contained"
-            disabled={rejectMut.isPending}
-            onClick={() => rejectMut.mutate(rejectReason.trim() || undefined)}
-          >
-            Reject
-          </Button>
-        </DialogActions>
-      </Dialog>
+      <StatusNoteDialog
+        action={noteAction}
+        loading={statusMut.isPending}
+        onClose={() => setNoteAction(null)}
+        onConfirm={(note) => noteAction && statusMut.mutate({ to: noteAction.to, note })}
+      />
 
       <ConfirmDialog
         open={discardOpen || blocker.state === 'blocked'}

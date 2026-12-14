@@ -45,7 +45,6 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from 'react-router-dom'
 import { toast } from 'react-toastify'
 import {
-  approveAdminListing,
   bulkApproveAdminListings,
   bulkDeleteAdminListings,
   bulkDeleteAdminListingUsers,
@@ -55,7 +54,7 @@ import {
   deleteAdminListingUser,
   getAdminListings,
   getAdminListingUsers,
-  rejectAdminListing,
+  setAdminListingStatus,
   resetAdminListingUserPassword,
   updateAdminListingUser,
 } from '../../api/services'
@@ -64,8 +63,8 @@ import EmptyState from '../../Components/EmptyState'
 import ConfirmDialog from '../../Components/ConfirmDialog'
 import { TableSkeleton } from '../../Components/LoadingState'
 import { tokens } from '../../Theme/tokens'
+import { ListingStatus, STATUS_ORDER, STATUS_SHORT, StatusAction, StatusChip, StatusNoteDialog, statusActions, statusLabel } from './listingStatus'
 
-type ListingStatus = 'pending' | 'approved' | 'rejected'
 
 interface AdminListing {
   _id: string
@@ -106,11 +105,6 @@ interface ListingUserRow {
   lastLoginAt?: string
 }
 
-const STATUS_COLOR: Record<ListingStatus, 'warning' | 'success' | 'error'> = {
-  pending: 'warning',
-  approved: 'success',
-  rejected: 'error',
-}
 
 const formatPrice = (value?: number) => {
   if (!value || value <= 0) return '-'
@@ -160,8 +154,8 @@ function PropertiesPanel() {
   const [search, setSearch] = useState('')
   const [status, setStatus] = useState<'all' | ListingStatus>('all')
   const [selected, setSelected] = useState<string[]>([])
-  const [rejectTarget, setRejectTarget] = useState<{ ids: string[] } | null>(null)
-  const [rejectReason, setRejectReason] = useState('')
+  // Note dialog for Request changes / Reject, for one row or the bulk selection.
+  const [noteTarget, setNoteTarget] = useState<{ ids: string[]; action: StatusAction } | null>(null)
   const [actionMenu, setActionMenu] = useState<{ id: string; anchor: HTMLElement } | null>(null)
   const [pendingDelete, setPendingDelete] = useState<{ id: string } | null>(null)
   const [pendingBulkDelete, setPendingBulkDelete] = useState<string[] | null>(null)
@@ -182,24 +176,37 @@ function PropertiesPanel() {
     queryClient.invalidateQueries({ queryKey: ['admin-listings'] })
   }
 
-  const approveOne = useMutation({
-    mutationFn: (id: string) => approveAdminListing(id),
-    onSuccess: () => { toast.success('Listing approved and live'); invalidate() },
-    onError: () => toast.error('Could not approve listing'),
+  const statusOne = useMutation({
+    mutationFn: ({ id, to, note }: { id: string; to: ListingStatus; note?: string }) => setAdminListingStatus(id, to, note),
+    onSuccess: (_res, vars) => {
+      toast.success(`Status changed to ${statusLabel(vars.to)}`)
+      setNoteTarget(null)
+      invalidate()
+    },
+    onError: (err: any) => {
+      const msg = err?.response?.data?.message
+      toast.error(Array.isArray(msg) ? msg[0] : msg || 'Could not change status')
+    },
   })
 
-  const rejectOne = useMutation({
-    mutationFn: ({ ids, reason }: { ids: string[]; reason?: string }) =>
-      ids.length === 1 ? rejectAdminListing(ids[0], reason) : bulkRejectAdminListings(ids, reason),
-    onSuccess: () => {
-      toast.success('Listing rejected')
-      setRejectTarget(null)
-      setRejectReason('')
+  const bulkReject = useMutation({
+    mutationFn: ({ ids, reason }: { ids: string[]; reason?: string }) => bulkRejectAdminListings(ids, reason),
+    onSuccess: (res) => {
+      toast.success(`Rejected ${res?.updated ?? ''}`.trim())
+      setNoteTarget(null)
       setSelected([])
       invalidate()
     },
-    onError: () => toast.error('Could not reject listing'),
+    onError: () => toast.error('Could not reject listings'),
   })
+
+  const runRowAction = (row: AdminListing, action: StatusAction) => {
+    closeActionMenu()
+    if (action.note) setNoteTarget({ ids: [row._id], action })
+    else statusOne.mutate({ id: row._id, to: action.to })
+  }
+
+  const rejectAction = statusActions('pending').find((a) => a.to === 'rejected')!
 
   const deleteOne = useMutation({
     mutationFn: (id: string) => deleteAdminListing(id),
@@ -275,16 +282,19 @@ function PropertiesPanel() {
             InputProps={{ startAdornment: <InputAdornment position="start"><Search fontSize="small" /></InputAdornment> }}
           />
           <Stack direction="row" spacing={1} useFlexGap flexWrap="wrap" alignItems="center">
-            {(['all', 'pending', 'approved', 'rejected'] as const).map((value) => (
-              <Chip
-                key={value}
-                label={value === 'all' ? 'All' : value}
-                onClick={() => setStatus(value)}
-                color={status === value ? 'primary' : 'default'}
-                variant={status === value ? 'filled' : 'outlined'}
-                sx={{ textTransform: 'capitalize' }}
-              />
-            ))}
+            {(['all', ...STATUS_ORDER] as const).map((value) => {
+              const count = value === 'all' ? rows.length : rows.filter((r) => r.status === value).length
+              if (value !== 'all' && count === 0 && status !== value) return null
+              return (
+                <Chip
+                  key={value}
+                  label={`${value === 'all' ? 'All' : STATUS_SHORT[value]} · ${count}`}
+                  onClick={() => setStatus(value)}
+                  color={status === value ? 'primary' : 'default'}
+                  variant={status === value ? 'filled' : 'outlined'}
+                />
+              )
+            })}
             <Chip label={`${rows.length} total`} sx={{ bgcolor: tokens.goldSoft, color: tokens.goldText, fontWeight: 600 }} />
           </Stack>
         </Box>
@@ -295,7 +305,7 @@ function PropertiesPanel() {
             <Button size="small" variant="contained" color="success" disabled={bulkApprove.isPending}
               onClick={() => bulkApprove.mutate(selected)}>Accept</Button>
             <Button size="small" variant="outlined" color="warning"
-              onClick={() => { setRejectReason(''); setRejectTarget({ ids: selected }) }}>Reject</Button>
+              onClick={() => setNoteTarget({ ids: selected, action: rejectAction })}>Reject</Button>
             <Button size="small" variant="contained" color="error" disabled={bulkDelete.isPending}
               onClick={() => setPendingBulkDelete(selected)}>Delete</Button>
             <Button size="small" onClick={() => setSelected([])}>Clear</Button>
@@ -338,8 +348,23 @@ function PropertiesPanel() {
                 </TableRow>
               )}
               {filtered.map((row) => (
-                <TableRow key={row._id} hover selected={selected.includes(row._id)}>
-                  <TableCell padding="checkbox">
+                <TableRow
+                  key={row._id}
+                  hover
+                  selected={selected.includes(row._id)}
+                  tabIndex={0}
+                  aria-label={`Open ${row.title || 'listing'}`}
+                  onClick={(e) => {
+                    // Ctrl / Cmd click opens in a new tab, like a link.
+                    if (e.ctrlKey || e.metaKey) window.open(`/listings/${row._id}`, '_blank')
+                    else navigate(`/listings/${row._id}`)
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' && e.target === e.currentTarget) navigate(`/listings/${row._id}`)
+                  }}
+                  sx={{ cursor: 'pointer', '&:focus-visible': { outline: `2px solid ${tokens.gold}`, outlineOffset: -2 } }}
+                >
+                  <TableCell padding="checkbox" onClick={(e) => e.stopPropagation()}>
                     <Checkbox
                       checked={selected.includes(row._id)}
                       onChange={() => setSelected((cur) =>
@@ -359,9 +384,8 @@ function PropertiesPanel() {
                       <Box>
                         <Typography
                           variant="body2"
-                          sx={{ fontWeight: 600, maxWidth: 260, cursor: 'pointer', color: tokens.goldText }}
+                          sx={{ fontWeight: 600, maxWidth: 260, color: tokens.goldText }}
                           noWrap
-                          onClick={() => navigate(`/listings/${row._id}`)}
                         >
                           {row.details?.oneLineDescription || row.title || 'Untitled'}
                         </Typography>
@@ -381,7 +405,7 @@ function PropertiesPanel() {
                   </TableCell>
                   <TableCell>{formatPrice(row.priceValue)}</TableCell>
                   <TableCell>
-                    <Chip size="small" label={row.status} color={STATUS_COLOR[row.status]} sx={{ textTransform: 'capitalize' }} />
+                    <StatusChip status={row.status} />
                   </TableCell>
                   <TableCell>
                     <Stack direction="row" spacing={0.75} alignItems="center" sx={{ mb: 0.25 }}>
@@ -392,7 +416,7 @@ function PropertiesPanel() {
                     </Stack>
                     <Typography variant="caption" color="text.secondary">{formatDate(row.createdAt)}</Typography>
                   </TableCell>
-                  <TableCell align="right">
+                  <TableCell align="right" onClick={(e) => e.stopPropagation()}>
                     <IconButton
                       size="small"
                       aria-label="Listing actions"
@@ -452,19 +476,7 @@ function PropertiesPanel() {
                     <ListItemIcon><VisibilityOutlined fontSize="small" /></ListItemIcon>
                     <ListItemText>View details</ListItemText>
                   </MenuItem>
-                  {actionRow && actionRow.status !== 'approved' && (
-                    <MenuItem
-                      onClick={() => {
-                        closeActionMenu()
-                        approveOne.mutate(actionRow._id)
-                      }}
-                      disabled={approveOne.isPending}
-                    >
-                      <ListItemIcon><CheckCircleOutline fontSize="small" color="success" /></ListItemIcon>
-                      <ListItemText>Accept listing</ListItemText>
-                    </MenuItem>
-                  )}
-                  {actionRow && actionRow.status !== 'approved' && (
+                  {actionRow && !['approved', 'sold', 'rented'].includes(actionRow.status) && (
                     <MenuItem
                       onClick={() => {
                         closeActionMenu()
@@ -475,18 +487,25 @@ function PropertiesPanel() {
                       <ListItemText>Edit then accept</ListItemText>
                     </MenuItem>
                   )}
-                  {actionRow && actionRow.status !== 'rejected' && (
-                    <MenuItem
-                      onClick={() => {
-                        closeActionMenu()
-                        setRejectReason('')
-                        setRejectTarget({ ids: [actionRow._id] })
-                      }}
-                    >
-                      <ListItemIcon><HighlightOff fontSize="small" color="warning" /></ListItemIcon>
-                      <ListItemText>Reject listing</ListItemText>
-                    </MenuItem>
-                  )}
+                  {actionRow && statusActions(actionRow.status, actionRow.listingType).length > 0 && <Divider sx={{ my: 0.5 }} />}
+                  {actionRow &&
+                    statusActions(actionRow.status, actionRow.listingType).map((action) => (
+                      <MenuItem key={action.to} onClick={() => runRowAction(actionRow, action)} disabled={statusOne.isPending} sx={{ gap: 1.5 }}>
+                        <ListItemIcon>
+                          {action.to === 'approved' ? (
+                            <CheckCircleOutline fontSize="small" color="success" />
+                          ) : action.to === 'rejected' ? (
+                            <HighlightOff fontSize="small" color="error" />
+                          ) : action.to === 'changes_requested' ? (
+                            <EditOutlined fontSize="small" color="info" />
+                          ) : (
+                            <CheckCircleOutline fontSize="small" color="primary" />
+                          )}
+                        </ListItemIcon>
+                        <ListItemText>{action.label}</ListItemText>
+                        <StatusChip status={action.to} />
+                      </MenuItem>
+                    ))}
                   <Divider sx={{ my: 0.5 }} />
                   <MenuItem
                     onClick={() => {
@@ -507,32 +526,17 @@ function PropertiesPanel() {
         )}
       </Popper>
 
-      <Dialog open={!!rejectTarget} onClose={() => setRejectTarget(null)} maxWidth="sm" fullWidth>
-        <DialogTitle>Reject listing{rejectTarget && rejectTarget.ids.length > 1 ? 's' : ''}</DialogTitle>
-        <DialogContent>
-          <TextField
-            autoFocus
-            fullWidth
-            multiline
-            minRows={3}
-            label="Reason (emailed to the owner)"
-            value={rejectReason}
-            onChange={(e) => setRejectReason(e.target.value)}
-            sx={{ mt: 1 }}
-          />
-        </DialogContent>
-        <DialogActions>
-          <Button onClick={() => setRejectTarget(null)}>Cancel</Button>
-          <Button
-            color="warning"
-            variant="contained"
-            disabled={rejectOne.isPending || !rejectTarget}
-            onClick={() => rejectTarget && rejectOne.mutate({ ids: rejectTarget.ids, reason: rejectReason.trim() || undefined })}
-          >
-            Reject
-          </Button>
-        </DialogActions>
-      </Dialog>
+      <StatusNoteDialog
+        action={noteTarget?.action || null}
+        count={noteTarget?.ids.length || 1}
+        loading={statusOne.isPending || bulkReject.isPending}
+        onClose={() => setNoteTarget(null)}
+        onConfirm={(note) => {
+          if (!noteTarget) return
+          if (noteTarget.ids.length > 1) bulkReject.mutate({ ids: noteTarget.ids, reason: note || undefined })
+          else statusOne.mutate({ id: noteTarget.ids[0], to: noteTarget.action.to, note })
+        }}
+      />
 
       <ConfirmDialog
         open={pendingDelete !== null}
