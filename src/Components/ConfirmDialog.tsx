@@ -6,6 +6,7 @@ import {
   DialogActions,
   DialogContent,
   DialogTitle,
+  TextField,
   Typography,
 } from '@mui/material';
 import { tokens } from '../Theme/tokens';
@@ -19,6 +20,8 @@ type ConfirmDialogProps = {
   tone?: 'primary' | 'danger';
   loading?: boolean;
   confirmDisabled?: boolean;
+  /** When set, the user must type this word before the confirm button unlocks. */
+  confirmText?: string;
   children?: React.ReactNode;
   onConfirm: () => void;
   onClose: () => void;
@@ -37,12 +40,18 @@ const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
   tone = 'primary',
   loading = false,
   confirmDisabled = false,
+  confirmText,
   onConfirm,
   onClose,
   children,
 }) => {
   const titleId = React.useId();
   const descriptionId = React.useId();
+  const [typed, setTyped] = React.useState('');
+  React.useEffect(() => {
+    if (open) setTyped('');
+  }, [open]);
+  const typedOk = !confirmText || typed.trim().toUpperCase() === confirmText.toUpperCase();
 
   return (
     <Dialog
@@ -68,6 +77,22 @@ const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
           </Typography>
         ) : null}
         {children}
+        {confirmText ? (
+          <TextField
+            autoFocus
+            fullWidth
+            size="small"
+            value={typed}
+            onChange={(e) => setTyped(e.target.value)}
+            label={`Type ${confirmText} to confirm`}
+            disabled={loading}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && typedOk && !loading && !confirmDisabled) onConfirm();
+            }}
+            sx={{ mt: 2 }}
+            inputProps={{ autoComplete: 'off', spellCheck: false }}
+          />
+        ) : null}
       </DialogContent>
       <DialogActions>
         <Button
@@ -82,7 +107,7 @@ const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
           variant="contained"
           color={tone === 'danger' ? 'error' : 'primary'}
           onClick={onConfirm}
-          disabled={loading || confirmDisabled}
+          disabled={loading || confirmDisabled || !typedOk}
           startIcon={loading ? <CircularProgress size={14} color="inherit" /> : undefined}
         >
           {loading ? 'Working…' : confirmLabel}

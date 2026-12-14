@@ -34,6 +34,7 @@ import {
 import {
   CheckCircleOutline,
   DeleteOutline,
+  EditOutlined,
   HighlightOff,
   MailOutline,
   MoreVert,
@@ -135,7 +136,7 @@ export default function Listings() {
     <Box sx={{ p: { xs: 1, sm: 2 } }}>
       <PageHeader
         title="Listings"
-        description="Review owner and builder listings from the public site. Approve goes live. Delete removes media from CDN."
+        description="Review owner and builder listings from the public site. Accept goes live. Delete removes media from CDN."
         crumbs={[{ label: 'Listings' }]}
         actions={
           <Chip
@@ -292,7 +293,7 @@ function PropertiesPanel() {
           <Box sx={{ px: 2, pb: 2, display: 'flex', gap: 1, flexWrap: 'wrap' }}>
             <Chip label={`${selected.length} selected`} color="primary" variant="outlined" />
             <Button size="small" variant="contained" color="success" disabled={bulkApprove.isPending}
-              onClick={() => bulkApprove.mutate(selected)}>Approve</Button>
+              onClick={() => bulkApprove.mutate(selected)}>Accept</Button>
             <Button size="small" variant="outlined" color="warning"
               onClick={() => { setRejectReason(''); setRejectTarget({ ids: selected }) }}>Reject</Button>
             <Button size="small" variant="contained" color="error" disabled={bulkDelete.isPending}
@@ -460,7 +461,18 @@ function PropertiesPanel() {
                       disabled={approveOne.isPending}
                     >
                       <ListItemIcon><CheckCircleOutline fontSize="small" color="success" /></ListItemIcon>
-                      <ListItemText>Approve</ListItemText>
+                      <ListItemText>Accept listing</ListItemText>
+                    </MenuItem>
+                  )}
+                  {actionRow && actionRow.status !== 'approved' && (
+                    <MenuItem
+                      onClick={() => {
+                        closeActionMenu()
+                        navigate(`/listings/${actionRow._id}?edit=1`)
+                      }}
+                    >
+                      <ListItemIcon><EditOutlined fontSize="small" /></ListItemIcon>
+                      <ListItemText>Edit then accept</ListItemText>
                     </MenuItem>
                   )}
                   {actionRow && actionRow.status !== 'rejected' && (
@@ -472,7 +484,7 @@ function PropertiesPanel() {
                       }}
                     >
                       <ListItemIcon><HighlightOff fontSize="small" color="warning" /></ListItemIcon>
-                      <ListItemText>Reject</ListItemText>
+                      <ListItemText>Reject listing</ListItemText>
                     </MenuItem>
                   )}
                   <Divider sx={{ my: 0.5 }} />
@@ -524,9 +536,10 @@ function PropertiesPanel() {
 
       <ConfirmDialog
         open={pendingDelete !== null}
-        title="Delete listing?"
-        description="Delete this listing and its photos/videos from CDN permanently?"
-        confirmLabel="Delete"
+        title="Delete this listing?"
+        description={`"${rows.find((r) => r._id === pendingDelete?.id)?.title || 'This listing'}" and all its photos and videos will be removed for good. This cannot be undone.`}
+        confirmText="DELETE"
+        confirmLabel="Delete listing"
         tone="danger"
         loading={deleteOne.isPending}
         onConfirm={() => {
@@ -539,8 +552,9 @@ function PropertiesPanel() {
       <ConfirmDialog
         open={pendingBulkDelete !== null}
         title="Delete listings?"
-        description={`Delete ${pendingBulkDelete?.length ?? 0} listing(s)? Photos and enquiries for those listings are removed.`}
-        confirmLabel="Delete"
+        description={`${pendingBulkDelete?.length ?? 0} listing(s) and their photos, videos and enquiries will be removed for good. This cannot be undone.`}
+        confirmText="DELETE"
+        confirmLabel="Delete listings"
         tone="danger"
         loading={bulkDelete.isPending}
         onConfirm={() => {
@@ -787,8 +801,9 @@ function ListingUsersPanel() {
       <ConfirmDialog
         open={pendingDelete !== null}
         title="Delete listing account?"
-        description="Delete this listing account and every property it owns?"
-        confirmLabel="Delete"
+        description="This listing account and every property it owns will be removed for good. This cannot be undone."
+        confirmText="DELETE"
+        confirmLabel="Delete account"
         tone="danger"
         loading={deleteMut.isPending}
         onConfirm={() => {
@@ -801,8 +816,9 @@ function ListingUsersPanel() {
       <ConfirmDialog
         open={pendingBulkDelete !== null}
         title="Delete listing accounts?"
-        description={`Delete ${pendingBulkDelete?.length ?? 0} account(s) and all their listings?`}
-        confirmLabel="Delete"
+        description={`${pendingBulkDelete?.length ?? 0} account(s) and all their listings will be removed for good. This cannot be undone.`}
+        confirmText="DELETE"
+        confirmLabel="Delete accounts"
         tone="danger"
         loading={bulkDeleteMut.isPending}
         onConfirm={() => {
