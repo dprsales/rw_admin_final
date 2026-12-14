@@ -449,17 +449,10 @@ body.crm-nav-lock {
 }
 
 .crm-page {
+  /* Full width like the other admin pages (no centred box with side gaps on desktop). */
   width: 100%;
-  max-width: 1100px;
-  margin: 0 auto;
-}
-
-.crm-page--narrow {
-  max-width: 760px;
-}
-
-.crm-page--wide {
-  max-width: 1280px;
+  max-width: none;
+  margin: 0;
 }
 
 /* ——— Leadership dashboard ——— */
@@ -2275,10 +2268,6 @@ body.crm-nav-lock {
 
   .crm-main {
     padding: 28px 28px 36px;
-  }
-
-  .crm-page {
-    max-width: 1180px;
   }
 }
 
