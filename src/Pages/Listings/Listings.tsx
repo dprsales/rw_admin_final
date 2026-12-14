@@ -487,9 +487,9 @@ function PropertiesPanel() {
                       <ListItemText>Edit then accept</ListItemText>
                     </MenuItem>
                   )}
-                  {actionRow && statusActions(actionRow.status, actionRow.listingType).length > 0 && <Divider sx={{ my: 0.5 }} />}
+                  {actionRow && statusActions(actionRow.status, actionRow.listingType, !!actionRow.approvedAt).length > 0 && <Divider sx={{ my: 0.5 }} />}
                   {actionRow &&
-                    statusActions(actionRow.status, actionRow.listingType).map((action) => (
+                    statusActions(actionRow.status, actionRow.listingType, !!actionRow.approvedAt).map((action) => (
                       <MenuItem key={action.to} onClick={() => runRowAction(actionRow, action)} disabled={statusOne.isPending} sx={{ gap: 1.5 }}>
                         <ListItemIcon>
                           {action.to === 'approved' ? (

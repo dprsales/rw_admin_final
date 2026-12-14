@@ -1064,7 +1064,7 @@ export default function ListingDetail() {
   }
 
   const isLiveish = ['approved', 'sold', 'rented'].includes(listing.status)
-  const allActions = statusActions(listing.status as ListingStatus, listing.listingType)
+  const allActions = statusActions(listing.status as ListingStatus, listing.listingType, !!listing.approvedAt)
   const primaryAction = allActions[0]
   const moreActions = allActions.slice(1)
 

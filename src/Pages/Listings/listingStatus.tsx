@@ -89,7 +89,7 @@ export type StatusAction = {
  * Every other status, so admin can move a listing forward or back.
  * The first one is the main button for that status. Sold only for Sale, rented only for Rent.
  */
-export function statusActions(status: ListingStatus, listingType?: string): StatusAction[] {
+export function statusActions(status: ListingStatus, listingType?: string, wentLive?: boolean): StatusAction[] {
   const closedBefore = status === 'sold' || status === 'rented'
   const all: Record<ListingStatus, StatusAction> = {
     approved: closedBefore
@@ -111,8 +111,11 @@ export function statusActions(status: ListingStatus, listingType?: string): Stat
   // Main button first, then the rest in a steady order.
   const primary: ListingStatus = status === 'approved' ? close : 'approved'
   const order: ListingStatus[] = [primary, 'approved', 'pending', 'changes_requested', close, 'rejected']
+  // Sold / rented only for a listing that is or was live: a never-published listing cannot have closed through us.
+  const canClose = status === 'approved' || status === 'sold' || status === 'rented' || !!wentLive
   return order
-    .filter((to, i) => to !== status && order.indexOf(to) === i)
+    .filter((to) => canClose || (to !== 'sold' && to !== 'rented'))
+    .filter((to, i, list) => to !== status && list.indexOf(to) === i)
     .map((to) => all[to])
 }
 
