@@ -20,7 +20,6 @@ import ConfirmDialog from '../../Components/ConfirmDialog';
 import {
   CALL_STATUS_LABEL,
   CRM_SOURCE_LABEL,
-  FORM_ANSWER_LABELS,
   FORM_TRACK_LABEL,
   INTENT_LABEL,
   callAgentLabel,
@@ -37,10 +36,9 @@ import {
   STAGE_LABEL,
   STAGE_OPTIONS,
   TEMPERATURE_OPTIONS,
-  VISITOR_LABEL,
   stageDeskLabel,
 } from './Leads';
-import { visibleFormAnswers, visitorMessageText } from '../../utils/sheetLeadNote';
+import { leadFormAnswers, leadVisitorMessage } from '../../utils/leadAnswers';
 import {
   addLeadNote,
   assignLeadOwner,
@@ -240,20 +238,9 @@ const LeadModal: React.FC<LeadModalProps> = ({
     (isLeadCallInFlight(lead) ||
       (lead.lastCallStatus !== 'queued' && lead.lastCallStatus !== 'in_progress'));
 
-  const hasGuidance = Boolean(
-    lead.visitorType || lead.challenge || lead.challengeNote || lead.goal || lead.recommendedService,
-  );
+  const formRows = useMemo(() => leadFormAnswers(lead), [lead]);
 
-  const formRows = useMemo(
-    () =>
-      visibleFormAnswers(lead.formAnswers).map((row) => ({
-        ...row,
-        label: FORM_ANSWER_LABELS[row.key] || row.label,
-      })),
-    [lead.formAnswers],
-  );
-
-  const visitorNote = visitorMessageText(lead.message);
+  const visitorNote = leadVisitorMessage(lead);
 
   const trackLabel = lead.formTrack
     ? (FORM_TRACK_LABEL[lead.formTrack] || lead.formTrack)
@@ -1499,48 +1486,33 @@ const LeadModal: React.FC<LeadModalProps> = ({
             </FieldRow>
           </Section>
 
-          {formRows.length > 0 && (
-            <Section title={`Service form${trackLabel ? ` · ${trackLabel}` : ''}`}>
-              {formRows.map((row, index) => (
-                <React.Fragment key={row.key}>
+          <Section title={`Form answers${trackLabel ? ` · ${trackLabel}` : ''}`}>
+            {formRows.length ? (
+              formRows.map((row, index) => (
+                <React.Fragment key={`${row.key}-${index}`}>
                   {index > 0 && <Divider />}
-                  <FieldRow label={row.label}>{row.value}</FieldRow>
+                  <Box sx={{ py: 1.1 }}>
+                    <Typography
+                      variant="caption"
+                      sx={{ display: 'block', color: 'text.secondary', fontWeight: 600, mb: 0.35 }}
+                    >
+                      {row.question}
+                    </Typography>
+                    <Typography
+                      variant="body2"
+                      sx={{ color: 'text.primary', whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}
+                    >
+                      {row.answer}
+                    </Typography>
+                  </Box>
                 </React.Fragment>
-              ))}
-            </Section>
-          )}
-
-          {hasGuidance && (
-            <Section title="Guided finder">
-              {(lead.visitorType || lead.challenge || lead.goal) && (
-                <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1, py: 1.25 }}>
-                  {lead.visitorType && (
-                    <Chip size="small" label={VISITOR_LABEL[lead.visitorType] || lead.visitorType} />
-                  )}
-                  {lead.challenge && (
-                    <Chip size="small" variant="outlined" label={lead.challenge.replace(/_/g, ' ')} />
-                  )}
-                  {lead.goal && (
-                    <Chip size="small" variant="outlined" label={lead.goal.replace(/_/g, ' ')} />
-                  )}
-                </Box>
-              )}
-              {lead.challengeNote && (
-                <>
-                  <Divider />
-                  <FieldRow label="In their words">{lead.challengeNote}</FieldRow>
-                </>
-              )}
-              {lead.recommendedService && (
-                <>
-                  <Divider />
-                  <FieldRow label="Recommended">
-                    {SERVICE_LABEL[lead.recommendedService] || lead.recommendedService}
-                  </FieldRow>
-                </>
-              )}
-            </Section>
-          )}
+              ))
+            ) : (
+              <Typography variant="body2" sx={{ py: 1.25, color: 'text.secondary' }}>
+                No form answers on this lead.
+              </Typography>
+            )}
+          </Section>
 
           {!!lead.contentDownloads?.length && (
             <Section title="Content downloads">

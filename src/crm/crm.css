@@ -1243,6 +1243,23 @@ body.crm-nav-lock {
   border-top: 0;
 }
 
+/* Form answers: question on top, answer under it, so long questions read in full. */
+.crm-lead-facts--qa .crm-lead-facts__row {
+  grid-template-columns: 1fr;
+  gap: 4px;
+}
+
+.crm-lead-facts--qa dt {
+  text-transform: none;
+  letter-spacing: 0;
+  font-size: 12px;
+}
+
+.crm-lead-facts--qa dd {
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
 .crm-lead-facts__row dt {
   font-size: 11px;
   font-weight: 600;

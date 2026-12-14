@@ -152,10 +152,14 @@ function sliceFromHeaderRow(matrix: string[][]): string[][] {
   return matrix.slice(idx);
 }
 
+/** Team-side notes column. Goes to Team Notes, never to the person's answers. */
+const TEAM_NOTE_HEADERS = new Set(['notes', 'note']);
+
 function collectFormAnswers(rawHeaders: string[], cells: string[]): Record<string, string> {
   const out: Record<string, string> = {};
   rawHeaders.forEach((header, i) => {
     if (!header) return;
+    if (TEAM_NOTE_HEADERS.has(normHeader(header))) return;
     const val = String(cells[i] ?? '').trim();
     if (!val || val === '-') return;
     out[header] = val.slice(0, 4000);
@@ -192,25 +196,27 @@ function parseNoteAnswers(notes: string): Record<string, string> {
   return out;
 }
 
-function privyrVisitorMessage(
-  notes: string,
-  campaign: string,
-  parsed: Record<string, string>,
-): string {
-  const intro = String(notes || '')
+/** Lines of a Privyr notes cell that are not form answers: the team's own notes. */
+function privyrTeamNoteLines(notes: string): string[] {
+  return String(notes || '')
     .split(/\r?\n/)
     .map((line) => line.trim())
-    .find((line) => line && line !== '-' && !line.includes(':'));
+    .filter((line) => {
+      if (!line || line === '-') return false;
+      const match = line.match(/^([^:]{3,120}):\s*(.+)$/);
+      return !match;
+    });
+}
+
+/** Short visitor line for the Leads table: their answers, then the campaign. */
+function privyrVisitorMessage(campaign: string, parsed: Record<string, string>): string {
   const qa = Object.values(parsed)
     .map((value) => formatAnswerValue(value))
     .filter(Boolean);
-  if (intro || qa.length) {
-    return [intro, ...qa, campaign && campaign !== '-' ? campaign : '']
-      .filter(Boolean)
-      .join('. ')
-      .slice(0, 4000);
-  }
-  return String(notes || '').trim().slice(0, 4000);
+  return [...qa, campaign && campaign !== '-' ? campaign : '']
+    .filter(Boolean)
+    .join('. ')
+    .slice(0, 4000);
 }
 
 function mapCrmSource(raw: string): string {
@@ -301,7 +307,7 @@ function mapPrivyrRows(matrix: string[][]): DeskImportPreviewRow[] {
   const iPhone = idx(['phonenumber', 'phone', 'mobile']);
   const iWhatsapp = idx(['whatsappnumber', 'whatsapp']);
   const iEmail = idx(['email', 'emailaddress', 'mail']);
-  const iNotes = idx(['notes', 'note', 'message', 'comments']);
+  const iNotes = idx(['notes', 'note']);
   const iOwner = idx(['assignedteammember', 'owner', 'assignedto']);
   const iSource = idx(['source']);
   const iCampaign = idx(['facebookcampaign', 'campaign', 'campaignname']);
@@ -309,7 +315,6 @@ function mapPrivyrRows(matrix: string[][]): DeskImportPreviewRow[] {
   const iRef = idx(['clientreferenceid', 'referenceid']);
   const iMetaLead = idx(['metaleadid']);
   const iDead = idx(['dead']);
-  const iBudget = idx(['budget']);
   const iTags = idx(['tags', 'tag', 'labels', 'groups']);
   const iFollow = idx(['followup']);
   const iForm = idx(['facebookform', 'formname', 'form']);
@@ -339,7 +344,6 @@ function mapPrivyrRows(matrix: string[][]): DeskImportPreviewRow[] {
     const source = get(iSource);
     const ownerCell = ownerEmailFromCell(get(iOwner));
     const dead = isDeadFlag(get(iDead));
-    const budget = get(iBudget);
     const tags = get(iTags);
     const followUp = get(iFollow);
     const parsedNotes = parseNoteAnswers(notes);
@@ -347,11 +351,14 @@ function mapPrivyrRows(matrix: string[][]): DeskImportPreviewRow[] {
       ...collectFormAnswers(rawHeaders, cells),
       ...parsedNotes,
     };
-    const extraBits = [
-      budget && budget !== '-' ? `Budget: ${budget}` : '',
+    const teamNote = [
+      ...privyrTeamNoteLines(notes),
       tags && tags !== '-' ? `Tags: ${tags}` : '',
       followUp && followUp !== '-' ? `Follow up: ${followUp}` : '',
-    ].filter(Boolean);
+    ]
+      .filter(Boolean)
+      .join('\n')
+      .slice(0, 4000);
     const projectName = guessProjectName(campaign, notes);
     const createdAt = parsePrivyrDate(get(iDate));
     const metaLead = get(iMetaLead);
@@ -363,10 +370,7 @@ function mapPrivyrRows(matrix: string[][]): DeskImportPreviewRow[] {
           : '';
     const campaignLabel =
       formName && formName !== '-' ? formName : campaign && campaign !== '-' ? campaign : '';
-    const message = [privyrVisitorMessage(notes, campaignLabel, parsedNotes), ...extraBits]
-      .filter(Boolean)
-      .join('\n')
-      .slice(0, 4000);
+    const message = privyrVisitorMessage(campaignLabel, parsedNotes);
 
     const row: DeskImportPreviewRow = {
       line: r + 1,
@@ -385,6 +389,7 @@ function mapPrivyrRows(matrix: string[][]): DeskImportPreviewRow[] {
       ...(importRef && importRef !== '-' ? { importRef: importRef.slice(0, 120) } : {}),
       ...(createdAt ? { createdAt } : {}),
       formAnswers,
+      ...(teamNote ? { teamNote } : {}),
       status: 'ready',
     };
 
@@ -418,7 +423,7 @@ function mapMetaSheetRows(matrix: string[][]): DeskImportPreviewRow[] {
   const iCreated = idx(['createdtime', 'createdat', 'datecreated', 'date']);
   const iId = idx(['id', 'metaleadid']);
   const iProject = idx(['projectname', 'project']);
-  const iNotes = idx(['notes', 'note', 'message', 'comments']);
+  const iNotes = idx(['notes', 'note']);
 
   const out: DeskImportPreviewRow[] = [];
   for (let r = 1; r < matrix.length; r++) {
@@ -451,10 +456,8 @@ function mapMetaSheetRows(matrix: string[][]): DeskImportPreviewRow[] {
       .join('\n');
     const shortLine = visitorMessageText(extrasBlob) || formatAnswerValue(campaignLabel);
     const notes = get(iNotes);
-    const message = [shortLine, notes && shortLine.indexOf(notes) < 0 ? notes : '']
-      .filter(Boolean)
-      .join('\n')
-      .slice(0, 4000);
+    const teamNote = notes && notes !== '-' ? notes.slice(0, 4000) : '';
+    const message = shortLine.slice(0, 4000);
 
     const row: DeskImportPreviewRow = {
       line: r + 1,
@@ -471,6 +474,7 @@ function mapMetaSheetRows(matrix: string[][]): DeskImportPreviewRow[] {
       ...(importRef ? { importRef } : {}),
       ...(createdAt ? { createdAt } : {}),
       formAnswers,
+      ...(teamNote ? { teamNote } : {}),
       status: 'ready',
     };
 

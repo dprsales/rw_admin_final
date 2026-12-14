@@ -15,7 +15,7 @@ import {
 } from './crmRoles';
 import CrmEmpty from './CrmEmpty';
 import { formatCreatedAt, mapApiLeadToCrmRow, type CrmTemp } from './crmLeadRows';
-import { visibleFormAnswers, visitorMessageText } from '../utils/sheetLeadNote';
+import { leadFormAnswers, leadVisitorMessage } from '../utils/leadAnswers';
 
 const OUTCOMES = [
   'Connected',
@@ -41,6 +41,12 @@ type ApiLeadDetail = {
   createdAt?: string;
   message?: string;
   formAnswers?: Record<string, unknown>;
+  formTrack?: string;
+  company?: string;
+  visitorType?: string;
+  challenge?: string;
+  challengeNote?: string;
+  goal?: string;
   ownerId?: string | null;
   ownerName?: string | null;
   ownedByMe?: boolean;
@@ -236,8 +242,8 @@ const CrmLeadDetail: React.FC = () => {
   const followUnset = row.followUp === 'Not set';
   const stageTone = STAGE_TONE[row.stageKey] || 'grey';
   const created = formatCreatedAt(row.createdAt);
-  const message = visitorMessageText(api.message);
-  const answers = visibleFormAnswers(api.formAnswers);
+  const message = leadVisitorMessage(api);
+  const answers = leadFormAnswers(api);
   const hasPhone = row.phone.replace(/\D/g, '').length >= 10;
 
   return (
@@ -320,11 +326,11 @@ const CrmLeadDetail: React.FC = () => {
           <section className="crm-panel">
             <div className="crm-panel__head">Form answers</div>
             {answers.length ? (
-              <dl className="crm-lead-facts">
-                {answers.map((item) => (
-                  <div key={item.key} className="crm-lead-facts__row">
-                    <dt>{item.label}</dt>
-                    <dd>{item.value}</dd>
+              <dl className="crm-lead-facts crm-lead-facts--qa">
+                {answers.map((item, index) => (
+                  <div key={`${item.key}-${index}`} className="crm-lead-facts__row">
+                    <dt>{item.question}</dt>
+                    <dd>{item.answer}</dd>
                   </div>
                 ))}
               </dl>

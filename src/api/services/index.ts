@@ -182,6 +182,8 @@ export type StaffLeadImportRow = {
   createdAt?: string;
   importKind?: 'privyr' | 'meta';
   formAnswers?: Record<string, string>;
+  /** Sheet Notes column: saved as a Team Notes entry under the uploader. */
+  teamNote?: string;
 };
 
 export type StaffLeadImportResult = {
