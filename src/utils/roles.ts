@@ -115,7 +115,7 @@ export const ROLE_LABELS: Record<UserRole, string> = {
  * Directors: leadership seats with domain screens (Both by default; custom menus OK).
  */
 const WORKSPACES: Partial<Record<UserRole, string[]>> = {
-  ceo: ['/dashboard', '/money'],
+  ceo: ['/dashboard', '/money', '/listings'],
   director_ops: [
     '/dashboard',
     '/money',

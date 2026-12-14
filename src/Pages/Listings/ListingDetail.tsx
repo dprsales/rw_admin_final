@@ -51,6 +51,7 @@ import { PageSkeleton } from '../../Components/LoadingState'
 import { tokens } from '../../Theme/tokens'
 import {
   approveAdminListing,
+  uploadAdminListingMedia,
   deleteAdminListing,
   getAdminListing,
   rejectAdminListing,
@@ -197,6 +198,75 @@ const formatDate = (value?: string) => {
 
 const joinList = (value: unknown) =>
   Array.isArray(value) ? value.filter((v) => typeof v === 'string' && v.trim()).join(', ') : ''
+
+const MediaEditor: React.FC<{
+  title: string
+  helper: string
+  accept: string
+  kind: 'image' | 'video'
+  value: string
+  onChange: (v: string) => void
+  upload: (files: File[]) => Promise<{ url: string }[]>
+}> = ({ title, helper, accept, kind, value, onChange, upload }) => {
+  const [busy, setBusy] = useState(false)
+  const urls = textToUrls(value)
+  const set = (list: string[]) => onChange(list.join('\n'))
+  const move = (i: number, d: number) => {
+    const j = i + d
+    if (j < 0 || j >= urls.length) return
+    const next = [...urls]
+    ;[next[i], next[j]] = [next[j], next[i]]
+    set(next)
+  }
+  const onFiles = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(e.target.files || [])
+    e.target.value = ''
+    if (!files.length) return
+    setBusy(true)
+    try {
+      const done = await upload(files)
+      set([...urls, ...done.map((f) => f.url)])
+      toast.success(`${done.length} file${done.length === 1 ? '' : 's'} uploaded. Save to keep the change.`)
+    } catch (err: any) {
+      toast.error(err?.response?.data?.message || 'Upload failed')
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <Stack spacing={1.5}>
+      <Stack direction="row" alignItems="center" spacing={2}>
+        <Typography variant="subtitle2">{title} ({urls.length})</Typography>
+        <Button component="label" size="small" variant="outlined" disabled={busy}>
+          {busy ? 'Uploading...' : `Upload ${kind === 'image' ? 'photos' : 'videos'}`}
+          <input hidden type="file" multiple accept={accept} onChange={onFiles} />
+        </Button>
+      </Stack>
+      <Typography variant="caption" color="text.secondary">{helper}</Typography>
+      <Stack direction="row" spacing={1.5} useFlexGap flexWrap="wrap">
+        {urls.map((u, i) => (
+          <Paper key={u + i} variant="outlined" sx={{ p: 0.5, width: 132 }}>
+            {kind === 'image' ? (
+              <Box component="img" src={u} alt="" sx={{ width: '100%', height: 88, objectFit: 'cover', borderRadius: 0.5 }} />
+            ) : (
+              <Box component="video" src={u} muted sx={{ width: '100%', height: 88, objectFit: 'cover', borderRadius: 0.5 }} />
+            )}
+            <Stack direction="row" alignItems="center" justifyContent="space-between" sx={{ mt: 0.5 }}>
+              <Typography variant="caption" color={i === 0 && kind === 'image' ? 'primary' : 'text.secondary'}>
+                {i === 0 && kind === 'image' ? 'Cover' : i + 1}
+              </Typography>
+              <Box>
+                <IconButton size="small" aria-label="Move earlier" disabled={i === 0} onClick={() => move(i, -1)}>&lsaquo;</IconButton>
+                <IconButton size="small" aria-label="Move later" disabled={i === urls.length - 1} onClick={() => move(i, 1)}>&rsaquo;</IconButton>
+                <IconButton size="small" color="error" aria-label="Remove" onClick={() => set(urls.filter((_, k) => k !== i))}>&times;</IconButton>
+              </Box>
+            </Stack>
+          </Paper>
+        ))}
+      </Stack>
+    </Stack>
+  )
+}
 
 const splitList = (value: string) =>
   value
@@ -1199,26 +1269,25 @@ export default function ListingDetail() {
           {editing && form ? (
             <Grid container spacing={2}>
               <Grid item xs={12}>
-                <TextField
-                  fullWidth
-                  required
-                  multiline
-                  minRows={4}
-                  label="Photo URLs"
+                <MediaEditor
+                  title="Photos"
+                  helper="First photo is the cover. Use the arrows to reorder, X to remove."
+                  accept="image/*"
                   value={form.imagesText}
-                  onChange={(e) => setField('imagesText', e.target.value)}
-                  helperText="One https URL per line. First image becomes the cover."
+                  onChange={(v) => setField('imagesText', v)}
+                  upload={(files) => uploadAdminListingMedia(id as string, files)}
+                  kind="image"
                 />
               </Grid>
               <Grid item xs={12}>
-                <TextField
-                  fullWidth
-                  multiline
-                  minRows={2}
-                  label="Video URLs"
+                <MediaEditor
+                  title="Videos"
+                  helper="Reorder, remove or upload videos."
+                  accept="video/*"
                   value={form.videosText}
-                  onChange={(e) => setField('videosText', e.target.value)}
-                  helperText="One https URL per line"
+                  onChange={(v) => setField('videosText', v)}
+                  upload={(files) => uploadAdminListingMedia(id as string, files)}
+                  kind="video"
                 />
               </Grid>
             </Grid>

@@ -632,6 +632,15 @@ export const updateAdminListing = async (
   return response.data;
 };
 
+export const uploadAdminListingMedia = async (id: string, files: File[]) => {
+  const body = new FormData();
+  files.forEach((f) => body.append('files', f));
+  const response = await http.post(`/properties/admin/${id}/media`, body, {
+    headers: { 'Content-Type': 'multipart/form-data' },
+  });
+  return response.data as { url: string; path: string; originalName: string; size: number; type: string }[];
+};
+
 export const approveAdminListing = async (id: string) => {
   const response = await http.patch(`/properties/admin/${id}/approve`);
   return response.data;
