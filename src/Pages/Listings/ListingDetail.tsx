@@ -1016,7 +1016,7 @@ export default function ListingDetail() {
   }
 
   return (
-    <Box sx={{ p: { xs: 1, sm: 2 }, pb: editing ? 3 : 6, maxWidth: 1280, mx: 'auto' }} component="form" ref={formRef} onSubmit={onSave}>
+    <Box sx={{ p: { xs: 1, sm: 2 }, pb: editing ? 3 : 6 }} component="form" ref={formRef} onSubmit={onSave}>
       <PageHeader
         title={d.oneLineDescription || listing.title || 'Listing detail'}
         description={listing.title}
@@ -2036,10 +2036,8 @@ export default function ListingDetail() {
         >
           <Box
             sx={{
-              // Same width and side padding as the form, so the buttons line up with the cards above.
+              // Full width like the form, same side padding so the buttons line up with the cards above.
               // Scroll-area padding (14 / 20px) + form padding (8 / 16px), so edges match the cards exactly.
-              maxWidth: { xs: 1308, md: 1320 },
-              mx: 'auto',
               px: { xs: '22px', sm: '30px', md: '36px' },
               py: 1.5,
               pb: { xs: 'calc(12px + env(safe-area-inset-bottom))', sm: 1.5 },
