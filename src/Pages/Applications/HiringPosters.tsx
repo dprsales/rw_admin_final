@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import DateField from '../../Components/Inputs/DateField';
 import {
   Autocomplete,
   Box,
@@ -425,21 +426,18 @@ const HiringPosters: React.FC = () => {
               helperText={`Filled from the role when you pick one. Edit freely. ${(form?.line || '').length}/200`}
             />
             <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2}>
-              <TextField
+              <DateField
                 label="First day (optional)"
-                type="date"
+                size="medium"
                 value={form?.startsOn || ''}
-                onChange={field('startsOn')}
-                fullWidth
-                InputLabelProps={{ shrink: true }}
+                onChange={(next) => setForm((current) => (current ? { ...current, startsOn: next } : current))}
               />
-              <TextField
+              <DateField
                 label="Last day (optional)"
-                type="date"
+                size="medium"
                 value={form?.until || ''}
-                onChange={field('until')}
-                fullWidth
-                InputLabelProps={{ shrink: true }}
+                min={form?.startsOn || undefined}
+                onChange={(next) => setForm((current) => (current ? { ...current, until: next } : current))}
                 helperText="Hides itself after this day."
               />
             </Stack>

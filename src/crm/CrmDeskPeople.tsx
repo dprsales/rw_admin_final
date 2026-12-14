@@ -2,57 +2,14 @@ import React, { useEffect, useMemo, useState } from 'react';
 import Autocomplete from '@mui/material/Autocomplete';
 import Chip from '@mui/material/Chip';
 import TextField from '@mui/material/TextField';
-import { ThemeProvider, createTheme } from '@mui/material/styles';
+import { ThemeProvider } from '@mui/material/styles';
+import { deskMui } from './crmMuiTheme';
 import {
   CRM_ROLE_LABELS,
   CRM_ROLES,
   type CrmRole,
 } from './crmRoles';
 import type { CrmDeskPerson, CrmDeskProject } from '../api/services';
-
-const deskMui = createTheme({
-  palette: {
-    mode: 'dark',
-    primary: { main: '#C5A46D' },
-    background: { paper: '#14181F', default: '#0F1217' },
-    text: { primary: '#ECEEF2', secondary: '#8B939F' },
-    divider: '#262B33',
-  },
-  shape: { borderRadius: 6 },
-  typography: { fontFamily: 'inherit', fontSize: 13 },
-  components: {
-    MuiOutlinedInput: {
-      styleOverrides: {
-        root: {
-          background: '#1A1F27',
-          '& fieldset': { borderColor: '#262B33' },
-          '&:hover fieldset': { borderColor: '#C5A46D' },
-          '&.Mui-focused fieldset': { borderColor: '#C5A46D' },
-        },
-        input: { padding: '8px 10px', fontSize: 13 },
-      },
-    },
-    MuiChip: {
-      styleOverrides: {
-        root: {
-          height: 24,
-          background: '#1A1F27',
-          border: '1px solid #262B33',
-          color: '#ECEEF2',
-          borderRadius: 6,
-        },
-        deleteIcon: { color: '#8B939F', fontSize: 16 },
-      },
-    },
-    MuiAutocomplete: {
-      styleOverrides: {
-        paper: { background: '#14181F', border: '1px solid #262B33' },
-        option: { fontSize: 13 },
-        listbox: { padding: 4 },
-      },
-    },
-  },
-});
 
 type Patch = {
   crmRole?: string;
@@ -71,6 +28,7 @@ function DeskEditor({
   busy,
   saved,
   error,
+  readOnly,
   onSave,
 }: {
   person: CrmDeskPerson;
@@ -79,6 +37,7 @@ function DeskEditor({
   busy: boolean;
   saved: boolean;
   error: boolean;
+  readOnly?: boolean;
   onSave: (patch: Patch) => void;
 }) {
   const [role, setRole] = useState(person.crmRole || 'salesperson');
@@ -178,7 +137,7 @@ function DeskEditor({
         <button
           type="button"
           className="crm-btn"
-          disabled={busy}
+          disabled={busy || readOnly}
           onClick={() =>
             onSave({
               crmRole: role,
@@ -187,7 +146,7 @@ function DeskEditor({
             })
           }
         >
-          {busy ? 'Saving…' : 'Save'}
+          {readOnly ? 'Read only' : busy ? 'Saving…' : 'Save'}
         </button>
         {saved ? <span className="crm-access__ok">Saved</span> : null}
         {error ? <span className="crm-access__err">Could not save. Try again.</span> : null}
@@ -205,8 +164,10 @@ export default function CrmDeskPeople({
   error,
   loading,
   loadError,
+  readOnly,
   onSave,
 }: {
+  readOnly?: boolean;
   people: CrmDeskPerson[];
   projects: CrmDeskProject[];
   busy: boolean;
@@ -313,6 +274,7 @@ export default function CrmDeskPeople({
           busy={busy}
           saved={saved && savedUserId === selected._id}
           error={error && savedUserId === selected._id}
+          readOnly={readOnly}
           onSave={(patch) => onSave(selected._id, patch)}
         />
       ) : (

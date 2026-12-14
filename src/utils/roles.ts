@@ -115,7 +115,7 @@ export const ROLE_LABELS: Record<UserRole, string> = {
  * Directors: leadership seats with domain screens (Both by default; custom menus OK).
  */
 const WORKSPACES: Partial<Record<UserRole, string[]>> = {
-  ceo: ['/dashboard', '/money', '/listings'],
+  ceo: ['/dashboard', '/money', '/listings', '/crm', '/leads'],
   director_ops: [
     '/dashboard',
     '/money',
@@ -125,6 +125,8 @@ const WORKSPACES: Partial<Record<UserRole, string[]>> = {
     '/listings',
     '/vendors',
     '/vendor-partners',
+    '/crm',
+    '/leads',
   ],
   director_sales: [
     '/dashboard',
@@ -179,8 +181,20 @@ export const ADMIN_MENU_ROUTES = [
   '/gallery',
 ] as const;
 
-/** CRM desk entry. Inner CRM nav still follows CRM seat until per-screen CRM menus ship. */
-export const CRM_MENU_ROUTES = ['/crm'] as const;
+/**
+ * Sales CRM screens, each Read only or Both. `/crm` = desk entry + My Day.
+ * If no inner screen is ticked, the CRM seat decides the inner screens (older access).
+ * Keep in step with merchandising_backend user-access.constants.ts.
+ */
+export const CRM_MENU_ROUTES = [
+  '/crm',
+  '/crm/dashboard',
+  '/crm/leads',
+  '/crm/pipeline',
+  '/crm/team',
+  '/crm/projects',
+  '/crm/settings',
+] as const;
 
 /** Full catalog a super admin can tick in People and access (includes Users). */
 export const STAFF_MENU_ROUTES = [
@@ -193,7 +207,13 @@ export const STAFF_MENU_LABELS: Record<string, string> = {
   '/money': 'Spend tracker',
   '/projects': 'Projects',
   '/leads': 'Leads (admin)',
-  '/crm': 'Sales CRM desk',
+  '/crm': 'Sales CRM: desk login + My Day',
+  '/crm/dashboard': 'Sales CRM: Dashboard',
+  '/crm/leads': 'Sales CRM: Leads + lead page',
+  '/crm/pipeline': 'Sales CRM: Pipeline',
+  '/crm/team': 'Sales CRM: Team',
+  '/crm/projects': 'Sales CRM: Projects',
+  '/crm/settings': 'Sales CRM: Settings',
   '/applications': 'Careers',
   '/channel-partners': 'Channel partners',
   '/service-briefs': 'Branding & Marketing',
@@ -351,16 +371,21 @@ export function canWriteRoute(
   if (routes !== null && !matched) return false;
   const menuKey = matched || (routes === null ? path.split('/').slice(0, 2).join('/') || path : '');
 
+  // CEO and directors are leader-level on leads and the sales CRM (same rule as the API).
+  const leaderOnCrm =
+    (role === 'ceo' || role === 'director_sales' || role === 'director_ops') &&
+    (menuKey === '/leads' || menuKey === '/crm' || menuKey.startsWith('/crm/'));
+
   if (Array.isArray(menuAccess)) {
     if (Array.isArray(menuWriteAccess)) {
       return menuWriteAccess.some(
         (route) => path === route || path.startsWith(`${route}/`) || menuKey === route,
       );
     }
-    return role !== 'ceo';
+    return role !== 'ceo' || leaderOnCrm;
   }
 
-  return role !== 'ceo';
+  return role !== 'ceo' || leaderOnCrm;
 }
 
 /** Default Write set when turning on custom menus for a seat. */
@@ -400,7 +425,7 @@ export type DeskAccess = (typeof DESK_ACCESS)[number];
 
 export function defaultDeskAccessForRole(role: unknown): DeskAccess[] {
   if (role === 'super_admin' || role === 'admin') return ['admin', 'crm'];
-  if (role === 'ceo' || role === 'director_ops') return ['admin'];
+  if (role === 'ceo' || role === 'director_ops') return ['admin', 'crm'];
   if (role === 'sales' || role === 'director_sales' || role === 'marketing') {
     return ['admin', 'crm'];
   }

@@ -6,6 +6,7 @@ import {
   crmHomeRoute,
   isCrmRole,
   stubCrmRoleFromUserType,
+  isLeadershipUserType,
 } from './crmRoles';
 
 type Props = {
@@ -14,6 +15,7 @@ type Props = {
 };
 
 function currentCrmRole() {
+  if (isLeadershipUserType(Cookies.get('user_type'))) return 'crm_admin';
   const stored = Cookies.get('crm_role');
   if (isCrmRole(stored)) return stored;
   return stubCrmRoleFromUserType(Cookies.get('user_type'));

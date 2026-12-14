@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import DateField from '../../Components/Inputs/DateField';
 import {
   Alert,
   Box,
@@ -1712,7 +1713,7 @@ const Join: React.FC = () => {
           <Grid container spacing={fieldGridSpacing}>
             <Grid item xs={12} sm={6}><Field label="Phone" value={form.phone} onChange={(e) => setField('phone', e.target.value)} required error={fieldError('phone')} helperText={fieldHelper('phone')} /></Grid>
             <Grid item xs={12} sm={6}><Field label="Alternate phone" value={form.alternatePhone} onChange={(e) => setField('alternatePhone', e.target.value)} helperText="Optional" /></Grid>
-            <Grid item xs={12} sm={6}><Field label="Date of birth" type="date" value={form.dateOfBirth} onChange={(e) => setField('dateOfBirth', e.target.value)} InputLabelProps={{ shrink: true }} required error={fieldError('dateOfBirth')} helperText={fieldHelper('dateOfBirth')} /></Grid>
+            <Grid item xs={12} sm={6}><DateField label="Date of birth" size="medium" sx={fieldSx} value={form.dateOfBirth} onChange={(v) => setField('dateOfBirth', v)} disableFuture required error={fieldError('dateOfBirth')} helperText={fieldHelper('dateOfBirth')} /></Grid>
             <Grid item xs={12} sm={6}><OptionSelect label="Gender" value={form.gender} options={GENDER_OPTIONS} onChange={(v) => setField('gender', v)} required error={fieldError('gender')} helperText={fieldHelper('gender')} /></Grid>
             <Grid item xs={12} sm={6}><Field label="Father's name" value={form.fatherName} onChange={(e) => setField('fatherName', e.target.value)} required error={fieldError('fatherName')} helperText={fieldHelper('fatherName')} /></Grid>
             <Grid item xs={12} sm={6}><Field label="Mother's name" value={form.motherName} onChange={(e) => setField('motherName', e.target.value)} required error={fieldError('motherName')} helperText={fieldHelper('motherName')} /></Grid>
@@ -1829,8 +1830,8 @@ const Join: React.FC = () => {
                 <Grid container spacing={fieldGridSpacing}>
                   <Grid item xs={12} sm={6}><Field label="Company name" value={row.companyName} onChange={(e) => updateEmployment(index, 'companyName', e.target.value)} required /></Grid>
                   <Grid item xs={12} sm={6}><Field label="Designation" value={row.designation} onChange={(e) => updateEmployment(index, 'designation', e.target.value)} required /></Grid>
-                  <Grid item xs={12} sm={6}><Field label="From" type="month" value={row.fromDate} onChange={(e) => updateEmployment(index, 'fromDate', e.target.value)} InputLabelProps={{ shrink: true }} required /></Grid>
-                  <Grid item xs={12} sm={6}><Field label="To" type="month" value={row.toDate} onChange={(e) => updateEmployment(index, 'toDate', e.target.value)} InputLabelProps={{ shrink: true }} required /></Grid>
+                  <Grid item xs={12} sm={6}><DateField mode="month" label="From" size="medium" sx={fieldSx} value={row.fromDate} onChange={(v) => updateEmployment(index, 'fromDate', v)} max={row.toDate || undefined} disableFuture required /></Grid>
+                  <Grid item xs={12} sm={6}><DateField mode="month" label="To" size="medium" sx={fieldSx} value={row.toDate} onChange={(v) => updateEmployment(index, 'toDate', v)} min={row.fromDate || undefined} disableFuture required /></Grid>
                 </Grid>
                 {form.previousEmployment.length > 1 && (
                   <Button sx={OutlineButtonSx} onClick={() => setForm((c) => ({ ...c, previousEmployment: c.previousEmployment.filter((_, i) => i !== index) }))}>

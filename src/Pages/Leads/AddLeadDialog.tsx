@@ -17,7 +17,9 @@ import { toast } from 'react-toastify';
 import {
   addStaffLead,
   getAssignableLeadOwners,
+  getTransferPartners,
   type AssignableOwner,
+  type TransferPartner,
 } from '../../api/services';
 import {
   CRM_SOURCE_LABEL,
@@ -25,6 +27,7 @@ import {
   TEMPERATURE_OPTIONS,
   stageDeskLabel,
 } from './Leads';
+import ProjectPicker, { type PickedProject } from '../../Components/Inputs/ProjectPicker';
 
 const CRM_SOURCE_OPTIONS = [
   'manual',
@@ -38,12 +41,12 @@ const CRM_SOURCE_OPTIONS = [
   'other',
 ] as const;
 
-const PARTNER_OPTIONS = [
-  { value: '', label: 'None' },
-  { value: 'Partner · Rohas', label: 'Partner · Rohas' },
-  { value: 'Partner · Impia', label: 'Partner · Impia' },
-  { value: 'Partner · other', label: 'Partner · other' },
-];
+/** Partner transfer = the channel partner (person) who passed us the lead, not a project. */
+function partnerLabel(p: TransferPartner): string {
+  const extra = [p.agencyName, p.city].filter(Boolean).join(', ');
+  const pending = p.status === 'approved' ? '' : ' · not approved yet';
+  return `${p.name}${extra ? ` (${extra})` : ''}${pending}`;
+}
 
 type AddLeadDialogProps = {
   open: boolean;
@@ -55,6 +58,11 @@ function isManagerSeat(): boolean {
   return role === 'admin' || role === 'super_admin';
 }
 
+/** Admin, leadership and marketing may add a sales-only project from the picker. */
+function canAddSalesProject(): boolean {
+  const role = String(Cookies.get('user_type') || '').toLowerCase();
+  return ['super_admin', 'admin', 'ceo', 'director_sales', 'director_ops', 'marketing'].includes(role);
+}
 function digitsOnly(value: string): string {
   return value.replace(/\D/g, '').slice(0, 10);
 }
@@ -71,9 +79,9 @@ const AddLeadDialog: React.FC<AddLeadDialogProps> = ({ open, onClose }) => {
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [phoneNumber, setPhoneNumber] = useState('');
-  const [projectName, setProjectName] = useState('');
+  const [project, setProject] = useState<PickedProject | null>(null);
   const [crmSource, setCrmSource] = useState<string>('manual');
-  const [partnerPreset, setPartnerPreset] = useState('');
+  const [partnerId, setPartnerId] = useState('');
   const [campaign, setCampaign] = useState('');
   const [stage, setStage] = useState('new_lead');
   const [temperature, setTemperature] = useState('cold');
@@ -87,24 +95,29 @@ const AddLeadDialog: React.FC<AddLeadDialogProps> = ({ open, onClose }) => {
     enabled: open && canAssign,
   });
 
+  const partnersQuery = useQuery({
+    queryKey: ['lead-transfer-partners'],
+    queryFn: getTransferPartners,
+    enabled: open,
+    staleTime: 5 * 60 * 1000,
+  });
+  const partners: TransferPartner[] = partnersQuery.data || [];
+  const selectedPartner = partners.find((p) => p._id === partnerId) || null;
+
   const owners: AssignableOwner[] = ownersQuery.data || [];
   const selectedOwner = owners.find((o) => o._id === ownerId) || null;
 
-  const pageSource = useMemo(() => {
-    const fromPartner = partnerPreset.trim();
-    const fromCampaign = campaign.trim();
-    if (fromPartner && fromCampaign) return `${fromPartner} · ${fromCampaign}`;
-    return fromPartner || fromCampaign || undefined;
-  }, [partnerPreset, campaign]);
+  // The API labels partner leads "Partner · name" when no campaign is given.
+  const pageSource = useMemo(() => campaign.trim() || undefined, [campaign]);
 
   useEffect(() => {
     if (!open) return;
     setName('');
     setEmail('');
     setPhoneNumber('');
-    setProjectName('');
+    setProject(null);
     setCrmSource('manual');
-    setPartnerPreset('');
+    setPartnerId('');
     setCampaign('');
     setStage('new_lead');
     setTemperature('cold');
@@ -120,10 +133,11 @@ const AddLeadDialog: React.FC<AddLeadDialogProps> = ({ open, onClose }) => {
         ...(email.trim() ? { email: email.trim() } : {}),
         phoneNumber,
         type: 'project',
-        ...(projectName.trim() ? { projectName: projectName.trim() } : {}),
+        ...(project ? { projectId: project._id, projectName: project.title } : {}),
         ...(message.trim() ? { message: message.trim() } : {}),
         ...(pageSource ? { pageSource } : {}),
         crmSource,
+        ...(partnerId ? { channelPartnerId: partnerId } : {}),
         stage,
         temperature,
         ...(canAssign && ownerId ? { ownerId } : {}),
@@ -191,12 +205,11 @@ const AddLeadDialog: React.FC<AddLeadDialogProps> = ({ open, onClose }) => {
               />
             </Grid>
             <Grid item xs={12} sm={6}>
-              <TextField
+              <ProjectPicker
                 label="Project (optional)"
-                value={projectName}
-                onChange={(e) => setProjectName(e.target.value)}
-                fullWidth
-                size="small"
+                value={project}
+                onChange={setProject}
+                canAdd={canAddSalesProject()}
               />
             </Grid>
             <Grid item xs={12} sm={6}>
@@ -216,24 +229,26 @@ const AddLeadDialog: React.FC<AddLeadDialogProps> = ({ open, onClose }) => {
             <Grid item xs={12} sm={6}>
               <Autocomplete
                 size="small"
-                options={PARTNER_OPTIONS}
-                value={
-                  PARTNER_OPTIONS.find((o) => o.value === partnerPreset) ||
-                  PARTNER_OPTIONS[0]
-                }
+                options={partners}
+                value={selectedPartner}
                 onChange={(_e, next) => {
-                  const value = next?.value || '';
-                  setPartnerPreset(value);
-                  if (value.startsWith('Partner')) {
-                    setCrmSource('channel_partner');
-                  }
+                  setPartnerId(next?._id || '');
+                  if (next) setCrmSource('channel_partner');
                 }}
-                getOptionLabel={(option) => option.label}
-                isOptionEqualToValue={(a, b) => a.value === b.value}
-                disableClearable
+                getOptionLabel={partnerLabel}
+                isOptionEqualToValue={(a, b) => a._id === b._id}
+                loading={partnersQuery.isLoading}
+                noOptionsText={
+                  partnersQuery.isError ? 'Could not load partners' : 'No channel partner found'
+                }
                 blurOnSelect
                 renderInput={(params) => (
-                  <TextField {...params} label="Partner transfer" placeholder="Search partner" />
+                  <TextField
+                    {...params}
+                    label="Partner transfer (optional)"
+                    placeholder="Search channel partner"
+                    helperText="The partner person who gave us this lead"
+                  />
                 )}
               />
             </Grid>

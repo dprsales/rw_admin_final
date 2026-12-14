@@ -11,6 +11,7 @@ import {
   isCrmRole,
   stubCrmRoleFromUserType,
   type CrmRole,
+  isLeadershipUserType,
 } from './crmRoles';
 import CrmEmpty from './CrmEmpty';
 import type { CrmLeadRow, CrmTemp } from './crmLeadRows';
@@ -23,6 +24,7 @@ import {
 } from './crmDeskLeads';
 
 function currentCrmRole(): CrmRole {
+  if (isLeadershipUserType(Cookies.get('user_type'))) return 'crm_admin';
   const stored = Cookies.get('crm_role');
   if (isCrmRole(stored)) return stored;
   return stubCrmRoleFromUserType(Cookies.get('user_type'));

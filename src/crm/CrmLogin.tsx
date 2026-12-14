@@ -11,6 +11,7 @@ import {
   CrmRole,
   crmHomeRoute,
   stubCrmRoleFromUserType,
+  isLeadershipUserType,
 } from './crmRoles';
 import './crm.css';
 
@@ -58,7 +59,9 @@ const CrmLogin: React.FC = () => {
         }
 
         const crmRole =
-          seat === 'auto' ? stubCrmRoleFromUserType(userType) : seat;
+          seat === 'auto' || isLeadershipUserType(userType)
+            ? stubCrmRoleFromUserType(userType)
+            : seat;
 
         Cookies.set('access_token', access_token);
         Cookies.set('user_type', userType);

@@ -8,6 +8,7 @@ import {
   isCrmRole,
   stubCrmRoleFromUserType,
   type CrmRole,
+  isLeadershipUserType,
 } from './crmRoles';
 import { STAGE_OPTIONS, STAGE_LABEL } from '../Pages/Leads/Leads';
 import type { CrmLeadRow } from './crmLeadRows';
@@ -23,6 +24,7 @@ const CHART_TIP = {
 };
 
 function currentCrmRole(): CrmRole {
+  if (isLeadershipUserType(Cookies.get('user_type'))) return 'crm_admin';
   const stored = Cookies.get('crm_role');
   if (isCrmRole(stored)) return stored;
   return stubCrmRoleFromUserType(Cookies.get('user_type'));
@@ -113,9 +115,7 @@ const CrmDashboard: React.FC = () => {
         ? 'Your line only. Not another manager book.'
         : 'Your team on allowed projects.';
 
-  if (!isCrmLeadership(crmRole)) {
-    return <Navigate to="/crm" replace />;
-  }
+  // Screen access (People and access, or CRM seat) is checked by the CRM shell.
 
   const kpis = [
     { key: 'open', label: 'Open in scope', value: loading ? '-' : String(totalCount || rows.length), hint: 'Assigned book', tone: 'default' as const },

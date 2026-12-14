@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import DateField from '../../Components/Inputs/DateField';
 import {
   Autocomplete,
   Badge,
@@ -599,24 +600,20 @@ export function LeadFiltersDrawer({
         {has('created') ? (
           <Section title="Date added">
             <Box sx={{ display: 'flex', gap: 1 }}>
-              <TextField
-                type="date"
-                size="small"
+              <DateField
                 label="From"
                 value={draft.createdFrom}
-                onChange={(e) => set({ createdFrom: e.target.value })}
-                InputLabelProps={{ shrink: true }}
-                inputProps={{ max: draft.createdTo || undefined }}
+                onChange={(next) => set({ createdFrom: next })}
+                max={draft.createdTo || undefined}
+                disableFuture
                 sx={dateFieldSx}
               />
-              <TextField
-                type="date"
-                size="small"
+              <DateField
                 label="To"
                 value={draft.createdTo}
-                onChange={(e) => set({ createdTo: e.target.value })}
-                InputLabelProps={{ shrink: true }}
-                inputProps={{ min: draft.createdFrom || undefined }}
+                onChange={(next) => set({ createdTo: next })}
+                min={draft.createdFrom || undefined}
+                disableFuture
                 sx={dateFieldSx}
               />
             </Box>

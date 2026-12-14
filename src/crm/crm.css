@@ -3941,3 +3941,26 @@ a.crm-btn {
     grid-template-columns: 1fr;
   }
 }
+
+/* Per-screen access: read-only note and disabled form groups. */
+.crm-readonly-note {
+  margin: 0 0 12px;
+}
+
+fieldset.crm-form {
+  border: 0;
+  margin: 0;
+  min-width: 0;
+}
+
+fieldset.crm-form:disabled {
+  opacity: 0.85;
+}
+
+/* Project picker inside CRM form fields: normal text, not the label caps. */
+.crm-form__field .MuiAutocomplete-root,
+.crm-form__field .MuiFormHelperText-root {
+  text-transform: none;
+  letter-spacing: 0;
+  font-weight: 500;
+}

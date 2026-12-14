@@ -158,6 +158,8 @@ export type StaffLeadPayload = {
   stage?: string;
   temperature?: string;
   ownerId?: string;
+  /** Partner transfer: channel partner (person) who passed the lead. */
+  channelPartnerId?: string;
 };
 
 export const addStaffLead = async (data: StaffLeadPayload) => {
@@ -304,6 +306,64 @@ export const assignLeadOwner = async (leadId: string, ownerId: string | null) =>
     ownerId,
   });
   return response.data;
+};
+
+export type SalesProject = {
+  _id: string;
+  title: string;
+  location: string;
+  slug: string;
+  developer: string;
+  propertyType: string;
+  showOnSite: boolean;
+  salesActive: boolean;
+  salesOnly: boolean;
+};
+
+/** Project picker: active-for-sales projects matching `q` (name, area, developer). */
+export const searchSalesProjects = async (q: string, limit = 20) => {
+  const response = await http.get('/projects/sales/options', { params: { q: q || undefined, limit } });
+  return (response.data?.projects || []) as SalesProject[];
+};
+
+/** Every project with its Shown on website / Active for sales switches. */
+export const getSalesProjectsAll = async () => {
+  const response = await http.get('/projects/sales/all');
+  return (response.data?.projects || []) as SalesProject[];
+};
+
+/** Add a sales-only project (no landing page; hidden from the website). */
+export const createSalesProject = async (data: {
+  title: string;
+  location: string;
+  developer?: string;
+  propertyType?: 'Apartments' | 'Villas';
+}) => {
+  const response = await http.post('/projects/sales', data);
+  return response.data as SalesProject;
+};
+
+export const updateSalesProject = async (
+  id: string,
+  data: { showOnSite?: boolean; salesActive?: boolean; developer?: string },
+) => {
+  const response = await http.patch(`/projects/sales/${id}`, data);
+  return response.data as SalesProject;
+};
+
+export type TransferPartner = {
+  _id: string;
+  name: string;
+  agencyName: string;
+  city: string;
+  status: string;
+  referenceNo: string;
+};
+
+/** Partner transfer on Add Lead: our channel partners (people), names only. */
+export const getTransferPartners = async () => {
+  const response = await http.get('/leads/meta/transfer-partners');
+  return (response.data?.partners || []) as TransferPartner[];
 };
 
 /** Day 32: desk teammates for @mentions in lead notes (names only). */

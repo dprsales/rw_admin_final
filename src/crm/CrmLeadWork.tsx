@@ -1,4 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import Cookies from 'js-cookie';
+import ProjectPicker, { type PickedProject } from '../Components/Inputs/ProjectPicker';
+import DateField from '../Components/Inputs/DateField';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   addLeadNote,
@@ -40,7 +43,15 @@ export type LeadWorkFields = {
   marketingConsent?: boolean;
   doNotCall?: boolean;
   ndncNote?: string;
+  projectId?: string;
+  projectName?: string;
 };
+
+/** Admin, leadership and marketing may add a sales-only project from the picker. */
+function canAddSalesProject(): boolean {
+  const role = String(Cookies.get('user_type') || '').toLowerCase();
+  return ['super_admin', 'admin', 'ceo', 'director_sales', 'director_ops', 'marketing'].includes(role);
+}
 
 type Activity = {
   _id: string;
@@ -107,7 +118,7 @@ const REQUIREMENT_FIELDS: { key: keyof LeadWorkFields; label: string; placeholde
 
 type ConsentValue = 'unset' | 'yes' | 'no';
 
-export function RequirementConsentCard({ lead }: { lead: LeadWorkFields }) {
+export function RequirementConsentCard({ lead, readOnly = false }: { lead: LeadWorkFields; readOnly?: boolean }) {
   const invalidate = useInvalidateLead(lead._id);
   const initial = useMemo(
     () => ({
@@ -156,7 +167,7 @@ export function RequirementConsentCard({ lead }: { lead: LeadWorkFields }) {
   return (
     <section className="crm-panel">
       <div className="crm-panel__head">Requirement and consent</div>
-      <div className="crm-form">
+      <fieldset className="crm-form" disabled={readOnly}>
         {REQUIREMENT_FIELDS.map((field) => (
           <label key={field.key} className="crm-form__field">
             <span>{field.label}</span>
@@ -218,7 +229,8 @@ export function RequirementConsentCard({ lead }: { lead: LeadWorkFields }) {
             }}
           />
         </label>
-      </div>
+      </fieldset>
+      {readOnly ? null : (
       <div className="crm-form__actions">
         <button
           type="button"
@@ -234,13 +246,14 @@ export function RequirementConsentCard({ lead }: { lead: LeadWorkFields }) {
           </span>
         ) : null}
       </div>
+      )}
     </section>
   );
 }
 
 /* ---------------------------------------------------------------- Day 33 */
 
-export function WorkingFieldsCard({ lead }: { lead: LeadWorkFields }) {
+export function WorkingFieldsCard({ lead, readOnly = false }: { lead: LeadWorkFields; readOnly?: boolean }) {
   const invalidate = useInvalidateLead(lead._id);
   const initial = useMemo(
     () => ({
@@ -249,9 +262,14 @@ export function WorkingFieldsCard({ lead }: { lead: LeadWorkFields }) {
       followUp: toLocalInput(lead.nextFollowUpAt),
       lostReason: lead.lostReason || '',
       note: '',
+      projectId: lead.projectId ? String(lead.projectId) : '',
     }),
     [lead],
   );
+  const [project, setProject] = useState<PickedProject | null>(null);
+  useEffect(() => {
+    setProject(lead.projectId ? { _id: String(lead.projectId), title: lead.projectName || 'Project' } : null);
+  }, [lead.projectId, lead.projectName]);
   const [form, setForm] = useState(initial);
   const [saved, setSaved] = useState('');
   useEffect(() => setForm(initial), [initial]);
@@ -262,6 +280,7 @@ export function WorkingFieldsCard({ lead }: { lead: LeadWorkFields }) {
     form.temperature !== initial.temperature ||
     form.followUp !== initial.followUp ||
     form.lostReason !== initial.lostReason ||
+    (project !== null && project._id !== initial.projectId) ||
     form.note.trim() !== '';
   const blocked = needsLostReason && !form.lostReason;
 
@@ -276,6 +295,7 @@ export function WorkingFieldsCard({ lead }: { lead: LeadWorkFields }) {
       if (form.stage === 'lost' && form.lostReason && form.lostReason !== initial.lostReason) {
         patch.lostReason = form.lostReason;
       }
+      if (project && project._id !== initial.projectId) patch.projectId = project._id;
       if (form.note.trim()) patch.note = form.note.trim();
       return updateLead(lead._id, patch);
     },
@@ -293,8 +313,8 @@ export function WorkingFieldsCard({ lead }: { lead: LeadWorkFields }) {
 
   return (
     <section className="crm-panel">
-      <div className="crm-panel__head">Stage, temperature and follow-up</div>
-      <div className="crm-form">
+      <div className="crm-panel__head">Stage, project and follow-up</div>
+      <fieldset className="crm-form" disabled={readOnly}>
         <label className="crm-form__field">
           <span>Stage</span>
           <select value={form.stage} onChange={(e) => set({ stage: e.target.value })}>
@@ -316,14 +336,16 @@ export function WorkingFieldsCard({ lead }: { lead: LeadWorkFields }) {
             ))}
           </select>
         </label>
-        <label className="crm-form__field">
+        <div className="crm-form__field">
           <span>Next follow-up</span>
-          <input
-            type="datetime-local"
+          <DateField
+            mode="datetime"
+            tone="crm"
             value={form.followUp}
-            onChange={(e) => set({ followUp: e.target.value })}
+            onChange={(next) => set({ followUp: next })}
+            disabled={readOnly}
           />
-        </label>
+        </div>
         {form.stage === 'lost' ? (
           <label className="crm-form__field">
             <span>Lost reason</span>
@@ -337,6 +359,24 @@ export function WorkingFieldsCard({ lead }: { lead: LeadWorkFields }) {
             </select>
           </label>
         ) : null}
+        <div className="crm-form__field crm-form__field--wide">
+          <span>Project</span>
+          <ProjectPicker
+            tone="crm"
+            value={project}
+            onChange={(next) => {
+              setSaved('');
+              if (next) setProject(next);
+            }}
+            disabled={readOnly}
+            canAdd={canAddSalesProject()}
+            helperText={
+              lead.projectName && !lead.projectId
+                ? `Typed earlier: ${lead.projectName}. Pick it from the list to link it.`
+                : undefined
+            }
+          />
+        </div>
         <label className="crm-form__field crm-form__field--wide">
           <span>Note with this change (optional)</span>
           <input
@@ -347,7 +387,8 @@ export function WorkingFieldsCard({ lead }: { lead: LeadWorkFields }) {
             onChange={(e) => set({ note: e.target.value })}
           />
         </label>
-      </div>
+      </fieldset>
+      {readOnly ? null : (
       <div className="crm-form__actions">
         <button
           type="button"
@@ -364,6 +405,7 @@ export function WorkingFieldsCard({ lead }: { lead: LeadWorkFields }) {
           </span>
         ) : null}
       </div>
+      )}
     </section>
   );
 }
@@ -412,7 +454,7 @@ function NoteText({ text, mentions }: { text: string; mentions?: string[] }) {
   );
 }
 
-export function LeadTimelinePanel({ leadId }: { leadId: string }) {
+export function LeadTimelinePanel({ leadId, readOnly = false }: { leadId: string; readOnly?: boolean }) {
   const invalidate = useInvalidateLead(leadId);
   const fileInput = useRef<HTMLInputElement | null>(null);
   const [note, setNote] = useState('');
@@ -516,6 +558,7 @@ export function LeadTimelinePanel({ leadId }: { leadId: string }) {
     <section className="crm-panel">
       <div className="crm-panel__head">Timeline</div>
 
+      {readOnly ? null : (
       <div className="crm-note-box">
         <label className="crm-lead-note">
           <span>Add a note</span>
@@ -577,6 +620,7 @@ export function LeadTimelinePanel({ leadId }: { leadId: string }) {
           A note does not change the stage. Files: cost sheet, brochure or other PDF or image, up to 15 MB.
         </p>
       </div>
+      )}
 
       {loading ? (
         <p className="crm-lead-copy">Loading the timeline…</p>

@@ -12,6 +12,7 @@ import {
   isCrmRole,
   stubCrmRoleFromUserType,
   type CrmRole,
+  isLeadershipUserType,
 } from './crmRoles';
 import CrmEmpty from './CrmEmpty';
 import { formatCreatedAt, mapApiLeadToCrmRow, type CrmTemp } from './crmLeadRows';
@@ -22,6 +23,7 @@ import {
   WorkingFieldsCard,
   type LeadWorkFields,
 } from './CrmLeadWork';
+import { crmCanWrite } from './crmAccess';
 
 const OUTCOMES = [
   'Connected',
@@ -74,6 +76,7 @@ const STAGE_TONE: Record<string, string> = {
 };
 
 function currentCrmRole(): CrmRole {
+  if (isLeadershipUserType(Cookies.get('user_type'))) return 'crm_admin';
   const stored = Cookies.get('crm_role');
   if (isCrmRole(stored)) return stored;
   return stubCrmRoleFromUserType(Cookies.get('user_type'));
@@ -255,6 +258,8 @@ const CrmLeadDetail: React.FC = () => {
   const answers = leadFormAnswers(api);
   const hasPhone = row.phone.replace(/\D/g, '').length >= 10;
   const doNotCall = Boolean(api.doNotCall);
+  // Leads screen set to Read only in People and access: view the lead, no saving.
+  const canSave = crmCanWrite('leads');
 
   return (
     <div className="crm-page crm-page--wide">
@@ -364,9 +369,9 @@ const CrmLeadDetail: React.FC = () => {
             )}
           </section>
 
-          <WorkingFieldsCard lead={api} />
+          <WorkingFieldsCard lead={api} readOnly={!canSave} />
 
-          <RequirementConsentCard lead={api} />
+          <RequirementConsentCard lead={api} readOnly={!canSave} />
         </div>
 
         <div className="crm-lead-col">
@@ -404,7 +409,7 @@ const CrmLeadDetail: React.FC = () => {
             ) : null}
           </section>
 
-          <LeadTimelinePanel leadId={api._id} />
+          <LeadTimelinePanel leadId={api._id} readOnly={!canSave} />
         </div>
       </div>
     </div>

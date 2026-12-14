@@ -4,7 +4,8 @@ import React, { useState, useEffect } from 'react';
 import NoProjects from './NoProjects';
 import Projects1 from './Projects1';
 import { useQuery, useQueryClient, keepPreviousData } from '@tanstack/react-query';
-import { LinearProgress, Box } from '@mui/material';
+import { LinearProgress, Box, Tabs, Tab } from '@mui/material';
+import SalesProjectsPanel from './SalesProjectsPanel';
 import { getProjects } from '../../api/services';
 import { PageSkeleton } from '../../Components/LoadingState';
 
@@ -22,6 +23,7 @@ function useDebouncedValue<T>(value: T, delay = 400): T {
 
 const ProjectsPage: React.FC = () => {
   const queryClient = useQueryClient();
+  const [tab, setTab] = useState<'site' | 'sales'>('site');
   const [page, setPage] = useState(1);
   const [search, setSearch] = useState('');
   const debouncedSearch = useDebouncedValue(search, 400);
@@ -68,11 +70,34 @@ const ProjectsPage: React.FC = () => {
 
   // Only the initial load (no data yet) gets the full-page bar; searches/pagination
   // keep the previous table visible instead.
+  const tabs = (
+    <Tabs
+      value={tab}
+      onChange={(_e, next) => setTab(next)}
+      variant="scrollable"
+      allowScrollButtonsMobile
+      sx={{ mb: 2 }}
+    >
+      <Tab value="site" label="Website projects" />
+      <Tab value="sales" label="Sales projects" />
+    </Tabs>
+  );
+
+  if (tab === 'sales') {
+    return (
+      <>
+        {tabs}
+        <SalesProjectsPanel />
+      </>
+    );
+  }
+
   if (isPending) return <PageSkeleton />;
   if (error) return <div>Something went wrong</div>;
 
   return (
     <>
+      {tabs}
       <Projects1
         ProjectsData={mappedProjects}
         onDelete={handleDataRefresh}

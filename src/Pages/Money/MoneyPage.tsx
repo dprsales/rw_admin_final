@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import DateField from '../../Components/Inputs/DateField';
 import {
   Box,
   Button,
@@ -556,13 +557,12 @@ const MoneyPage: React.FC = () => {
         <DialogTitle>{editing ? 'Edit expense' : 'Add expense'}</DialogTitle>
         <DialogContent>
           <Stack spacing={1.5} sx={{ mt: 1 }}>
-            <TextField
+            <DateField
               label="Date"
-              type="date"
+              size="medium"
               value={form.date}
-              onChange={(e) => setForm((f) => ({ ...f, date: e.target.value }))}
-              InputLabelProps={{ shrink: true }}
-              fullWidth
+              onChange={(next) => setForm((f) => ({ ...f, date: next }))}
+              disableFuture
             />
             <TextField
               label="Merchant / tool"

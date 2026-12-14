@@ -18,11 +18,12 @@ import {
   CRM_ROLE_LABELS,
   crmHomeRoute,
   crmNavHint,
-  crmNavKeysForRole,
   isCrmRole,
   stubCrmRoleFromUserType,
   type CrmNavKey,
+  isLeadershipUserType,
 } from './crmRoles';
+import { CRM_SCREEN_ROUTE, crmAccessMap, crmKeyForPath, crmVisibleKeys } from './crmAccess';
 import './crm.css';
 
 const NAV_BY_KEY: Record<
@@ -86,6 +87,7 @@ function navActive(pathname: string, to: string, end?: boolean) {
 }
 
 function currentCrmRole() {
+  if (isLeadershipUserType(Cookies.get('user_type'))) return 'crm_admin';
   const stored = Cookies.get('crm_role');
   if (isCrmRole(stored)) return stored;
   return stubCrmRoleFromUserType(Cookies.get('user_type'));
@@ -104,8 +106,13 @@ const CrmShell: React.FC = () => {
   const [headerQuery, setHeaderQuery] = useState(() => searchParams.get('q') || '');
   const name = (Cookies.get('user_name') || Cookies.get('user_type') || 'Team').trim();
   const crmRole = currentCrmRole();
-  const navKeys = crmNavKeysForRole(crmRole);
+  // Screens come from People and access (Read only / Both), falling back to the CRM seat.
+  const access = crmAccessMap();
+  const navKeys = crmVisibleKeys(access);
   const dockKeys = navKeys.slice(0, 5);
+  const screenKey = crmKeyForPath(location.pathname);
+  const screenBlocked = screenKey !== null && !access[screenKey].read;
+  const readOnlyHere = screenKey !== null && access[screenKey].read && !access[screenKey].write;
 
   useEffect(() => {
     setNavOpen(false);
@@ -142,7 +149,21 @@ const CrmShell: React.FC = () => {
     navigate('/', { replace: true });
   };
 
-  const homeTo = crmHomeRoute(crmRole);
+  const seatHome = crmHomeRoute(crmRole);
+  const seatHomeKey = crmKeyForPath(seatHome);
+  const homeTo =
+    seatHomeKey && access[seatHomeKey].read
+      ? seatHome
+      : navKeys.length
+        ? CRM_SCREEN_ROUTE[navKeys[0]]
+        : seatHome;
+
+  // Landing on a screen this person cannot open: send them to the first one they can.
+  useEffect(() => {
+    if (screenBlocked && navKeys.length && location.pathname !== homeTo) {
+      navigate(homeTo, { replace: true });
+    }
+  }, [screenBlocked, navKeys.length, homeTo, location.pathname, navigate]);
 
   const renderNavLinks = (mode: 'side' | 'dock') =>
     (mode === 'dock' ? dockKeys : navKeys).map((key) => {
@@ -204,6 +225,7 @@ const CrmShell: React.FC = () => {
           </div>
         </Link>
 
+        {access.leads.read ? (
         <form
           className="crm-top__search"
           role="search"
@@ -234,6 +256,7 @@ const CrmShell: React.FC = () => {
             aria-label="Search phone or name"
           />
         </form>
+        ) : null}
 
         <span className="crm-pill crm-pill--desk">Desk</span>
         <button type="button" className="crm-pill crm-pill--btn" onClick={logout}>
@@ -257,7 +280,25 @@ const CrmShell: React.FC = () => {
         </nav>
 
         <main className="crm-main">
-          <Outlet />
+          {screenBlocked ? (
+            <section className="crm-page">
+              <p className="crm-banner crm-banner--warn" role="alert">
+                {navKeys.length
+                  ? 'This screen is not on your access. Opening your first screen.'
+                  : 'No Sales CRM screens are on your access yet. Ask a super admin to tick them in People and access.'}
+              </p>
+            </section>
+          ) : (
+            <>
+              {readOnlyHere ? (
+                <p className="crm-banner crm-readonly-note" role="note">
+                  Read only on this screen. You can view; saving is off. Ask a super admin for Both
+                  (Read + Write).
+                </p>
+              ) : null}
+              <Outlet />
+            </>
+          )}
         </main>
       </div>
 

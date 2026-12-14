@@ -9,11 +9,14 @@ import {
   isCrmRole,
   stubCrmRoleFromUserType,
   type CrmRole,
+  isLeadershipUserType,
 } from './crmRoles';
 import { getCrmDesk, updateCrmDeskPerson } from '../api/services';
+import { crmAccessMap } from './crmAccess';
 import CrmDeskPeople from './CrmDeskPeople';
 
 function currentCrmRole(): CrmRole {
+  if (isLeadershipUserType(Cookies.get('user_type'))) return 'crm_admin';
   const stored = Cookies.get('crm_role');
   if (isCrmRole(stored)) return stored;
   return stubCrmRoleFromUserType(Cookies.get('user_type'));
@@ -120,10 +123,12 @@ const CrmSettings: React.FC = () => {
   const homeLabel = home.includes('dashboard') ? 'Dashboard' : 'My Day';
   const [section, setSection] = useState<SettingsSection>('people');
   const queryClient = useQueryClient();
+  const settingsAccess = crmAccessMap().settings;
+  const canReadSettings = settingsAccess.read;
   const deskQuery = useQuery({
     queryKey: ['crm-desk'],
     queryFn: getCrmDesk,
-    enabled: crmRole === 'crm_admin',
+    enabled: canReadSettings,
   });
   const saveDesk = useMutation({
     mutationFn: ({ userId, patch }: { userId: string; patch: Parameters<typeof updateCrmDeskPerson>[1] }) =>
@@ -133,7 +138,7 @@ const CrmSettings: React.FC = () => {
     },
   });
 
-  if (crmRole !== 'crm_admin') {
+  if (!canReadSettings) {
     return <Navigate to={home} replace />;
   }
 
@@ -224,6 +229,7 @@ const CrmSettings: React.FC = () => {
                 error={saveDesk.isError}
                 loading={deskQuery.isPending}
                 loadError={deskQuery.isError}
+                readOnly={!settingsAccess.write}
                 onSave={(userId, patch) => saveDesk.mutate({ userId, patch })}
               />
             </div>

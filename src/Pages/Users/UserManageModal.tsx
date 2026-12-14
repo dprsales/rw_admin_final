@@ -622,7 +622,7 @@ const UserManageModal: React.FC<UserManageModalProps> = ({
                 )}
                 {renderMenuGroup(
                   'Sales CRM',
-                  'CRM desk entry (inner CRM pages follow their CRM seat for now)',
+                  'Each CRM screen: Read only = view, Both = view and save. Tick only "desk login + My Day" to let their CRM seat decide the rest',
                   CRM_ROUTES_LIST,
                 )}
                 {!desks.includes('admin') &&

@@ -57,6 +57,15 @@ import {
 } from '../../api/services';
 import { tokens } from '../../Theme/tokens';
 import { useCanWrite } from '../../utils/menuWrite';
+import ProjectPicker, { type PickedProject } from '../../Components/Inputs/ProjectPicker';
+import DateField from '../../Components/Inputs/DateField';
+
+/** Admin, leadership and marketing may add a sales-only project from the picker. */
+function canAddSalesProject(): boolean {
+  const role = String(Cookies.get('user_type') || '').toLowerCase();
+  return ['super_admin', 'admin', 'ceo', 'director_sales', 'director_ops', 'marketing'].includes(role);
+}
+
 
 function isManagerSeat(): boolean {
   const role = String(Cookies.get('user_type') || '').toLowerCase();
@@ -251,6 +260,10 @@ const LeadModal: React.FC<LeadModalProps> = ({
   const [lostReason, setLostReason] = useState(lead.lostReason || '');
   const [nextAction, setNextAction] = useState(lead.nextAction || '');
   const [nextFollowUpAt, setNextFollowUpAt] = useState(toLocalInput(lead.nextFollowUpAt));
+  const leadProject: PickedProject | null = lead.projectId
+    ? { _id: String(lead.projectId), title: lead.projectName || 'Project' }
+    : null;
+  const [project, setProject] = useState<PickedProject | null>(leadProject);
   const [error, setError] = useState('');
   const canAssign = isManagerSeat();
   const [ownerId, setOwnerId] = useState(lead.ownerId ? String(lead.ownerId) : '');
@@ -260,6 +273,7 @@ const LeadModal: React.FC<LeadModalProps> = ({
     if (!open) return;
     setStage(lead.stage || 'new_lead');
     setTemperature(lead.temperature || 'cold');
+    setProject(lead.projectId ? { _id: String(lead.projectId), title: lead.projectName || 'Project' } : null);
     setLostReason(lead.lostReason || '');
     setNextAction(lead.nextAction || '');
     setNextFollowUpAt(toLocalInput(lead.nextFollowUpAt));
@@ -380,6 +394,7 @@ const LeadModal: React.FC<LeadModalProps> = ({
         ...(stage === 'nurture' ? { status: 'nurture' } : {}),
         ...(nextAction ? { nextAction } : {}),
         ...(followUpIso ? { nextFollowUpAt: followUpIso } : {}),
+        ...(project && project._id !== String(lead.projectId || '') ? { projectId: project._id } : {}),
       });
     },
     onSuccess: () => {
@@ -403,7 +418,8 @@ const LeadModal: React.FC<LeadModalProps> = ({
     temperature !== (lead.temperature || 'cold') ||
     (stage === 'lost' && lostReason !== (lead.lostReason || '')) ||
     nextAction !== (lead.nextAction || '') ||
-    nextFollowUpAt !== toLocalInput(lead.nextFollowUpAt);
+    nextFollowUpAt !== toLocalInput(lead.nextFollowUpAt) ||
+    (project !== null && project._id !== String(lead.projectId || ''));
 
   const canSave = dirty && (stage !== 'lost' || Boolean(lostReason));
 
@@ -938,6 +954,16 @@ const LeadModal: React.FC<LeadModalProps> = ({
                     </FormControl>
                   </Grid>
                 )}
+                <Grid item xs={12}>
+                  <ProjectPicker
+                    label="Project"
+                    value={project}
+                    onChange={(next) => next && setProject(next)}
+                    disabled={!canWrite}
+                    canAdd={canAddSalesProject()}
+                    helperText={lead.projectName && !lead.projectId ? `Typed earlier: ${lead.projectName}. Pick it from the list to link it.` : undefined}
+                  />
+                </Grid>
                 <Grid item xs={12} sm={6}>
                   <FormControl fullWidth size="small" disabled={!canWrite}>
                     <InputLabel id="lead-next-action-label">Next action</InputLabel>
@@ -957,14 +983,11 @@ const LeadModal: React.FC<LeadModalProps> = ({
                   </FormControl>
                 </Grid>
                 <Grid item xs={12} sm={6}>
-                  <TextField
-                    fullWidth
-                    size="small"
+                  <DateField
+                    mode="datetime"
                     label="Follow-up due"
-                    type="datetime-local"
                     value={nextFollowUpAt}
-                    onChange={(e) => setNextFollowUpAt(e.target.value)}
-                    InputLabelProps={{ shrink: true }}
+                    onChange={setNextFollowUpAt}
                     disabled={!canWrite}
                   />
                 </Grid>

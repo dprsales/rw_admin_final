@@ -8,11 +8,13 @@ import {
   isCrmRole,
   stubCrmRoleFromUserType,
   type CrmRole,
+  isLeadershipUserType,
 } from './crmRoles';
 import { personName, sampleProject } from './crmSampleOrg';
 import CrmEmpty from './CrmEmpty';
 
 function currentCrmRole(): CrmRole {
+  if (isLeadershipUserType(Cookies.get('user_type'))) return 'crm_admin';
   const stored = Cookies.get('crm_role');
   if (isCrmRole(stored)) return stored;
   return stubCrmRoleFromUserType(Cookies.get('user_type'));
@@ -26,9 +28,7 @@ const CrmProjectDetail: React.FC = () => {
   const homeLabel = home.includes('dashboard') ? 'Dashboard' : 'My Day';
   const project = sampleProject(projectId);
 
-  if (!isCrmLeadership(crmRole)) {
-    return <Navigate to="/crm" replace />;
-  }
+  // Screen access (People and access, or CRM seat) is checked by the CRM shell.
 
   if (!project) {
     return (

@@ -23,6 +23,8 @@ export const CRM_ROLE_LABELS: Record<CrmRole, string> = {
 export function stubCrmRoleFromUserType(userType: unknown): CrmRole {
   const role = String(userType || '').trim().toLowerCase();
   if (role === 'super_admin' || role === 'admin') return 'crm_admin';
+  // CEO and directors are admin-level on this desk, never a salesperson.
+  if (isLeadershipUserType(role)) return 'crm_admin';
   if (role === 'sales') return 'salesperson';
   if (role === 'marketing') return 'salesperson';
   return 'salesperson';
@@ -30,8 +32,15 @@ export function stubCrmRoleFromUserType(userType: unknown): CrmRole {
 
 /** Prefer the seat stored on the account. Cookie preview must not invent a higher seat. */
 export function crmRoleFromProfile(userType: unknown, crmRole: unknown): CrmRole {
+  if (isLeadershipUserType(userType)) return 'crm_admin';
   if (isCrmRole(crmRole)) return crmRole;
   return stubCrmRoleFromUserType(userType);
+}
+
+/** CEO, Director of Sales, Director of Ops: admin-level in the CRM (not super admin). */
+export function isLeadershipUserType(userType: unknown): boolean {
+  const role = String(userType || '').trim().toLowerCase();
+  return role === 'ceo' || role === 'director_sales' || role === 'director_ops';
 }
 
 export function isCrmRole(value: unknown): value is CrmRole {
