@@ -743,9 +743,11 @@ const EmployeeEditDialog: React.FC<Props> = ({ open, employee, onClose }) => {
                           {doc.required ? <Chip size="small" variant="outlined" label="Required" /> : null}
                         </Stack>
                         <Typography variant="body2" color="text.secondary">
-                          {hasFile
-                            ? `${doc.originalFileName || 'File'}${doc.version ? ` · v${doc.version}` : ''}`
-                            : 'No file uploaded yet'}
+                          {doc.status === 'Skipped'
+                            ? `Skipped${doc.skipReason ? `: ${doc.skipReason}` : ''}`
+                            : hasFile
+                              ? `${doc.originalFileName || 'File'}${doc.version ? ` · v${doc.version}` : ''}`
+                              : 'No file uploaded yet'}
                         </Typography>
                       </Stack>
                       <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>

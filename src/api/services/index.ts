@@ -1125,6 +1125,7 @@ export type EmployeePackageReview = {
       required: boolean;
       status: string;
       rejectionReason: string;
+      skipReason?: string;
     }>;
   };
   policies: {

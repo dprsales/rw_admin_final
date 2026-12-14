@@ -869,7 +869,7 @@ const DocumentPreviewCard = ({
 
   const locked = doc.status === 'Locked' || doc.status === 'Approved';
   const isOptional = !doc.required;
-  const canSkip = Boolean(doc.allowSkip && onSkip && !locked && !isSkipped);
+  const canSkip = Boolean(doc.allowSkip && doc.required && onSkip && !locked && !isSkipped);
   const statusLabel = needsReupload
     ? 'Re-upload Required'
     : isSkipped
@@ -998,7 +998,7 @@ const DocumentPreviewCard = ({
             {skipOpen && (
               <Stack spacing={1} mt={1.25}>
                 <Field
-                  label="Reason for skipping"
+                  label="Why are you skipping this?"
                   value={skipReason}
                   onChange={(e) => {
                     setSkipReason(e.target.value);
@@ -1008,7 +1008,9 @@ const DocumentPreviewCard = ({
                   minRows={2}
                   required
                   error={Boolean(skipError)}
-                  helperText={skipError || 'Tell HR why you cannot upload bank proof right now.'}
+                  helperText={
+                    skipError || `Tell HR why you cannot upload ${doc.label.toLowerCase()} right now.`
+                  }
                 />
                 <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
                   <Button
@@ -1931,9 +1933,9 @@ const Join: React.FC = () => {
           <Typography variant="body2" color="text.secondary">
             Upload PDF, JPG, or PNG files up to 5 MB. Aadhaar covers address, so no separate address
             proof is needed. Bank proof can be a cancelled cheque, passbook, or statement. If you
-            cannot upload bank proof, choose Skip and write the reason. Resume is optional.
-            Relieving and experience letters are needed only if you are not a fresher. NDNC
-            signature is collected on the next step.
+            cannot upload bank proof, education certificate, relieving letter, or experience letter,
+            choose Skip and write the reason. Resume is optional. Relieving and experience letters
+            are needed only if you are not a fresher. NDNC signature is collected on the next step.
           </Typography>
           {checklist && (
             <Typography variant="body2" fontWeight={600} role="status" aria-atomic="true">
@@ -2382,12 +2384,12 @@ const Join: React.FC = () => {
         (doc) => doc.status === 'Missing' || doc.status === 'Re-upload Required',
       );
       if (missing.length) {
-        const bankMissing = missing.some((doc) => doc.documentType === 'bank_proof');
+        const only = missing.length === 1 ? missing[0] : null;
         return {
           documents:
-            missing.length === 1
-              ? bankMissing
-                ? 'Upload bank proof, or skip it with a reason.'
+            only
+              ? only.allowSkip
+                ? `Upload ${only.label.toLowerCase()}, or skip it with a reason.`
                 : 'Upload the missing document to continue.'
               : `Upload or skip ${missing.length} remaining documents to continue.`,
         };

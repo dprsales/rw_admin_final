@@ -691,15 +691,21 @@ const PackageReviewDialog = ({
                 )}
                 <Stack spacing={0.75}>
                   {review.documents.rows.map((row) => (
-                    <Stack
-                      key={row.documentType}
-                      direction="row"
-                      justifyContent="space-between"
-                      alignItems="center"
-                      spacing={1}
-                    >
-                      <Typography variant="body2">{row.label}</Typography>
-                      <Chip size="small" color={statusChipColor(row.status)} label={row.status} />
+                    <Stack key={row.documentType} spacing={0.25}>
+                      <Stack
+                        direction="row"
+                        justifyContent="space-between"
+                        alignItems="center"
+                        spacing={1}
+                      >
+                        <Typography variant="body2">{row.label}</Typography>
+                        <Chip size="small" color={statusChipColor(row.status)} label={row.status} />
+                      </Stack>
+                      {row.status === 'Skipped' && row.skipReason ? (
+                        <Typography variant="caption" color="text.secondary">
+                          Skip reason: {row.skipReason}
+                        </Typography>
+                      ) : null}
                     </Stack>
                   ))}
                 </Stack>
