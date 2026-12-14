@@ -306,6 +306,12 @@ export const assignLeadOwner = async (leadId: string, ownerId: string | null) =>
   return response.data;
 };
 
+/** Day 32: desk teammates for @mentions in lead notes (names only). */
+export const getMentionablePeople = async () => {
+  const response = await http.get('/leads/meta/mentionable');
+  return response.data as { people: { id: string; name: string }[] };
+};
+
 export const getLeadActivities = async (leadId: string) => {
   // Cache-bust with query only. Do not send Cache-Control request headers
   // (they trigger CORS preflight and our API allowlist blocks them).

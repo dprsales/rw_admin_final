@@ -16,6 +16,12 @@ import {
 import CrmEmpty from './CrmEmpty';
 import { formatCreatedAt, mapApiLeadToCrmRow, type CrmTemp } from './crmLeadRows';
 import { leadFormAnswers, leadVisitorMessage } from '../utils/leadAnswers';
+import {
+  LeadTimelinePanel,
+  RequirementConsentCard,
+  WorkingFieldsCard,
+  type LeadWorkFields,
+} from './CrmLeadWork';
 
 const OUTCOMES = [
   'Connected',
@@ -26,8 +32,8 @@ const OUTCOMES = [
   'Not interested',
 ] as const;
 
-/** What GET /leads/:id sends back (Day 29 adds ownerName + ownedByMe). */
-type ApiLeadDetail = {
+/** What GET /leads/:id sends back (Day 29 adds ownerName + ownedByMe; Days 30 to 33 the work fields). */
+type ApiLeadDetail = LeadWorkFields & {
   _id: string;
   name?: string;
   email?: string;
@@ -125,7 +131,10 @@ function Crumbs({ home, homeLabel, current }: { home: string; homeLabel: string;
  * Day 19: Lead detail layout with Call (tel:) and WhatsApp. No Outpero on this desk.
  * Day 29: header is live from GET /leads/:id (name, phone, email, project, owner, stage,
  * temperature, source, follow-up, age). The API decides who may open the lead.
- * Visitor message and form answers are live too. Outcome save and timeline wire on later days.
+ * Visitor message and form answers are live too.
+ * Days 30 to 33: requirement + consent card with Do not call (blocks Call and WhatsApp),
+ * timeline, notes with @mentions and files, and editing stage, temperature and follow-up.
+ * Outcome save wires on Day 39.
  */
 const CrmLeadDetail: React.FC = () => {
   const { leadId = '' } = useParams<{ leadId: string }>();
@@ -245,6 +254,7 @@ const CrmLeadDetail: React.FC = () => {
   const message = leadVisitorMessage(api);
   const answers = leadFormAnswers(api);
   const hasPhone = row.phone.replace(/\D/g, '').length >= 10;
+  const doNotCall = Boolean(api.doNotCall);
 
   return (
     <div className="crm-page crm-page--wide">
@@ -259,7 +269,11 @@ const CrmLeadDetail: React.FC = () => {
           <p className="crm-kicker">Lead · {CRM_ROLE_LABELS[crmRole]}</p>
           <h1 className="crm-title">{row.name}</h1>
           <p className="crm-sub crm-lead-hero__meta">
-            {row.phone ? <a href={telLink(row.phone)}>{row.phone}</a> : <span>No phone</span>}
+            {row.phone && !doNotCall ? (
+              <a href={telLink(row.phone)}>{row.phone}</a>
+            ) : (
+              <span>{row.phone || 'No phone'}</span>
+            )}
             {email ? (
               <>
                 <span aria-hidden="true"> · </span>
@@ -289,7 +303,11 @@ const CrmLeadDetail: React.FC = () => {
         </div>
 
         <div className="crm-hero__actions crm-lead-actions">
-          {hasPhone ? (
+          {hasPhone && doNotCall ? (
+            <span className="crm-chip crm-chip--due" title={api.ndncNote || 'Marked Do not call'}>
+              Do not call · Call and WhatsApp blocked
+            </span>
+          ) : hasPhone ? (
             <>
               <a className="crm-btn crm-btn--call" href={telLink(row.phone)}>
                 <CallRoundedIcon fontSize="small" aria-hidden="true" />
@@ -311,10 +329,17 @@ const CrmLeadDetail: React.FC = () => {
         </div>
       </div>
 
-      <p className="crm-banner" role="note">
-        Header is live. Call uses your phone dialer, no Outpero on this desk. Do-not-call, call outcome
-        save, and the timeline wire on the next sittings.
-      </p>
+      {doNotCall ? (
+        <p className="crm-banner crm-banner--warn" role="alert">
+          Do not call is on for this lead{api.ndncNote ? `: ${api.ndncNote}` : ''}. Call and WhatsApp are
+          blocked. Remove the flag in Requirement and consent only if the person agreed again.
+        </p>
+      ) : (
+        <p className="crm-banner" role="note">
+          Call uses your phone dialer, no Outpero on this desk. Saving the call outcome comes on a later
+          sitting; for now add a note or move the stage after the call.
+        </p>
+      )}
 
       <div className="crm-lead-grid">
         <div className="crm-lead-col">
@@ -339,36 +364,9 @@ const CrmLeadDetail: React.FC = () => {
             )}
           </section>
 
-          <section className="crm-panel">
-            <div className="crm-panel__head">CRM fields</div>
-            <dl className="crm-lead-facts">
-              <div className="crm-lead-facts__row">
-                <dt>Stage</dt>
-                <dd>{row.stage}</dd>
-              </div>
-              <div className="crm-lead-facts__row">
-                <dt>Temperature</dt>
-                <dd>
-                  <TempPill temperature={row.temperature} label={row.temperatureLabel} />
-                </dd>
-              </div>
-              <div className="crm-lead-facts__row">
-                <dt>Project</dt>
-                <dd>{row.project}</dd>
-              </div>
-              <div className="crm-lead-facts__row">
-                <dt>Next follow-up</dt>
-                <dd className={row.followUpDue && !followUnset ? 'crm-leads__due is-due' : undefined}>
-                  {row.followUp}
-                </dd>
-              </div>
-              <div className="crm-lead-facts__row">
-                <dt>Created</dt>
-                <dd>{created || 'Unknown'}</dd>
-              </div>
-            </dl>
-            <p className="crm-lead-hint">Read only today. Editing these fields comes in a later sitting.</p>
-          </section>
+          <WorkingFieldsCard lead={api} />
+
+          <RequirementConsentCard lead={api} />
         </div>
 
         <div className="crm-lead-col">
@@ -406,13 +404,7 @@ const CrmLeadDetail: React.FC = () => {
             ) : null}
           </section>
 
-          <section className="crm-panel">
-            <div className="crm-panel__head">Timeline</div>
-            <p className="crm-lead-copy">
-              Calls, notes, and stage changes for this lead show here once the timeline goes live.
-              Until then, use admin Leads to read the notes.
-            </p>
-          </section>
+          <LeadTimelinePanel leadId={api._id} />
         </div>
       </div>
     </div>

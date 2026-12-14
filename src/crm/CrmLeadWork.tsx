@@ -1,0 +1,612 @@
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  addLeadNote,
+  getLeadActivities,
+  getLeadFiles,
+  getMentionablePeople,
+  updateLead,
+  uploadLeadFile,
+  type LeadFileRow,
+} from '../api/services';
+import {
+  LOST_REASON_OPTIONS,
+  STAGE_LABEL,
+  STAGE_OPTIONS,
+  TEMPERATURE_OPTIONS,
+} from '../Pages/Leads/Leads';
+
+/**
+ * Days 30 to 33 of the CRM calendar, on the desk lead page.
+ * Day 30: requirement + consent card (budget, configuration, loan, purpose, decision maker,
+ *         marketing consent, Do not call, NDNC note). Do not call blocks Call and WhatsApp.
+ * Day 31: one timeline from activities (notes, stage changes, AI call notes) and lead files.
+ * Day 32: add a note (with @mentions) and attach a file; both land on the timeline.
+ * Day 33: edit stage, temperature and next follow-up from the lead screen.
+ * The API decides who may read or save; these panels only show its answer.
+ */
+
+export type LeadWorkFields = {
+  _id: string;
+  stage?: string;
+  temperature?: string;
+  nextFollowUpAt?: string;
+  lostReason?: string;
+  budget?: string;
+  configuration?: string;
+  loan?: string;
+  purpose?: string;
+  decisionMaker?: string;
+  marketingConsent?: boolean;
+  doNotCall?: boolean;
+  ndncNote?: string;
+};
+
+type Activity = {
+  _id: string;
+  type: string;
+  note?: string;
+  fromStage?: string;
+  toStage?: string;
+  authorName?: string;
+  authorEmail?: string;
+  mentionNames?: string[];
+  createdAt?: string;
+};
+
+function apiError(error: unknown, fallback: string): string {
+  const data = (error as { response?: { data?: { message?: unknown } } })?.response?.data;
+  const message = data?.message;
+  if (Array.isArray(message)) return message.join(' ');
+  if (typeof message === 'string' && message.trim()) return message;
+  return fallback;
+}
+
+function whenLabel(value?: string): string {
+  if (!value) return '';
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return '';
+  return date.toLocaleString('en-IN', {
+    day: 'numeric',
+    month: 'short',
+    hour: 'numeric',
+    minute: '2-digit',
+  });
+}
+
+/** ISO from the API to the value a datetime-local input wants (local time). */
+function toLocalInput(value?: string): string {
+  if (!value) return '';
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return '';
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(
+    date.getHours(),
+  )}:${pad(date.getMinutes())}`;
+}
+
+function useInvalidateLead(leadId: string) {
+  const queryClient = useQueryClient();
+  return () => {
+    void queryClient.invalidateQueries({ queryKey: ['leads', 'detail', leadId] });
+    void queryClient.invalidateQueries({ queryKey: ['leads', 'activities', leadId] });
+    void queryClient.invalidateQueries({ queryKey: ['leads', 'files', leadId] });
+    void queryClient.invalidateQueries({ queryKey: ['crm', 'leads'] });
+  };
+}
+
+/* ---------------------------------------------------------------- Day 30 */
+
+const REQUIREMENT_FIELDS: { key: keyof LeadWorkFields; label: string; placeholder: string; max: number }[] = [
+  { key: 'budget', label: 'Budget', placeholder: 'e.g. 3 to 4 Cr', max: 80 },
+  { key: 'configuration', label: 'Configuration', placeholder: 'e.g. 4 BHK, villa', max: 80 },
+  { key: 'loan', label: 'Loan', placeholder: 'e.g. Needs loan, own funds', max: 40 },
+  { key: 'purpose', label: 'Purpose', placeholder: 'e.g. Self use, investment', max: 120 },
+  { key: 'decisionMaker', label: 'Decision maker', placeholder: 'e.g. Self and spouse', max: 120 },
+];
+
+type ConsentValue = 'unset' | 'yes' | 'no';
+
+export function RequirementConsentCard({ lead }: { lead: LeadWorkFields }) {
+  const invalidate = useInvalidateLead(lead._id);
+  const initial = useMemo(
+    () => ({
+      budget: lead.budget || '',
+      configuration: lead.configuration || '',
+      loan: lead.loan || '',
+      purpose: lead.purpose || '',
+      decisionMaker: lead.decisionMaker || '',
+      consent: (lead.marketingConsent === true
+        ? 'yes'
+        : lead.marketingConsent === false
+          ? 'no'
+          : 'unset') as ConsentValue,
+      doNotCall: Boolean(lead.doNotCall),
+      ndncNote: lead.ndncNote || '',
+    }),
+    [lead],
+  );
+  const [form, setForm] = useState(initial);
+  const [saved, setSaved] = useState('');
+  useEffect(() => setForm(initial), [initial]);
+
+  const dirty = JSON.stringify(form) !== JSON.stringify(initial);
+
+  const save = useMutation({
+    mutationFn: async () => {
+      const patch: Record<string, unknown> = {};
+      for (const field of REQUIREMENT_FIELDS) {
+        const next = String(form[field.key as keyof typeof form] || '').trim();
+        if (next !== String(initial[field.key as keyof typeof initial] || '')) patch[field.key] = next;
+      }
+      if (form.consent !== initial.consent && form.consent !== 'unset') {
+        patch.marketingConsent = form.consent === 'yes';
+      }
+      if (form.doNotCall !== initial.doNotCall) patch.doNotCall = form.doNotCall;
+      if (form.ndncNote.trim() !== initial.ndncNote) patch.ndncNote = form.ndncNote.trim();
+      return updateLead(lead._id, patch);
+    },
+    onSuccess: () => {
+      setSaved('Saved.');
+      invalidate();
+    },
+    onError: (error) => setSaved(apiError(error, 'Could not save. Try again.')),
+  });
+
+  return (
+    <section className="crm-panel">
+      <div className="crm-panel__head">Requirement and consent</div>
+      <div className="crm-form">
+        {REQUIREMENT_FIELDS.map((field) => (
+          <label key={field.key} className="crm-form__field">
+            <span>{field.label}</span>
+            <input
+              type="text"
+              maxLength={field.max}
+              value={String(form[field.key as keyof typeof form] || '')}
+              placeholder={field.placeholder}
+              onChange={(e) => {
+                setSaved('');
+                setForm((f) => ({ ...f, [field.key]: e.target.value }));
+              }}
+            />
+          </label>
+        ))}
+
+        <label className="crm-form__field">
+          <span>Marketing consent</span>
+          <select
+            value={form.consent}
+            onChange={(e) => {
+              setSaved('');
+              setForm((f) => ({ ...f, consent: e.target.value as ConsentValue }));
+            }}
+          >
+            <option value="unset" disabled={initial.consent !== 'unset'}>
+              Not asked
+            </option>
+            <option value="yes">Yes, agreed to marketing messages</option>
+            <option value="no">No marketing messages</option>
+          </select>
+        </label>
+
+        <label className={`crm-form__check${form.doNotCall ? ' is-on' : ''}`}>
+          <input
+            type="checkbox"
+            checked={form.doNotCall}
+            onChange={(e) => {
+              setSaved('');
+              setForm((f) => ({ ...f, doNotCall: e.target.checked }));
+            }}
+          />
+          <span>
+            <strong>Do not call</strong>
+            <small>Blocks Call and WhatsApp on this lead for everyone.</small>
+          </span>
+        </label>
+
+        <label className="crm-form__field crm-form__field--wide">
+          <span>NDNC / do-not-call note</span>
+          <input
+            type="text"
+            maxLength={300}
+            value={form.ndncNote}
+            placeholder="e.g. Asked not to be called on 14 Dec, on NDNC list"
+            onChange={(e) => {
+              setSaved('');
+              setForm((f) => ({ ...f, ndncNote: e.target.value }));
+            }}
+          />
+        </label>
+      </div>
+      <div className="crm-form__actions">
+        <button
+          type="button"
+          className="crm-btn crm-btn--sm"
+          disabled={!dirty || save.isPending}
+          onClick={() => save.mutate()}
+        >
+          {save.isPending ? 'Saving…' : 'Save'}
+        </button>
+        {saved ? (
+          <span className={save.isError ? 'crm-form__error' : 'crm-form__ok'} role="status">
+            {saved}
+          </span>
+        ) : null}
+      </div>
+    </section>
+  );
+}
+
+/* ---------------------------------------------------------------- Day 33 */
+
+export function WorkingFieldsCard({ lead }: { lead: LeadWorkFields }) {
+  const invalidate = useInvalidateLead(lead._id);
+  const initial = useMemo(
+    () => ({
+      stage: lead.stage || 'new_lead',
+      temperature: lead.temperature || '',
+      followUp: toLocalInput(lead.nextFollowUpAt),
+      lostReason: lead.lostReason || '',
+      note: '',
+    }),
+    [lead],
+  );
+  const [form, setForm] = useState(initial);
+  const [saved, setSaved] = useState('');
+  useEffect(() => setForm(initial), [initial]);
+
+  const needsLostReason = form.stage === 'lost' && initial.stage !== 'lost';
+  const dirty =
+    form.stage !== initial.stage ||
+    form.temperature !== initial.temperature ||
+    form.followUp !== initial.followUp ||
+    form.lostReason !== initial.lostReason ||
+    form.note.trim() !== '';
+  const blocked = needsLostReason && !form.lostReason;
+
+  const save = useMutation({
+    mutationFn: async () => {
+      const patch: Record<string, unknown> = {};
+      if (form.stage !== initial.stage) patch.stage = form.stage;
+      if (form.temperature && form.temperature !== initial.temperature) patch.temperature = form.temperature;
+      if (form.followUp && form.followUp !== initial.followUp) {
+        patch.nextFollowUpAt = new Date(form.followUp).toISOString();
+      }
+      if (form.stage === 'lost' && form.lostReason && form.lostReason !== initial.lostReason) {
+        patch.lostReason = form.lostReason;
+      }
+      if (form.note.trim()) patch.note = form.note.trim();
+      return updateLead(lead._id, patch);
+    },
+    onSuccess: () => {
+      setSaved('Saved. The change is on the timeline.');
+      invalidate();
+    },
+    onError: (error) => setSaved(apiError(error, 'Could not save. Try again.')),
+  });
+
+  const set = (patch: Partial<typeof form>) => {
+    setSaved('');
+    setForm((f) => ({ ...f, ...patch }));
+  };
+
+  return (
+    <section className="crm-panel">
+      <div className="crm-panel__head">Stage, temperature and follow-up</div>
+      <div className="crm-form">
+        <label className="crm-form__field">
+          <span>Stage</span>
+          <select value={form.stage} onChange={(e) => set({ stage: e.target.value })}>
+            {STAGE_OPTIONS.map((o) => (
+              <option key={o.value} value={o.value}>
+                {o.label}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="crm-form__field">
+          <span>Temperature</span>
+          <select value={form.temperature} onChange={(e) => set({ temperature: e.target.value })}>
+            {!initial.temperature ? <option value="">Not set</option> : null}
+            {TEMPERATURE_OPTIONS.map((o) => (
+              <option key={o.value} value={o.value}>
+                {o.label}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="crm-form__field">
+          <span>Next follow-up</span>
+          <input
+            type="datetime-local"
+            value={form.followUp}
+            onChange={(e) => set({ followUp: e.target.value })}
+          />
+        </label>
+        {form.stage === 'lost' ? (
+          <label className="crm-form__field">
+            <span>Lost reason</span>
+            <select value={form.lostReason} onChange={(e) => set({ lostReason: e.target.value })}>
+              <option value="">Choose a reason</option>
+              {LOST_REASON_OPTIONS.map((o) => (
+                <option key={o.value} value={o.value}>
+                  {o.label}
+                </option>
+              ))}
+            </select>
+          </label>
+        ) : null}
+        <label className="crm-form__field crm-form__field--wide">
+          <span>Note with this change (optional)</span>
+          <input
+            type="text"
+            maxLength={4000}
+            value={form.note}
+            placeholder="Why the stage moved, what was agreed"
+            onChange={(e) => set({ note: e.target.value })}
+          />
+        </label>
+      </div>
+      <div className="crm-form__actions">
+        <button
+          type="button"
+          className="crm-btn crm-btn--sm"
+          disabled={!dirty || blocked || save.isPending}
+          onClick={() => save.mutate()}
+        >
+          {save.isPending ? 'Saving…' : 'Save'}
+        </button>
+        {blocked ? <span className="crm-form__error">Pick a lost reason first.</span> : null}
+        {saved ? (
+          <span className={save.isError ? 'crm-form__error' : 'crm-form__ok'} role="status">
+            {saved}
+          </span>
+        ) : null}
+      </div>
+    </section>
+  );
+}
+
+/* ------------------------------------------------------------ Days 31, 32 */
+
+type TimelineRow = {
+  id: string;
+  at: string;
+  title: string;
+  detail?: string;
+  mentions?: string[];
+  href?: string;
+  kind: 'note' | 'stage' | 'file';
+};
+
+function fileTitle(file: LeadFileRow): string {
+  return file.title || file.fileName || file.caption || 'File';
+}
+
+function fileWho(file: LeadFileRow): string {
+  if (file.source === 'staff_upload') return file.senderName || file.agentName || 'Team';
+  if (file.senderName) return file.senderName;
+  if (file.source?.includes('whatsapp')) return 'WhatsApp';
+  return file.agentName || 'Lead';
+}
+
+/** Show @Name tokens that matched a teammate in gold. */
+function NoteText({ text, mentions }: { text: string; mentions?: string[] }) {
+  if (!mentions?.length) return <>{text}</>;
+  const firstNames = mentions.map((m) => m.split(/\s+/)[0].toLowerCase());
+  const parts = text.split(/(@[A-Za-z][A-Za-z0-9._-]{1,40})/g);
+  return (
+    <>
+      {parts.map((part, i) => {
+        const token = part.startsWith('@') ? part.slice(1).toLowerCase().split(/[._-]/)[0] : '';
+        return token && firstNames.includes(token) ? (
+          <span key={i} className="crm-mention">
+            {part}
+          </span>
+        ) : (
+          <React.Fragment key={i}>{part}</React.Fragment>
+        );
+      })}
+    </>
+  );
+}
+
+export function LeadTimelinePanel({ leadId }: { leadId: string }) {
+  const invalidate = useInvalidateLead(leadId);
+  const fileInput = useRef<HTMLInputElement | null>(null);
+  const [note, setNote] = useState('');
+  const [status, setStatus] = useState<{ ok: boolean; text: string } | null>(null);
+
+  const activitiesQuery = useQuery({
+    queryKey: ['leads', 'activities', leadId],
+    queryFn: () => getLeadActivities(leadId) as Promise<{ activities?: Activity[] }>,
+    enabled: Boolean(leadId),
+  });
+  const filesQuery = useQuery({
+    queryKey: ['leads', 'files', leadId],
+    queryFn: () => getLeadFiles(leadId),
+    enabled: Boolean(leadId),
+  });
+  const peopleQuery = useQuery({
+    queryKey: ['leads', 'mentionable'],
+    queryFn: getMentionablePeople,
+    staleTime: 5 * 60 * 1000,
+  });
+
+  const rows = useMemo<TimelineRow[]>(() => {
+    const out: TimelineRow[] = [];
+    for (const a of activitiesQuery.data?.activities || []) {
+      const who = a.authorName || 'Team';
+      if (a.type === 'stage_change') {
+        const from = STAGE_LABEL[a.fromStage || ''] || a.fromStage || 'Not set';
+        const to = STAGE_LABEL[a.toStage || ''] || a.toStage || '';
+        out.push({
+          id: a._id,
+          at: a.createdAt || '',
+          title: `${who} moved stage: ${from} to ${to}`,
+          detail: a.note,
+          mentions: a.mentionNames,
+          kind: 'stage',
+        });
+      } else {
+        out.push({
+          id: a._id,
+          at: a.createdAt || '',
+          title: `Note by ${who}`,
+          detail: a.note,
+          mentions: a.mentionNames,
+          kind: 'note',
+        });
+      }
+    }
+    for (const f of filesQuery.data?.files || []) {
+      out.push({
+        id: `file-${f._id}`,
+        at: f.createdAt || '',
+        title: `File from ${fileWho(f)}: ${fileTitle(f)}`,
+        detail: f.caption && f.caption !== fileTitle(f) ? f.caption : undefined,
+        href: f.url,
+        kind: 'file',
+      });
+    }
+    return out.sort((a, b) => new Date(b.at).getTime() - new Date(a.at).getTime());
+  }, [activitiesQuery.data, filesQuery.data]);
+
+  const addNote = useMutation({
+    mutationFn: () => addLeadNote(leadId, note.trim()),
+    onSuccess: (data: { activity?: { mentionNames?: string[] } }) => {
+      const names = data?.activity?.mentionNames || [];
+      setNote('');
+      setStatus({
+        ok: true,
+        text: names.length ? `Note saved. Mentioned ${names.join(', ')}.` : 'Note saved.',
+      });
+      invalidate();
+    },
+    onError: (error) => setStatus({ ok: false, text: apiError(error, 'Could not save the note.') }),
+  });
+
+  const upload = useMutation({
+    mutationFn: (file: File) => uploadLeadFile(leadId, file),
+    onSuccess: () => {
+      setStatus({ ok: true, text: 'File attached.' });
+      invalidate();
+    },
+    onError: (error) => setStatus({ ok: false, text: apiError(error, 'Could not attach the file.') }),
+  });
+
+  // Suggest teammates while the word being typed starts with @.
+  const mentionQuery = /(?:^|\s)@([A-Za-z]*)$/.exec(note)?.[1]?.toLowerCase();
+  const suggestions =
+    mentionQuery !== undefined
+      ? (peopleQuery.data?.people || [])
+          .filter((p) => p.name.toLowerCase().startsWith(mentionQuery))
+          .slice(0, 6)
+      : [];
+  const pickMention = (name: string) => {
+    const token = name.split(/\s+/)[0];
+    setNote((n) => n.replace(/@([A-Za-z]*)$/, `@${token} `));
+  };
+
+  const loading = activitiesQuery.isLoading || filesQuery.isLoading;
+  const failed = activitiesQuery.isError && filesQuery.isError;
+
+  return (
+    <section className="crm-panel">
+      <div className="crm-panel__head">Timeline</div>
+
+      <div className="crm-note-box">
+        <label className="crm-lead-note">
+          <span>Add a note</span>
+          <textarea
+            rows={3}
+            maxLength={4000}
+            value={note}
+            onChange={(e) => {
+              setStatus(null);
+              setNote(e.target.value);
+            }}
+            placeholder="What happened, what was agreed. Type @ and a name to tag a teammate."
+          />
+        </label>
+        {suggestions.length ? (
+          <div className="crm-mention-list" role="listbox" aria-label="Teammates">
+            {suggestions.map((p) => (
+              <button key={p.id} type="button" className="crm-chip" onClick={() => pickMention(p.name)}>
+                @{p.name}
+              </button>
+            ))}
+          </div>
+        ) : null}
+        <div className="crm-form__actions">
+          <button
+            type="button"
+            className="crm-btn crm-btn--sm"
+            disabled={!note.trim() || addNote.isPending}
+            onClick={() => addNote.mutate()}
+          >
+            {addNote.isPending ? 'Saving…' : 'Save note'}
+          </button>
+          <button
+            type="button"
+            className="crm-btn crm-btn--sm crm-btn--ghost"
+            disabled={upload.isPending}
+            onClick={() => fileInput.current?.click()}
+          >
+            {upload.isPending ? 'Uploading…' : 'Attach file'}
+          </button>
+          <input
+            ref={fileInput}
+            type="file"
+            accept="application/pdf,image/*"
+            hidden
+            onChange={(e) => {
+              const file = e.target.files?.[0];
+              e.target.value = '';
+              if (file) upload.mutate(file);
+            }}
+          />
+          {status ? (
+            <span className={status.ok ? 'crm-form__ok' : 'crm-form__error'} role="status">
+              {status.text}
+            </span>
+          ) : null}
+        </div>
+        <p className="crm-lead-hint crm-lead-hint--flush">
+          A note does not change the stage. Files: cost sheet, brochure or other PDF or image, up to 15 MB.
+        </p>
+      </div>
+
+      {loading ? (
+        <p className="crm-lead-copy">Loading the timeline…</p>
+      ) : failed ? (
+        <p className="crm-lead-copy">Could not load the timeline. Refresh to try again.</p>
+      ) : rows.length ? (
+        <ul className="crm-timeline">
+          {rows.map((row) => (
+            <li key={row.id} className={`crm-timeline__item crm-timeline__item--${row.kind}`}>
+              <p className="crm-timeline__when">{whenLabel(row.at)}</p>
+              <p className="crm-timeline__title">
+                {row.href ? (
+                  <a href={row.href} target="_blank" rel="noreferrer">
+                    {row.title}
+                  </a>
+                ) : (
+                  row.title
+                )}
+              </p>
+              {row.detail ? (
+                <p className="crm-timeline__detail">
+                  <NoteText text={row.detail} mentions={row.mentions} />
+                </p>
+              ) : null}
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="crm-lead-copy">Nothing on this lead yet. Notes, stage changes and files show here.</p>
+      )}
+    </section>
+  );
+}

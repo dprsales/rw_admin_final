@@ -3786,3 +3786,158 @@ a.crm-btn {
 @media (prefers-reduced-motion: reduce) {
   .crm-skel { animation: none; }
 }
+
+/* Days 30 to 33: lead page work panels (requirement + consent, working fields, notes). */
+.crm-form {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 12px;
+  padding: 0 14px 12px;
+}
+
+.crm-form__field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--crm-muted);
+}
+
+.crm-form__field--wide {
+  grid-column: 1 / -1;
+}
+
+.crm-form__field input,
+.crm-form__field select {
+  width: 100%;
+  min-height: 36px;
+  border: 1px solid var(--crm-line);
+  border-radius: var(--crm-radius);
+  background: var(--crm-input);
+  color: var(--crm-ink);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+  padding: 7px 10px;
+  color-scheme: dark;
+}
+
+.crm-form__field input:focus,
+.crm-form__field select:focus {
+  outline: none;
+  border-color: rgba(197, 164, 109, 0.55);
+}
+
+.crm-form__check {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--crm-line);
+  border-radius: var(--crm-radius);
+  background: var(--crm-panel-alt);
+  cursor: pointer;
+}
+
+.crm-form__check.is-on {
+  border-color: rgba(240, 68, 56, 0.55);
+  background: rgba(240, 68, 56, 0.08);
+}
+
+.crm-form__check input {
+  margin-top: 2px;
+  accent-color: var(--crm-hot);
+}
+
+.crm-form__check strong {
+  display: block;
+  font-size: 13px;
+  color: var(--crm-ink);
+}
+
+.crm-form__check small {
+  display: block;
+  margin-top: 2px;
+  font-size: 12px;
+  color: var(--crm-muted);
+}
+
+.crm-form__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+  padding: 0 14px 14px;
+}
+
+.crm-form__ok {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--crm-ok);
+}
+
+.crm-form__error {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--crm-hot);
+}
+
+.crm-note-box {
+  border-bottom: 1px solid var(--crm-line);
+  margin-bottom: 2px;
+}
+
+.crm-mention-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 0 14px 10px;
+}
+
+.crm-mention-list .crm-chip {
+  cursor: pointer;
+}
+
+.crm-mention {
+  color: var(--crm-primary-hover);
+  font-weight: 600;
+}
+
+.crm-lead-hint--flush {
+  padding-top: 0;
+}
+
+.crm-timeline__title a {
+  color: var(--crm-primary-hover);
+  text-decoration: none;
+}
+
+.crm-timeline__title a:hover {
+  text-decoration: underline;
+}
+
+.crm-timeline__item--stage::before {
+  background: var(--crm-cold);
+}
+
+.crm-timeline__item--file::before {
+  background: var(--crm-ok);
+}
+
+.crm-timeline__detail {
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+@media (max-width: 600px) {
+  .crm-form {
+    grid-template-columns: 1fr;
+  }
+}
