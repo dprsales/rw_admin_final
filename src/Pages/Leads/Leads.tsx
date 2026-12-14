@@ -140,9 +140,9 @@ export function isCallableLead(lead: Pick<Lead, 'type' | 'formTrack' | 'recommen
 }
 
 export function callAgentLabel(lead: Pick<Lead, 'type' | 'formTrack' | 'recommendedService'>): string {
-  if (isConsultingLead(lead) && !isCoachingLead(lead)) return 'Call with Meera';
-  if (isConsultingLead(lead) && lead.formTrack === 'consulting') return 'Call with Meera';
-  return 'Call with Priti';
+  if (isConsultingLead(lead) && !isCoachingLead(lead)) return 'AI call with Meera';
+  if (isConsultingLead(lead) && lead.formTrack === 'consulting') return 'AI call with Meera';
+  return 'AI call with Priti';
 }
 
 export const CALL_STATUS_LABEL: Record<string, string> = {
@@ -1272,7 +1272,7 @@ const AllLeads: React.FC = () => {
                 'Next follow-up',
                 'Type',
                 'KRISAH',
-                'Call',
+                'AI call',
               ].map((text) => (
                 <TableCell
                   key={text}
@@ -1475,7 +1475,7 @@ const AllLeads: React.FC = () => {
                           ? 'Calling…'
                           : isLeadCallInFlight(lead)
                             ? 'In progress'
-                            : 'Call'}
+                            : 'AI call'}
                       </Button>
                       {lead.lastCallStatus && !isLeadCallInFlight(lead) && (
                         <Typography

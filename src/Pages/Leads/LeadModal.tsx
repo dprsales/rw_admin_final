@@ -1005,7 +1005,7 @@ const LeadModal: React.FC<LeadModalProps> = ({
           </Section>
 
           {canOutperoCall && (lead.lastCallStatus || lead.lastCallSummary || lead.lastCallOutcome) && (
-            <Section title="Last Outpero call">
+            <Section title="Last AI call">
               <FieldRow label="Status">
                 {leadCallStatusLabel(lead)}
             </FieldRow>

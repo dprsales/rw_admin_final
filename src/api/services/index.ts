@@ -366,9 +366,9 @@ export const deleteLead = (leadId: string) => {
   return http.delete(`/leads/${leadId}`);
 };
 
-/** Sales starts one Outpero call for a coaching lead. Secrets stay on the API. */
+/** AI call only (Outpero: Priti / Meera). Human desk calling will get its own routes. Secrets stay on the API. */
 export const sendLeadCall = async (leadId: string) => {
-  const response = await http.post(`/leads/${encodeURIComponent(String(leadId))}/call`);
+  const response = await http.post(`/leads/${encodeURIComponent(String(leadId))}/ai-call`);
   return response.data as {
     message: string;
     callId: string;
@@ -379,14 +379,14 @@ export const sendLeadCall = async (leadId: string) => {
 };
 
 export const getLeadCalls = async (leadId: string) => {
-  const response = await http.get(`/leads/${encodeURIComponent(String(leadId))}/calls`);
+  const response = await http.get(`/leads/${encodeURIComponent(String(leadId))}/ai-calls`);
   return response.data;
 };
 
-/** Clear stuck In progress when Outpero never sent a final status (busy / no answer). */
+/** Clear a stuck AI call when Outpero never sent a final status (busy / no answer). */
 export const releaseLeadCall = async (leadId: string) => {
   const response = await http.post(
-    `/leads/${encodeURIComponent(String(leadId))}/call/release`,
+    `/leads/${encodeURIComponent(String(leadId))}/ai-call/release`,
   );
   return response.data as { released: boolean };
 };
