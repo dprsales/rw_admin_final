@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import Cookies from 'js-cookie';
 import SearchRoundedIcon from '@mui/icons-material/SearchRounded';
 import OpenInNewRoundedIcon from '@mui/icons-material/OpenInNewRounded';
@@ -15,6 +15,8 @@ import {
   isLeadershipUserType,
 } from './crmRoles';
 import CrmEmpty from './CrmEmpty';
+import AddLeadDialog from '../Pages/Leads/AddLeadDialog';
+import { crmCanWrite } from './crmAccess';
 import {
   formatCreatedAt,
   mapApiLeadToCrmRow,
@@ -142,6 +144,10 @@ const CrmLeads: React.FC = () => {
   const home = crmHomeRoute(crmRole);
   const homeLabel = home.includes('dashboard') ? 'Dashboard' : 'My Day';
   const ownOnly = crmRole === 'salesperson';
+  // Day 34: walk-in, call-in or referral by hand, with source, partner and project.
+  const navigate = useNavigate();
+  const canAddLead = crmCanWrite('leads');
+  const [addOpen, setAddOpen] = useState(false);
   const [searchParams, setSearchParams] = useSearchParams();
   const query = searchParams.get('q') || '';
   const filter = parseFilter(searchParams.get('f'));
@@ -258,9 +264,11 @@ const CrmLeads: React.FC = () => {
           </p>
         </div>
         <div className="crm-hero__actions">
-          <button type="button" className="crm-btn" disabled title="Hand-create is Day 34">
-            Add lead
-          </button>
+          {canAddLead ? (
+            <button type="button" className="crm-btn" onClick={() => setAddOpen(true)}>
+              Add lead
+            </button>
+          ) : null}
           <Link to="/crm" className="crm-btn crm-btn--ghost">
             My Day
           </Link>
@@ -522,6 +530,11 @@ const CrmLeads: React.FC = () => {
           </div>
         ) : null}
       </div>
+      <AddLeadDialog
+        open={addOpen}
+        onClose={() => setAddOpen(false)}
+        onCreated={(leadId) => navigate(`/crm/leads/${leadId}`)}
+      />
     </div>
   );
 };

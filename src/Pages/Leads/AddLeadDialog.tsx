@@ -51,11 +51,14 @@ function partnerLabel(p: TransferPartner): string {
 type AddLeadDialogProps = {
   open: boolean;
   onClose: () => void;
+  /** Called with the new lead id after it saves (CRM desk opens the lead). */
+  onCreated?: (leadId: string) => void;
 };
 
 function isManagerSeat(): boolean {
   const role = String(Cookies.get('user_type') || '').toLowerCase();
-  return role === 'admin' || role === 'super_admin';
+  // Admin-level and leadership seats may pick an owner; others own what they add.
+  return ['admin', 'super_admin', 'ceo', 'director_sales', 'director_ops'].includes(role);
 }
 
 /** Admin, leadership and marketing may add a sales-only project from the picker. */
@@ -72,7 +75,7 @@ function ownerDisplay(owner: AssignableOwner): string {
   return owner.usertype ? `${base} (${owner.usertype})` : base;
 }
 
-const AddLeadDialog: React.FC<AddLeadDialogProps> = ({ open, onClose }) => {
+const AddLeadDialog: React.FC<AddLeadDialogProps> = ({ open, onClose, onCreated }) => {
   const queryClient = useQueryClient();
   const canAssign = isManagerSeat();
 
@@ -142,9 +145,11 @@ const AddLeadDialog: React.FC<AddLeadDialogProps> = ({ open, onClose }) => {
         temperature,
         ...(canAssign && ownerId ? { ownerId } : {}),
       }),
-    onSuccess: () => {
+    onSuccess: (data: { leadId?: string }) => {
       toast.success('Lead added');
-      queryClient.invalidateQueries({ queryKey: ['leads'] });      onClose();
+      queryClient.invalidateQueries({ queryKey: ['leads'] });
+      onClose();
+      if (data?.leadId) onCreated?.(String(data.leadId));
     },
     onError: (err: any) => {
       const msg =
