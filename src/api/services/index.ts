@@ -130,6 +130,7 @@ export const getLeads = async (params: GetLeadsParams = {}) => {
       ...(params.q ? { q: params.q } : {}),
       ...(params.crmSource ? { crmSource: params.crmSource } : {}),
       ...(params.service ? { service: params.service } : {}),
+      ...(params.track ? { track: params.track } : {}),
       ...(params.krisah ? { krisah: params.krisah } : {}),
       ...(params.createdFrom ? { createdFrom: params.createdFrom } : {}),
       ...(params.createdTo ? { createdTo: params.createdTo } : {}),
