@@ -6,6 +6,7 @@ import {
   Dialog, DialogTitle, DialogContent, DialogActions, Tooltip,
 } from '@mui/material';
 import CloseIcon from '@mui/icons-material/Close';
+import HandToSalesDialog from './HandToSalesDialog';
 import PhoneInTalkOutlinedIcon from '@mui/icons-material/PhoneInTalkOutlined';
 import WhatsAppIcon from '@mui/icons-material/WhatsApp';
 import SendOutlinedIcon from '@mui/icons-material/SendOutlined';
@@ -94,6 +95,8 @@ interface LeadModalProps {
   callInfo?: string;
   /** Branding and Marketing: opens the brief this lead came from. */
   onOpenBrief?: () => void;
+  /** Branding and Marketing (Sales Mandate, Contact): show Hand to sales. */
+  allowHandToSales?: boolean;
 }
 
 type LeadNoteActivity = {
@@ -231,7 +234,9 @@ const LeadModal: React.FC<LeadModalProps> = ({
   callError = '',
   callInfo = '',
   onOpenBrief,
+  allowHandToSales = false,
 }) => {
+  const [handOpen, setHandOpen] = useState(false);
   const queryClient = useQueryClient();
   const marketingLead = isMarketingLead(lead);
   const stageChoices = marketingLead ? MARKETING_STAGE_OPTIONS : STAGE_OPTIONS;
@@ -290,8 +295,8 @@ const LeadModal: React.FC<LeadModalProps> = ({
   }, [open, lead]);
 
   const ownersQuery = useQuery({
-    queryKey: ['assignable-lead-owners'],
-    queryFn: getAssignableLeadOwners,
+    queryKey: ['assignable-lead-owners', 'admin'],
+    queryFn: () => getAssignableLeadOwners('admin'),
     enabled: open && canAssign,
   });
   const owners: AssignableOwner[] = ownersQuery.data || [];
@@ -751,6 +756,11 @@ const LeadModal: React.FC<LeadModalProps> = ({
                   Open brief
                 </Button>
               ) : null}
+              {allowHandToSales && canWrite && !marketingLead ? (
+                <Button size="small" variant="contained" onClick={() => setHandOpen(true)}>
+                  Hand to sales
+                </Button>
+              ) : null}
               <IconButton aria-label="Close lead details" onClick={handleClose} size="small">
                 <CloseIcon fontSize="small" />
               </IconButton>
@@ -760,6 +770,14 @@ const LeadModal: React.FC<LeadModalProps> = ({
           <Stack direction="row" spacing={1} useFlexGap flexWrap="wrap" sx={{ mt: 1.75 }}>
             <Chip size="small" label={trackLabel || lead.type} sx={{ fontWeight: 600, textTransform: 'capitalize' }} />
             <Chip size="small" variant="outlined" label={leadSourceLabel(lead)} />
+            {lead.handedToSalesAt ? (
+              <Chip
+                size="small"
+                color="success"
+                variant="outlined"
+                label={`With sales${lead.handedToSalesName ? `: ${lead.handedToSalesName}` : ''}`}
+              />
+            ) : null}
             {lead.intent && (
               <Chip size="small" variant="outlined" label={INTENT_LABEL[lead.intent] || lead.intent} />
             )}
@@ -1592,6 +1610,10 @@ const LeadModal: React.FC<LeadModalProps> = ({
         </Box>
       </Box>
     </Drawer>
+
+    {allowHandToSales ? (
+      <HandToSalesDialog lead={lead} open={handOpen} onClose={() => setHandOpen(false)} onDone={handleClose} />
+    ) : null}
 
     <Dialog open={waOpen} onClose={() => !waSending && setWaOpen(false)} fullWidth maxWidth="xs">
       <DialogTitle sx={{ fontWeight: 700, pr: 6, position: 'relative' }}>

@@ -71,6 +71,8 @@ export type MarketingLeadsPanelProps = {
   errorTitle: string;
   emptyTitle: string;
   emptyText: string;
+  /** Sales Mandate / Contact: Hand to sales in the lead panel (M5). */
+  allowHandToSales?: boolean;
   /** Brand / Social / HH: short stage list (New, Contacted, Proposal sent...). */
   marketingStages?: boolean;
   /** Brand / Social / HH: shows the full brief (detail, Have / Need, Print) for one brief id. */
@@ -114,6 +116,7 @@ const MarketingLeadsPanel: React.FC<MarketingLeadsPanelProps> = ({
   emptyText,
   marketingStages = false,
   briefDialog: BriefDialog,
+  allowHandToSales = false,
 }) => {
   const manager = isManagerSeat();
   const [briefLead, setBriefLead] = useState<Lead | null>(null);
@@ -131,8 +134,8 @@ const MarketingLeadsPanel: React.FC<MarketingLeadsPanelProps> = ({
   const [importOpen, setImportOpen] = useState(false);
 
   const ownersQuery = useQuery({
-    queryKey: ['assignable-lead-owners'],
-    queryFn: getAssignableLeadOwners,
+    queryKey: ['assignable-lead-owners', 'admin'],
+    queryFn: () => getAssignableLeadOwners('admin'),
     enabled: manager,
   });
 
@@ -311,6 +314,17 @@ const MarketingLeadsPanel: React.FC<MarketingLeadsPanelProps> = ({
                       <Typography variant="caption" color="text.secondary">
                         {displayEmail(row.email) || '-'}
                       </Typography>
+                      {row.handedToSalesAt ? (
+                        <Box>
+                          <Chip
+                            size="small"
+                            color="success"
+                            variant="outlined"
+                            sx={{ mt: 0.5, height: 20, fontSize: 11 }}
+                            label={`With sales${row.handedToSalesName ? `: ${row.handedToSalesName}` : ''}`}
+                          />
+                        </Box>
+                      ) : null}
                     </TableCell>
                     <TableCell>{detailColumn.render(row)}</TableCell>
                     {showSourceColumn ? (
@@ -367,6 +381,7 @@ const MarketingLeadsPanel: React.FC<MarketingLeadsPanelProps> = ({
           lead={selected}
           open={Boolean(selected)}
           handleClose={() => setSelected(null)}
+          allowHandToSales={allowHandToSales}
           onOpenBrief={
             BriefDialog && selected.brief ? () => setBriefLead(selected) : undefined
           }

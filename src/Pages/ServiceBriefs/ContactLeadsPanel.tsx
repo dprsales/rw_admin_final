@@ -28,6 +28,7 @@ const ContactLeadsPanel: React.FC = () => (
     detailColumn={{ header: 'Interest', render: (lead) => interestFromMessage(lead.message) }}
     showSourceColumn={false}
     errorTitle="Could not load Contact leads"
+    allowHandToSales
     emptyTitle="No Contact page people yet"
     emptyText="Website /contact submissions land here. Open one to add notes, set status, or follow up."
   />

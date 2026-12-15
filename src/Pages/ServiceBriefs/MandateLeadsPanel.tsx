@@ -23,6 +23,7 @@ const MandateLeadsPanel: React.FC = () => (
     allowAdd
     allowImport
     errorTitle="Could not load Sales Mandate leads"
+    allowHandToSales
     emptyTitle="No Sales Mandate leads yet"
     emptyText="Website realty enquiries, Add Lead, and file import land here. Same company lead as admin Leads, not a copy."
   />

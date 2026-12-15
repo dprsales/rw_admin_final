@@ -534,6 +534,7 @@ const CrmLeads: React.FC = () => {
         open={addOpen}
         onClose={() => setAddOpen(false)}
         onCreated={(leadId) => navigate(`/crm/leads/${leadId}`)}
+        ownerScope="crm"
       />
     </div>
   );

@@ -57,6 +57,8 @@ type AddLeadDialogProps = {
   onCreated?: (leadId: string) => void;
   /** Brand / Social / HH tab: the lead belongs to that service (its name is the campaign). */
   formTrack?: 'branding' | 'social_media' | 'happening_hyderabad';
+  /** Sales CRM desk passes 'crm' (desk owner list). Admin screens list every active person. */
+  ownerScope?: 'admin' | 'crm';
 };
 
 function isManagerSeat(): boolean {
@@ -79,7 +81,7 @@ function ownerDisplay(owner: AssignableOwner): string {
   return owner.usertype ? `${base} (${owner.usertype})` : base;
 }
 
-const AddLeadDialog: React.FC<AddLeadDialogProps> = ({ open, onClose, onCreated, formTrack }) => {
+const AddLeadDialog: React.FC<AddLeadDialogProps> = ({ open, onClose, onCreated, formTrack, ownerScope = 'admin' }) => {
   const serviceName = formTrack ? FORM_TRACK_LABEL[formTrack] || '' : '';
   const stageChoices = formTrack ? MARKETING_STAGE_OPTIONS : STAGE_OPTIONS;
   const queryClient = useQueryClient();
@@ -99,8 +101,8 @@ const AddLeadDialog: React.FC<AddLeadDialogProps> = ({ open, onClose, onCreated,
   const [error, setError] = useState('');
 
   const ownersQuery = useQuery({
-    queryKey: ['assignable-lead-owners'],
-    queryFn: getAssignableLeadOwners,
+    queryKey: ['assignable-lead-owners', ownerScope],
+    queryFn: () => getAssignableLeadOwners(ownerScope),
     enabled: open && canAssign,
   });
 

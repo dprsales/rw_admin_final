@@ -242,8 +242,11 @@ export type AssignableOwner = {
   usertype: string;
 };
 
-export const getAssignableLeadOwners = async (): Promise<AssignableOwner[]> => {
-  const response = await http.get('/leads/meta/assignable-owners');
+/** Assign pickers. Admin screens: every active person. `crm`: the Sales CRM desk list. */
+export const getAssignableLeadOwners = async (scope: 'admin' | 'crm' = 'admin'): Promise<AssignableOwner[]> => {
+  const response = await http.get('/leads/meta/assignable-owners', {
+    params: scope === 'crm' ? { scope: 'crm' } : {},
+  });
   return response.data?.owners || [];
 };
 
@@ -284,6 +287,17 @@ export const updateCrmDeskPerson = async (
   const response = await http.patch(`/leads/meta/crm-desk/${encodeURIComponent(userId)}`, patch);
   return response.data;
 };
+
+/** M5 Hand to sales: active salespeople and the projects they are ticked on (empty = all). */
+export type SalesPerson = { _id: string; name: string; projectIds: string[] };
+export const getSalesPeople = async (): Promise<SalesPerson[]> => {
+  const response = await http.get('/leads/meta/sales-people');
+  return response.data?.people || [];
+};
+
+/** M5: Branding and Marketing hands a Mandate / Contact lead to one salesperson. */
+export const handLeadToSales = (leadId: string, data: { ownerId: string; note?: string }) =>
+  http.post(`/leads/${leadId}/hand-to-sales`, data);
 
 /** Branding and Marketing: edit the brief kept on a Brand / Social / HH lead. */
 export const updateLeadBrief = (leadId: string, data: Record<string, unknown>) =>

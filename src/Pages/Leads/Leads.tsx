@@ -111,6 +111,10 @@ export interface Lead {
   /** Full brief as filled on the website (kept on the lead). */
   brief?: Record<string, any>;
   briefHistory?: Record<string, any>[];
+  /** M5: handed from Branding and Marketing to a salesperson. */
+  handedToSalesAt?: string;
+  handedToSalesName?: string;
+  handedToSalesByName?: string;
   formAnswers?: Record<string, unknown>;
   saleLeadId?: string;
   formSubmittedAt?: string;
@@ -665,8 +669,8 @@ const AllLeads: React.FC = () => {
   const canImportLeads = canFilterOwners && canWrite;
 
   const ownersQuery = useQuery({
-    queryKey: ['assignable-lead-owners'],
-    queryFn: getAssignableLeadOwners,
+    queryKey: ['assignable-lead-owners', 'admin'],
+    queryFn: () => getAssignableLeadOwners('admin'),
     enabled: canFilterOwners,
   });
   const owners: AssignableOwner[] = ownersQuery.data || [];
