@@ -402,6 +402,7 @@ export function LeadFiltersDrawer({
   fields,
   value,
   ownerOptions = [],
+  stageOptions,
   onClose,
   onApply,
 }: {
@@ -412,6 +413,8 @@ export function LeadFiltersDrawer({
   fields: LeadFilterField[];
   value: LeadFilterValues;
   ownerOptions?: OwnerOption[];
+  /** Branding and Marketing tabs pass their short stage list (no sales groups). */
+  stageOptions?: readonly { value: string; label: string }[];
   onClose: () => void;
   onApply: (next: LeadFilterValues) => void;
 }) {
@@ -499,7 +502,11 @@ export function LeadFiltersDrawer({
         ) : null}
 
         {has('stage') ? (
-          <Section title="Stage" hint="Tap a group to pick all its stages, or pick single stages below.">
+          <Section
+            title="Stage"
+            hint={stageOptions ? undefined : 'Tap a group to pick all its stages, or pick single stages below.'}
+          >
+            {stageOptions ? null : (
             <Box sx={{ display: 'flex', gap: 0.75, flexWrap: 'wrap', mb: 1.25 }}>
               {STAGE_GROUPS.map((group) => {
                 const allOn = group.stages.every((s) => draft.stages.includes(s));
@@ -521,8 +528,9 @@ export function LeadFiltersDrawer({
                 );
               })}
             </Box>
+            )}
             <Box sx={{ display: 'flex', gap: 0.75, flexWrap: 'wrap' }}>
-              {STAGE_OPTIONS.map((o) => (
+              {(stageOptions || STAGE_OPTIONS).map((o) => (
                 <OptionChip
                   key={o.value}
                   label={o.label}

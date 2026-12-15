@@ -27,7 +27,7 @@ import { tokens } from '../../Theme/tokens';
 import AddLeadDialog from '../Leads/AddLeadDialog';
 import ImportLeadsDialog from '../Leads/ImportLeadsDialog';
 import LeadModal from '../Leads/LeadModal';
-import type { Lead } from '../Leads/Leads';
+import { MARKETING_STAGE_OPTIONS, stageDeskLabel, type Lead } from '../Leads/Leads';
 import {
   ActiveLeadFilterChips,
   EMPTY_LEAD_FILTERS,
@@ -55,7 +55,7 @@ export type MarketingLeadsPanelProps = {
   /** Cache key part, e.g. 'mandate' or 'contact'. */
   listKey: string;
   /** Which slice of the company lead book this tab shows. */
-  baseParams: Pick<GetLeadsParams, 'type' | 'source'>;
+  baseParams: Pick<GetLeadsParams, 'type' | 'source' | 'service' | 'track'>;
   /** Singular noun for the count chip, e.g. "mandate lead". */
   noun: string;
   icon: React.ComponentType<SvgIconProps>;
@@ -71,6 +71,10 @@ export type MarketingLeadsPanelProps = {
   errorTitle: string;
   emptyTitle: string;
   emptyText: string;
+  /** Brand / Social / HH: short stage list (New, Contacted, Proposal sent...). */
+  marketingStages?: boolean;
+  /** Brand / Social / HH: shows the full brief (detail, Have / Need, Print) for one brief id. */
+  briefDialog?: React.ComponentType<{ openBriefId?: string; onClose?: () => void }>;
 };
 
 function isManagerSeat(): boolean {
@@ -108,8 +112,11 @@ const MarketingLeadsPanel: React.FC<MarketingLeadsPanelProps> = ({
   errorTitle,
   emptyTitle,
   emptyText,
+  marketingStages = false,
+  briefDialog: BriefDialog,
 }) => {
   const manager = isManagerSeat();
+  const [briefOpenId, setBriefOpenId] = useState<string | null>(null);
   const canWrite = useCanWrite();
   const showAdd = allowAdd && canWrite;
   const showImport = allowImport && canWrite;
@@ -312,7 +319,11 @@ const MarketingLeadsPanel: React.FC<MarketingLeadsPanelProps> = ({
                       </TableCell>
                     ) : null}
                     <TableCell>
-                      <StageChip stage={row.stage} />
+                      {marketingStages ? (
+                        <Chip size="small" variant="outlined" label={stageDeskLabel(row.stage, true)} />
+                      ) : (
+                        <StageChip stage={row.stage} />
+                      )}
                     </TableCell>
                     <TableCell>
                       <HeatChip temperature={row.temperature} />
@@ -346,12 +357,24 @@ const MarketingLeadsPanel: React.FC<MarketingLeadsPanelProps> = ({
         fields={filterFields}
         value={filters}
         ownerOptions={ownerOptions}
+        stageOptions={marketingStages ? MARKETING_STAGE_OPTIONS : undefined}
         onClose={() => setFiltersOpen(false)}
         onApply={applyFilters}
       />
 
       {selected ? (
-        <LeadModal lead={selected} open={Boolean(selected)} handleClose={() => setSelected(null)} />
+        <LeadModal
+          lead={selected}
+          open={Boolean(selected)}
+          handleClose={() => setSelected(null)}
+          onOpenBrief={
+            BriefDialog && selected.briefId ? () => setBriefOpenId(String(selected.briefId)) : undefined
+          }
+        />
+      ) : null}
+
+      {BriefDialog && briefOpenId ? (
+        <BriefDialog openBriefId={briefOpenId} onClose={() => setBriefOpenId(null)} />
       ) : null}
 
       {showAdd ? <AddLeadDialog open={addOpen} onClose={() => setAddOpen(false)} /> : null}

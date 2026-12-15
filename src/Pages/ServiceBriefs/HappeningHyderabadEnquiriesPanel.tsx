@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Box,
   Button,
@@ -185,7 +185,12 @@ const toPrintDoc = (detail: HappeningHyderabadEnquiryRow): PrintDoc => {
   };
 };
 
-const HappeningHyderabadEnquiriesPanel: React.FC = () => {
+/** Branding and Marketing lead panel: open one brief by id and show only its dialog. */
+export type BriefDialogProps = { openBriefId?: string; onClose?: () => void };
+
+const HappeningHyderabadEnquiriesPanel: React.FC<BriefDialogProps> = ({ openBriefId, onClose: onBriefClosed }) => {
+  const dialogOnly = Boolean(openBriefId);
+  const briefOpenedRef = useRef(false);
   const queryClient = useQueryClient();
   const [search, setSearch] = useState('');
   const [detail, setDetail] = useState<HappeningHyderabadEnquiryRow | null>(null);
@@ -218,8 +223,30 @@ const HappeningHyderabadEnquiriesPanel: React.FC = () => {
       setDetail(null);
       queryClient.invalidateQueries({ queryKey: ['happening-hyderabad-enquiries'] });
     },
-    onError: (err) => toast.error(errorMessage(err, 'Could not delete enquiry')),
+    onError: (err) => toast.error(errorMessage(err)),
   });
+
+  // Dialog-only mode: open the brief once the list is here; closing it closes this mode.
+  useEffect(() => {
+    if (!openBriefId || briefOpenedRef.current || !data) return;
+    const list = (Array.isArray(data) ? data : []) as HappeningHyderabadEnquiryRow[];
+    const row = list.find((item) => String(item._id) === String(openBriefId));
+    briefOpenedRef.current = true;
+    if (row) {
+      setDetail(row);
+    } else {
+      toast.error('This brief was not found. It may have been deleted.');
+      onBriefClosed?.();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [openBriefId, data]);
+
+  useEffect(() => {
+    if (dialogOnly && briefOpenedRef.current && !detail) onBriefClosed?.();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [detail]);
+
+  if (dialogOnly && !data) return null;
 
   if (isLoading) return <TableSkeleton rows={6} />;
   if (isError) {
@@ -228,6 +255,8 @@ const HappeningHyderabadEnquiriesPanel: React.FC = () => {
 
   return (
     <Box>
+      {dialogOnly ? null : (
+      <>
       <TextField
         size="small"
         placeholder="Search name, email, business…"
@@ -273,6 +302,9 @@ const HappeningHyderabadEnquiriesPanel: React.FC = () => {
             </TableBody>
           </Table>
         </TableContainer>
+      )}
+
+      </>
       )}
 
       <Dialog open={!!detail} onClose={() => setDetail(null)} maxWidth="md" fullWidth>
@@ -382,7 +414,7 @@ const HappeningHyderabadEnquiriesPanel: React.FC = () => {
       <ConfirmDialog
         open={!!deleteId}
         title="Delete this HH enquiry?"
-        message="This only removes the brief record. It does not affect the main leads desk."
+        description="This only removes the brief. The lead stays on the Happening Hyderabad tab."
         confirmLabel="Delete"
         onClose={() => setDeleteId(null)}
         onConfirm={() => deleteId && removeMutation.mutate(deleteId)}

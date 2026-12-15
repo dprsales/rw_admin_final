@@ -35,6 +35,8 @@ import {
   SERVICE_LABEL,
   STAGE_LABEL,
   STAGE_OPTIONS,
+  MARKETING_STAGE_OPTIONS,
+  isMarketingLead,
   TEMPERATURE_OPTIONS,
   stageDeskLabel,
 } from './Leads';
@@ -90,6 +92,8 @@ interface LeadModalProps {
   callBusy?: boolean;
   callError?: string;
   callInfo?: string;
+  /** Branding and Marketing: opens the brief this lead came from. */
+  onOpenBrief?: () => void;
 }
 
 type LeadNoteActivity = {
@@ -226,8 +230,11 @@ const LeadModal: React.FC<LeadModalProps> = ({
   callBusy = false,
   callError = '',
   callInfo = '',
+  onOpenBrief,
 }) => {
   const queryClient = useQueryClient();
+  const marketingLead = isMarketingLead(lead);
+  const stageChoices = marketingLead ? MARKETING_STAGE_OPTIONS : STAGE_OPTIONS;
   const canWrite = useCanWrite();
   const [waOpen, setWaOpen] = useState(false);
   const [waTemplates, setWaTemplates] = useState<WhatsappTemplateOption[]>([]);
@@ -738,9 +745,16 @@ const LeadModal: React.FC<LeadModalProps> = ({
                 {lead.phoneNumber ? ` · ${lead.phoneNumber}` : ''}
               </Typography>
             </Box>
-            <IconButton aria-label="Close lead details" onClick={handleClose} size="small">
-              <CloseIcon fontSize="small" />
-            </IconButton>
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexShrink: 0 }}>
+              {onOpenBrief && lead.briefId ? (
+                <Button size="small" variant="outlined" onClick={onOpenBrief}>
+                  Open brief
+                </Button>
+              ) : null}
+              <IconButton aria-label="Close lead details" onClick={handleClose} size="small">
+                <CloseIcon fontSize="small" />
+              </IconButton>
+            </Box>
           </Box>
 
           <Stack direction="row" spacing={1} useFlexGap flexWrap="wrap" sx={{ mt: 1.75 }}>
@@ -914,9 +928,9 @@ const LeadModal: React.FC<LeadModalProps> = ({
                       value={stage}
                       onChange={(e) => setStage(e.target.value)}
                     >
-                      {STAGE_OPTIONS.map((opt) => (
+                      {stageChoices.map((opt) => (
                         <MenuItem key={opt.value} value={opt.value}>
-                          {stageDeskLabel(opt.value)}
+                          {stageDeskLabel(opt.value, marketingLead)}
                         </MenuItem>
                       ))}
                     </Select>

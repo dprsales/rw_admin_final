@@ -2,10 +2,11 @@ import React from 'react';
 import { ApartmentOutlined } from '@mui/icons-material';
 import MarketingLeadsPanel from './MarketingLeadsPanel';
 
-const MANDATE_PARAMS = { type: 'project' } as const;
+// Every realty lead: project landings, realty website form, Meta sheet, mandate import, Add Lead.
+const MANDATE_PARAMS = { service: 'realty' } as const;
 
 /**
- * Sales Mandate tab on Branding and Marketing: realty / mandate leads (type=project).
+ * Sales Mandate tab on Branding and Marketing: every realty / mandate lead (service=realty).
  * Same company lead book as admin Leads, not a copy.
  */
 const MandateLeadsPanel: React.FC = () => (

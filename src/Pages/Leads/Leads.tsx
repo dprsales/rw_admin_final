@@ -104,7 +104,10 @@ export interface Lead {
   krisahScore?: number;
   krisahCompletedAt?: string;
   /** Long website form track + answers (merged from saleleads). */
-  formTrack?: 'coaching' | 'consulting' | 'realty' | string;
+  formTrack?: 'coaching' | 'consulting' | 'realty' | 'branding' | 'social_media' | 'happening_hyderabad' | string;
+  /** Branding and Marketing leads: which brief they came from (brand | social | hh) and its id. */
+  briefKind?: 'brand' | 'social' | 'hh' | string;
+  briefId?: string;
   formAnswers?: Record<string, unknown>;
   saleLeadId?: string;
   formSubmittedAt?: string;
@@ -208,6 +211,8 @@ export const SOURCE_LABEL: Record<string, string> = {
   assessment: 'Assessment',
   content_library: 'Content Library',
   sale_form: 'Service form',
+  service_brief: 'Service brief',
+  'Google Sheet - realty': 'Meta sheet',
 };
 
 export const INTENT_LABEL: Record<string, string> = {
@@ -220,7 +225,30 @@ export const FORM_TRACK_LABEL: Record<string, string> = {
   coaching: 'Coaching form',
   consulting: 'Consulting form',
   realty: 'Realty form',
+  branding: 'Brand Consulting brief',
+  social_media: 'Social Media brief',
+  happening_hyderabad: 'Happening Hyderabad brief',
 };
+
+/** Brand, Social and HH brief leads: worked only on Branding and Marketing, never the sales desk. */
+export const MARKETING_TRACKS = ['branding', 'social_media', 'happening_hyderabad'] as const;
+export function isMarketingLead(lead?: Pick<Lead, 'formTrack'> | null): boolean {
+  return (MARKETING_TRACKS as readonly string[]).includes(String(lead?.formTrack || ''));
+}
+
+/** Short stage set for Branding and Marketing leads. Must match API MARKETING_LEAD_STAGES. */
+export const MARKETING_STAGE_OPTIONS = [
+  { value: 'new_lead', label: 'New' },
+  { value: 'connected', label: 'Contacted' },
+  { value: 'proposal_sent', label: 'Proposal sent' },
+  { value: 'negotiation', label: 'Negotiation' },
+  { value: 'won_booked', label: 'Won' },
+  { value: 'lost', label: 'Lost' },
+] as const;
+
+export const MARKETING_STAGE_LABEL: Record<string, string> = Object.fromEntries(
+  MARKETING_STAGE_OPTIONS.map((o) => [o.value, o.label]),
+);
 
 /** Human labels for /form question ids (admin detail view). */
 export const FORM_ANSWER_LABELS: Record<string, string> = {
@@ -306,9 +334,11 @@ export const STAGE_OPTIONS = [
   { value: 'nurture', label: 'Contact later' },
 ] as const;
 
-export const STAGE_LABEL: Record<string, string> = Object.fromEntries(
-  STAGE_OPTIONS.map((o) => [o.value, o.label]),
-);
+export const STAGE_LABEL: Record<string, string> = {
+  ...Object.fromEntries(STAGE_OPTIONS.map((o) => [o.value, o.label])),
+  // Branding and Marketing only; never offered on the sales desk.
+  proposal_sent: 'Proposal sent',
+};
 
 /** One-line meaning, shown on hover. */
 export const STAGE_HINT: Record<string, string> = {
@@ -342,8 +372,9 @@ export const STAGE_GROUPS: { key: string; label: string; stages: string[] }[] = 
 ];
 
 /** The one label for a stage (kept as a function so older callers keep working). */
-export function stageDeskLabel(stage?: string): string {
+export function stageDeskLabel(stage?: string, marketing = false): string {
   if (!stage) return '-';
+  if (marketing && MARKETING_STAGE_LABEL[stage]) return MARKETING_STAGE_LABEL[stage];
   return STAGE_LABEL[stage] || stage;
 }
 

@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Box,
   Button,
@@ -200,7 +200,12 @@ const toForm = (row: SocialMediaEnquiryRow): EditForm => ({
   creativeAssets: (row.creativeAssets || []).map((item) => ({ ...item })),
 });
 
-const SocialMediaEnquiriesPanel: React.FC = () => {
+/** Branding and Marketing lead panel: open one brief by id and show only its dialog. */
+export type BriefDialogProps = { openBriefId?: string; onClose?: () => void };
+
+const SocialMediaEnquiriesPanel: React.FC<BriefDialogProps> = ({ openBriefId, onClose: onBriefClosed }) => {
+  const dialogOnly = Boolean(openBriefId);
+  const briefOpenedRef = useRef(false);
   const [searchText, setSearchText] = useState('');
   const [currentPage, setCurrentPage] = useState(1);
   const [selected, setSelected] = useState<SocialMediaEnquiryRow | null>(null);
@@ -300,6 +305,28 @@ const SocialMediaEnquiriesPanel: React.FC = () => {
     });
   };
 
+  // Dialog-only mode: open the brief once the list is here; closing it closes this mode.
+  useEffect(() => {
+    if (!openBriefId || briefOpenedRef.current || !data) return;
+    const list = (Array.isArray(data) ? data : []) as SocialMediaEnquiryRow[];
+    const row = list.find((item) => String(item._id) === String(openBriefId));
+    briefOpenedRef.current = true;
+    if (row) {
+      openRow(row);
+    } else {
+      toast.error('This brief was not found. It may have been deleted.');
+      onBriefClosed?.();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [openBriefId, data]);
+
+  useEffect(() => {
+    if (dialogOnly && briefOpenedRef.current && !selected) onBriefClosed?.();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selected]);
+
+  if (dialogOnly && !data) return null;
+
   if (isPending) {
     return (
       <Paper sx={{ borderRadius: 3, overflow: 'hidden' }}>
@@ -318,6 +345,8 @@ const SocialMediaEnquiriesPanel: React.FC = () => {
 
   return (
     <Box>
+      {dialogOnly ? null : (
+      <>
       <Paper sx={{ borderRadius: 3, overflow: 'hidden', boxShadow: tokens.shadowSoft }}>
         <Box sx={{ p: 2, display: 'flex', justifyContent: 'space-between', gap: 2, alignItems: 'center', flexWrap: 'wrap' }}>
           <TextField
@@ -396,6 +425,9 @@ const SocialMediaEnquiriesPanel: React.FC = () => {
             shape="rounded"
           />
         </Box>
+      )}
+
+      </>
       )}
 
       <Dialog

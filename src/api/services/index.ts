@@ -98,8 +98,10 @@ export type GetLeadsParams = {
   q?: string;
   /** CRM source list, comma joined (meta,google). Website also matches blanks. */
   crmSource?: string;
-  /** recommendedService list, comma joined. */
+  /** Line of business, comma joined. Realty = every realty lead (project page, realty form, Meta, import). */
   service?: string;
+  /** Branding and Marketing desk only: branding | social_media | happening_hyderabad. */
+  track?: string;
   krisah?: 'completed' | 'invite_sent' | 'not_started' | '';
   /** yyyy-mm-dd, India day. */
   createdFrom?: string;

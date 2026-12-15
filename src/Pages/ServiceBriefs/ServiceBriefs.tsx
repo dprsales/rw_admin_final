@@ -2,10 +2,8 @@ import React, { useState } from 'react';
 import { Box, Tab, Tabs } from '@mui/material';
 import { useSearchParams } from 'react-router-dom';
 import PageHeader from '../../Components/PageHeader';
-import BrandConsultingEnquiriesPanel from './BrandConsultingEnquiriesPanel';
-import SocialMediaEnquiriesPanel from './SocialMediaEnquiriesPanel';
 import BrandConsultingChecklistsPanel from './BrandConsultingChecklistsPanel';
-import HappeningHyderabadEnquiriesPanel from './HappeningHyderabadEnquiriesPanel';
+import BriefLeadsTab from './BriefLeadsTab';
 import MandateLeadsPanel from './MandateLeadsPanel';
 import ContactLeadsPanel from './ContactLeadsPanel';
 
@@ -24,7 +22,7 @@ const ServiceBriefs: React.FC = () => {
     <Box sx={{ p: { xs: 1, sm: 2 } }}>
       <PageHeader
         title="Branding & Marketing"
-        description="Briefs for Brand, Social, and Happening Hyderabad. Sales Mandate is one realty list plus Add Lead. Contact is the website inbox. Checklist stays internal."
+        description="Brand, Social, and Happening Hyderabad are leads from website briefs, kept off the sales desk. Sales Mandate is every realty lead plus Add Lead. Contact is the website inbox. Checklist stays internal."
         crumbs={[{ label: 'Branding & Marketing' }]}
       />
 
@@ -43,9 +41,9 @@ const ServiceBriefs: React.FC = () => {
         <Tab value="checklist" label="Brand checklist" />
       </Tabs>
 
-      {tab === 'brand' && <BrandConsultingEnquiriesPanel />}
-      {tab === 'social' && <SocialMediaEnquiriesPanel />}
-      {tab === 'hh' && <HappeningHyderabadEnquiriesPanel />}
+      {tab === 'brand' && <BriefLeadsTab kind="brand" />}
+      {tab === 'social' && <BriefLeadsTab kind="social" />}
+      {tab === 'hh' && <BriefLeadsTab kind="hh" />}
       {tab === 'mandate' && <MandateLeadsPanel />}
       {tab === 'contact' && <ContactLeadsPanel />}
       {tab === 'checklist' && <BrandConsultingChecklistsPanel />}
