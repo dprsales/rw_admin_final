@@ -123,14 +123,25 @@ export const traitBand = (bandIndex: number | undefined, value?: string) => {
   return bands.find((band) => pct >= band.min) || bands[bands.length - 1];
 };
 
-export const formatApplicationDate = (value?: string) =>
-  value
-    ? new Date(value).toLocaleDateString(undefined, {
-        day: '2-digit',
-        month: 'short',
-        year: 'numeric',
-      })
-    : '-';
+/** Applied date with the time it came in, India time: "15 Dec 2026, 2:05 PM". */
+export const formatApplicationDate = (value?: string) => {
+  if (!value) return '-';
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return '-';
+  const day = date.toLocaleDateString('en-IN', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+    timeZone: 'Asia/Kolkata',
+  });
+  const time = date.toLocaleTimeString('en-IN', {
+    hour: 'numeric',
+    minute: '2-digit',
+    hour12: true,
+    timeZone: 'Asia/Kolkata',
+  }).toUpperCase();
+  return `${day}, ${time}`;
+};
 
 export const applicationErrorMessage = (error: any): string =>
   error?.response?.data?.message ?? 'Something went wrong. Please try again.';

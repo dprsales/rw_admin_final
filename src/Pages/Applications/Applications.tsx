@@ -249,7 +249,7 @@ const Applications: React.FC = () => {
                         variant={application.resumeFileName ? 'filled' : 'outlined'}
                       />
                     </TableCell>
-                    <TableCell>{formatApplicationDate(application.createdAt)}</TableCell>
+                    <TableCell sx={{ whiteSpace: 'nowrap' }}>{formatApplicationDate(application.createdAt)}</TableCell>
                   </TableRow>
                 ))}
               </TableBody>
