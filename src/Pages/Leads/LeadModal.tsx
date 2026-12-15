@@ -746,7 +746,7 @@ const LeadModal: React.FC<LeadModalProps> = ({
               </Typography>
             </Box>
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexShrink: 0 }}>
-              {onOpenBrief && lead.briefId ? (
+              {onOpenBrief ? (
                 <Button size="small" variant="outlined" onClick={onOpenBrief}>
                   Open brief
                 </Button>

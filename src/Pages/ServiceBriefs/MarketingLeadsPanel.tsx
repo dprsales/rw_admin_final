@@ -74,7 +74,7 @@ export type MarketingLeadsPanelProps = {
   /** Brand / Social / HH: short stage list (New, Contacted, Proposal sent...). */
   marketingStages?: boolean;
   /** Brand / Social / HH: shows the full brief (detail, Have / Need, Print) for one brief id. */
-  briefDialog?: React.ComponentType<{ openBriefId?: string; onClose?: () => void }>;
+  briefDialog?: React.ComponentType<{ briefLead?: Lead; onClose?: () => void }>;
 };
 
 function isManagerSeat(): boolean {
@@ -116,7 +116,7 @@ const MarketingLeadsPanel: React.FC<MarketingLeadsPanelProps> = ({
   briefDialog: BriefDialog,
 }) => {
   const manager = isManagerSeat();
-  const [briefOpenId, setBriefOpenId] = useState<string | null>(null);
+  const [briefLead, setBriefLead] = useState<Lead | null>(null);
   const canWrite = useCanWrite();
   const showAdd = allowAdd && canWrite;
   const showImport = allowImport && canWrite;
@@ -368,13 +368,13 @@ const MarketingLeadsPanel: React.FC<MarketingLeadsPanelProps> = ({
           open={Boolean(selected)}
           handleClose={() => setSelected(null)}
           onOpenBrief={
-            BriefDialog && selected.briefId ? () => setBriefOpenId(String(selected.briefId)) : undefined
+            BriefDialog && selected.brief ? () => setBriefLead(selected) : undefined
           }
         />
       ) : null}
 
-      {BriefDialog && briefOpenId ? (
-        <BriefDialog openBriefId={briefOpenId} onClose={() => setBriefOpenId(null)} />
+      {BriefDialog && briefLead ? (
+        <BriefDialog key={briefLead._id} briefLead={briefLead} onClose={() => setBriefLead(null)} />
       ) : null}
 
       {showAdd ? <AddLeadDialog open={addOpen} onClose={() => setAddOpen(false)} /> : null}

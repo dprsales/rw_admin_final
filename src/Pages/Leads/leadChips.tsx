@@ -147,7 +147,7 @@ export function HeatChip({ temperature }: { temperature?: string }) {
 }
 
 /** CRM source when set (Meta Ads, Google Ads...), else the website form it came from. */
-export function SourceChip({ lead }: { lead: Pick<Lead, 'crmSource' | 'source' | 'pageSource'> }) {
+export function SourceChip({ lead }: { lead: Pick<Lead, 'crmSource' | 'source' | 'pageSource' | 'formTrack'> }) {
   if (lead.crmSource) {
     return (
       <ToneChip

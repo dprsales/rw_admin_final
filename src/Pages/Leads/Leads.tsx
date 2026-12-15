@@ -108,6 +108,9 @@ export interface Lead {
   /** Branding and Marketing leads: which brief they came from (brand | social | hh) and its id. */
   briefKind?: 'brand' | 'social' | 'hh' | string;
   briefId?: string;
+  /** Full brief as filled on the website (kept on the lead). */
+  brief?: Record<string, any>;
+  briefHistory?: Record<string, any>[];
   formAnswers?: Record<string, unknown>;
   saleLeadId?: string;
   formSubmittedAt?: string;
@@ -211,7 +214,7 @@ export const SOURCE_LABEL: Record<string, string> = {
   assessment: 'Assessment',
   content_library: 'Content Library',
   sale_form: 'Service form',
-  service_brief: 'Service brief',
+  service_brief: 'Website',
   'Google Sheet - realty': 'Meta sheet',
 };
 
@@ -225,9 +228,9 @@ export const FORM_TRACK_LABEL: Record<string, string> = {
   coaching: 'Coaching form',
   consulting: 'Consulting form',
   realty: 'Realty form',
-  branding: 'Brand Consulting brief',
-  social_media: 'Social Media brief',
-  happening_hyderabad: 'Happening Hyderabad brief',
+  branding: 'Brand Consulting',
+  social_media: 'Social Media',
+  happening_hyderabad: 'HH',
 };
 
 /** Brand, Social and HH brief leads: worked only on Branding and Marketing, never the sales desk. */
@@ -430,8 +433,12 @@ export const NEXT_ACTION_LABEL: Record<string, string> = Object.fromEntries(
   NEXT_ACTION_OPTIONS.map((o) => [o.value, o.label]),
 );
 
-export function leadSourceLabel(lead: Pick<Lead, 'source' | 'pageSource'>): string {
+export function leadSourceLabel(lead: Pick<Lead, 'source' | 'pageSource'> & { formTrack?: string }): string {
   if (lead.source === 'assessment' || /assessment/i.test(lead.pageSource || '')) return 'Assessment';
+  // Brand / Social / HH: show the service name, not a generic "brief" label.
+  if (lead.source === 'service_brief' && lead.formTrack && FORM_TRACK_LABEL[lead.formTrack]) {
+    return FORM_TRACK_LABEL[lead.formTrack];
+  }
   if (lead.source) return SOURCE_LABEL[lead.source] || lead.source;
   return lead.pageSource || '-';
 }

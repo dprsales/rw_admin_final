@@ -20,6 +20,7 @@ import {
 } from '@mui/material';
 import { Close, DeleteOutline, PrintOutlined, Search } from '@mui/icons-material';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import type { Lead } from '../Leads/Leads';
 import { toast } from 'react-toastify';
 import {
   deleteHappeningHyderabadEnquiry,
@@ -185,11 +186,11 @@ const toPrintDoc = (detail: HappeningHyderabadEnquiryRow): PrintDoc => {
   };
 };
 
-/** Branding and Marketing lead panel: open one brief by id and show only its dialog. */
-export type BriefDialogProps = { openBriefId?: string; onClose?: () => void };
+/** Branding and Marketing lead panel: show the brief kept on one lead, dialog only. */
+export type BriefDialogProps = { briefLead?: Lead; onClose?: () => void };
 
-const HappeningHyderabadEnquiriesPanel: React.FC<BriefDialogProps> = ({ openBriefId, onClose: onBriefClosed }) => {
-  const dialogOnly = Boolean(openBriefId);
+const HappeningHyderabadEnquiriesPanel: React.FC<BriefDialogProps> = ({ briefLead, onClose: onBriefClosed }) => {
+  const dialogOnly = Boolean(briefLead);
   const briefOpenedRef = useRef(false);
   const queryClient = useQueryClient();
   const [search, setSearch] = useState('');
@@ -198,6 +199,7 @@ const HappeningHyderabadEnquiriesPanel: React.FC<BriefDialogProps> = ({ openBrie
 
   const { data, isLoading, isError } = useQuery({
     queryKey: ['happening-hyderabad-enquiries'],
+    enabled: !dialogOnly,
     queryFn: getHappeningHyderabadEnquiries,
   });
 
@@ -226,30 +228,32 @@ const HappeningHyderabadEnquiriesPanel: React.FC<BriefDialogProps> = ({ openBrie
     onError: (err) => toast.error(errorMessage(err)),
   });
 
-  // Dialog-only mode: open the brief once the list is here; closing it closes this mode.
+  // Lead mode: open the brief kept on the lead; closing it closes this mode.
   useEffect(() => {
-    if (!openBriefId || briefOpenedRef.current || !data) return;
-    const list = (Array.isArray(data) ? data : []) as HappeningHyderabadEnquiryRow[];
-    const row = list.find((item) => String(item._id) === String(openBriefId));
+    if (!briefLead || briefOpenedRef.current) return;
     briefOpenedRef.current = true;
-    if (row) {
+    if (briefLead.brief) {
+      const row = {
+        ...briefLead.brief,
+        _id: String(briefLead.brief._id || briefLead.briefId || briefLead._id),
+      } as unknown as HappeningHyderabadEnquiryRow;
       setDetail(row);
     } else {
-      toast.error('This brief was not found. It may have been deleted.');
+      toast.error('No brief is saved on this lead.');
       onBriefClosed?.();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [openBriefId, data]);
+  }, [briefLead]);
 
   useEffect(() => {
     if (dialogOnly && briefOpenedRef.current && !detail) onBriefClosed?.();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [detail]);
 
-  if (dialogOnly && !data) return null;
+  if (dialogOnly && !detail) return null;
 
-  if (isLoading) return <TableSkeleton rows={6} />;
-  if (isError) {
+  if (!dialogOnly && isLoading) return <TableSkeleton rows={6} />;
+  if (!dialogOnly && isError) {
     return <Typography color="error">Could not load Happening Hyderabad enquiries.</Typography>;
   }
 
@@ -398,7 +402,7 @@ const HappeningHyderabadEnquiriesPanel: React.FC<BriefDialogProps> = ({ openBrie
                 )}
               </DialogContent>
               <DialogActions>
-                <Button color="error" startIcon={<DeleteOutline />} onClick={() => setDeleteId(detail._id)}>
+                <Button color="error" startIcon={<DeleteOutline />} onClick={() => setDeleteId(detail._id)} sx={dialogOnly ? { display: 'none' } : undefined}>
                   Delete
                 </Button>
                 <Button variant="outlined" startIcon={<PrintOutlined />} onClick={() => printBrief(toPrintDoc(detail))}>

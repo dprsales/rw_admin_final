@@ -27,6 +27,8 @@ import {
 } from '@mui/material';
 import { Close, DeleteOutline, EditOutlined, PrintOutlined, Search, ShareOutlined } from '@mui/icons-material';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import type { Lead } from '../Leads/Leads';
+import { updateLeadBrief } from '../../api/services';
 import { toast } from 'react-toastify';
 import {
   deleteSocialMediaEnquiry,
@@ -200,11 +202,11 @@ const toForm = (row: SocialMediaEnquiryRow): EditForm => ({
   creativeAssets: (row.creativeAssets || []).map((item) => ({ ...item })),
 });
 
-/** Branding and Marketing lead panel: open one brief by id and show only its dialog. */
-export type BriefDialogProps = { openBriefId?: string; onClose?: () => void };
+/** Branding and Marketing lead panel: show the brief kept on one lead, dialog only. */
+export type BriefDialogProps = { briefLead?: Lead; onClose?: () => void };
 
-const SocialMediaEnquiriesPanel: React.FC<BriefDialogProps> = ({ openBriefId, onClose: onBriefClosed }) => {
-  const dialogOnly = Boolean(openBriefId);
+const SocialMediaEnquiriesPanel: React.FC<BriefDialogProps> = ({ briefLead, onClose: onBriefClosed }) => {
+  const dialogOnly = Boolean(briefLead);
   const briefOpenedRef = useRef(false);
   const [searchText, setSearchText] = useState('');
   const [currentPage, setCurrentPage] = useState(1);
@@ -216,15 +218,21 @@ const SocialMediaEnquiriesPanel: React.FC<BriefDialogProps> = ({ openBriefId, on
 
   const { data, isPending, error } = useQuery<SocialMediaEnquiryRow[], Error>({
     queryKey: ['social-media-enquiries'],
+    enabled: !dialogOnly,
     queryFn: getSocialMediaEnquiries,
   });
 
   const updateMutation = useMutation({
     mutationFn: ({ id, payload }: { id: string; payload: Record<string, unknown> }) =>
-      updateSocialMediaEnquiry(id, payload),
+      briefLead ? updateLeadBrief(briefLead._id, payload) : updateSocialMediaEnquiry(id, payload),
     onSuccess: (response) => {
       queryClient.invalidateQueries({ queryKey: ['social-media-enquiries'] });
-      const updated = response.data as SocialMediaEnquiryRow;
+      queryClient.invalidateQueries({ queryKey: ['leads'] });
+      const updated = (
+        briefLead
+          ? { ...(response.data?.brief || {}), _id: String(response.data?.brief?._id || briefLead._id) }
+          : response.data
+      ) as SocialMediaEnquiryRow;
       setSelected(updated);
       setForm(toForm(updated));
       setEditing(false);
@@ -305,29 +313,31 @@ const SocialMediaEnquiriesPanel: React.FC<BriefDialogProps> = ({ openBriefId, on
     });
   };
 
-  // Dialog-only mode: open the brief once the list is here; closing it closes this mode.
+  // Lead mode: open the brief kept on the lead; closing it closes this mode.
   useEffect(() => {
-    if (!openBriefId || briefOpenedRef.current || !data) return;
-    const list = (Array.isArray(data) ? data : []) as SocialMediaEnquiryRow[];
-    const row = list.find((item) => String(item._id) === String(openBriefId));
+    if (!briefLead || briefOpenedRef.current) return;
     briefOpenedRef.current = true;
-    if (row) {
+    if (briefLead.brief) {
+      const row = {
+        ...briefLead.brief,
+        _id: String(briefLead.brief._id || briefLead.briefId || briefLead._id),
+      } as unknown as SocialMediaEnquiryRow;
       openRow(row);
     } else {
-      toast.error('This brief was not found. It may have been deleted.');
+      toast.error('No brief is saved on this lead.');
       onBriefClosed?.();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [openBriefId, data]);
+  }, [briefLead]);
 
   useEffect(() => {
     if (dialogOnly && briefOpenedRef.current && !selected) onBriefClosed?.();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selected]);
 
-  if (dialogOnly && !data) return null;
+  if (dialogOnly && !selected) return null;
 
-  if (isPending) {
+  if (!dialogOnly && isPending) {
     return (
       <Paper sx={{ borderRadius: 3, overflow: 'hidden' }}>
         <TableSkeleton rows={7} columns={6} />
@@ -335,7 +345,7 @@ const SocialMediaEnquiriesPanel: React.FC<BriefDialogProps> = ({ openBriefId, on
     );
   }
 
-  if (error) {
+  if (!dialogOnly && error) {
     return (
       <Paper sx={{ p: 4, borderRadius: 3 }}>
         <Typography color="error">Unable to load social media briefs. Please try again.</Typography>
@@ -626,6 +636,7 @@ const SocialMediaEnquiriesPanel: React.FC<BriefDialogProps> = ({ openBriefId, on
               )}
             </DialogContent>
             <DialogActions sx={{ px: 3, py: 2, justifyContent: 'space-between' }}>
+              {dialogOnly ? <span /> : (
               <Button
                 color="error"
                 startIcon={<DeleteOutline />}
@@ -634,6 +645,7 @@ const SocialMediaEnquiriesPanel: React.FC<BriefDialogProps> = ({ openBriefId, on
               >
                 Delete
               </Button>
+              )}
               <Box sx={{ display: 'flex', gap: 1 }}>
                 {!editing ? (
                   <Button

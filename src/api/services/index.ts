@@ -279,6 +279,10 @@ export const updateCrmDeskPerson = async (
   return response.data;
 };
 
+/** Branding and Marketing: edit the brief kept on a Brand / Social / HH lead. */
+export const updateLeadBrief = (leadId: string, data: Record<string, unknown>) =>
+  http.patch(`/leads/${leadId}/brief`, data);
+
 export const updateLead = (leadId: string, data: any) => {
   return http.patch(`/leads/${leadId}`, data);
 };

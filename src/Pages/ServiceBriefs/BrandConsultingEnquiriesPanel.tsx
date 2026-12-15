@@ -27,6 +27,8 @@ import {
 } from '@mui/material';
 import { Close, DeleteOutline, EditOutlined, PrintOutlined, Search, StyleOutlined } from '@mui/icons-material';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import type { Lead } from '../Leads/Leads';
+import { updateLeadBrief } from '../../api/services';
 import { toast } from 'react-toastify';
 import {
   deleteBrandConsultingEnquiry,
@@ -178,11 +180,11 @@ const toForm = (row: BrandConsultingEnquiryRow): EditForm => ({
   brandAssets: (row.brandAssets || []).map((item) => ({ ...item })),
 });
 
-/** Branding and Marketing lead panel: open one brief by id and show only its dialog. */
-export type BriefDialogProps = { openBriefId?: string; onClose?: () => void };
+/** Branding and Marketing lead panel: show the brief kept on one lead, dialog only. */
+export type BriefDialogProps = { briefLead?: Lead; onClose?: () => void };
 
-const BrandConsultingEnquiriesPanel: React.FC<BriefDialogProps> = ({ openBriefId, onClose: onBriefClosed }) => {
-  const dialogOnly = Boolean(openBriefId);
+const BrandConsultingEnquiriesPanel: React.FC<BriefDialogProps> = ({ briefLead, onClose: onBriefClosed }) => {
+  const dialogOnly = Boolean(briefLead);
   const briefOpenedRef = useRef(false);
   const [searchText, setSearchText] = useState('');
   const [currentPage, setCurrentPage] = useState(1);
@@ -194,15 +196,21 @@ const BrandConsultingEnquiriesPanel: React.FC<BriefDialogProps> = ({ openBriefId
 
   const { data, isPending, error } = useQuery<BrandConsultingEnquiryRow[], Error>({
     queryKey: ['brand-consulting-enquiries'],
+    enabled: !dialogOnly,
     queryFn: getBrandConsultingEnquiries,
   });
 
   const updateMutation = useMutation({
     mutationFn: ({ id, payload }: { id: string; payload: Record<string, unknown> }) =>
-      updateBrandConsultingEnquiry(id, payload),
+      briefLead ? updateLeadBrief(briefLead._id, payload) : updateBrandConsultingEnquiry(id, payload),
     onSuccess: (response) => {
       queryClient.invalidateQueries({ queryKey: ['brand-consulting-enquiries'] });
-      const updated = response.data as BrandConsultingEnquiryRow;
+      queryClient.invalidateQueries({ queryKey: ['leads'] });
+      const updated = (
+        briefLead
+          ? { ...(response.data?.brief || {}), _id: String(response.data?.brief?._id || briefLead._id) }
+          : response.data
+      ) as BrandConsultingEnquiryRow;
       setSelected(updated);
       setForm(toForm(updated));
       setEditing(false);
@@ -278,29 +286,31 @@ const BrandConsultingEnquiriesPanel: React.FC<BriefDialogProps> = ({ openBriefId
     });
   };
 
-  // Dialog-only mode: open the brief once the list is here; closing it closes this mode.
+  // Lead mode: open the brief kept on the lead; closing it closes this mode.
   useEffect(() => {
-    if (!openBriefId || briefOpenedRef.current || !data) return;
-    const list = (Array.isArray(data) ? data : []) as BrandConsultingEnquiryRow[];
-    const row = list.find((item) => String(item._id) === String(openBriefId));
+    if (!briefLead || briefOpenedRef.current) return;
     briefOpenedRef.current = true;
-    if (row) {
+    if (briefLead.brief) {
+      const row = {
+        ...briefLead.brief,
+        _id: String(briefLead.brief._id || briefLead.briefId || briefLead._id),
+      } as unknown as BrandConsultingEnquiryRow;
       openRow(row);
     } else {
-      toast.error('This brief was not found. It may have been deleted.');
+      toast.error('No brief is saved on this lead.');
       onBriefClosed?.();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [openBriefId, data]);
+  }, [briefLead]);
 
   useEffect(() => {
     if (dialogOnly && briefOpenedRef.current && !selected) onBriefClosed?.();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selected]);
 
-  if (dialogOnly && !data) return null;
+  if (dialogOnly && !selected) return null;
 
-  if (isPending) {
+  if (!dialogOnly && isPending) {
     return (
       <Paper sx={{ borderRadius: 3, overflow: 'hidden' }}>
         <TableSkeleton rows={7} columns={6} />
@@ -308,7 +318,7 @@ const BrandConsultingEnquiriesPanel: React.FC<BriefDialogProps> = ({ openBriefId
     );
   }
 
-  if (error) {
+  if (!dialogOnly && error) {
     return (
       <Paper sx={{ p: 4, borderRadius: 3 }}>
         <Typography color="error">Unable to load brand consulting briefs. Please try again.</Typography>
@@ -572,6 +582,7 @@ const BrandConsultingEnquiriesPanel: React.FC<BriefDialogProps> = ({ openBriefId
               )}
             </DialogContent>
             <DialogActions sx={{ px: 3, py: 2, justifyContent: 'space-between' }}>
+              {dialogOnly ? <span /> : (
               <Button
                 color="error"
                 startIcon={<DeleteOutline />}
@@ -580,6 +591,7 @@ const BrandConsultingEnquiriesPanel: React.FC<BriefDialogProps> = ({ openBriefId
               >
                 Delete
               </Button>
+              )}
               <Box sx={{ display: 'flex', gap: 1 }}>
                 {!editing ? (
                   <Button
