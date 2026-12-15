@@ -24,6 +24,8 @@ import {
 import {
   CRM_SOURCE_LABEL,
   STAGE_OPTIONS,
+  MARKETING_STAGE_OPTIONS,
+  FORM_TRACK_LABEL,
   TEMPERATURE_OPTIONS,
   stageDeskLabel,
 } from './Leads';
@@ -53,6 +55,8 @@ type AddLeadDialogProps = {
   onClose: () => void;
   /** Called with the new lead id after it saves (CRM desk opens the lead). */
   onCreated?: (leadId: string) => void;
+  /** Brand / Social / HH tab: the lead belongs to that service (its name is the campaign). */
+  formTrack?: 'branding' | 'social_media' | 'happening_hyderabad';
 };
 
 function isManagerSeat(): boolean {
@@ -75,7 +79,9 @@ function ownerDisplay(owner: AssignableOwner): string {
   return owner.usertype ? `${base} (${owner.usertype})` : base;
 }
 
-const AddLeadDialog: React.FC<AddLeadDialogProps> = ({ open, onClose, onCreated }) => {
+const AddLeadDialog: React.FC<AddLeadDialogProps> = ({ open, onClose, onCreated, formTrack }) => {
+  const serviceName = formTrack ? FORM_TRACK_LABEL[formTrack] || '' : '';
+  const stageChoices = formTrack ? MARKETING_STAGE_OPTIONS : STAGE_OPTIONS;
   const queryClient = useQueryClient();
   const canAssign = isManagerSeat();
 
@@ -135,12 +141,12 @@ const AddLeadDialog: React.FC<AddLeadDialogProps> = ({ open, onClose, onCreated 
         name: name.trim(),
         ...(email.trim() ? { email: email.trim() } : {}),
         phoneNumber,
-        type: 'project',
-        ...(project ? { projectId: project._id, projectName: project.title } : {}),
+        ...(formTrack ? { type: 'contact', formTrack } : { type: 'project' }),
+        ...(!formTrack && project ? { projectId: project._id, projectName: project.title } : {}),
         ...(message.trim() ? { message: message.trim() } : {}),
-        ...(pageSource ? { pageSource } : {}),
+        ...(!formTrack && pageSource ? { pageSource } : {}),
         crmSource,
-        ...(partnerId ? { channelPartnerId: partnerId } : {}),
+        ...(!formTrack && partnerId ? { channelPartnerId: partnerId } : {}),
         stage,
         temperature,
         ...(canAssign && ownerId ? { ownerId } : {}),
@@ -170,7 +176,7 @@ const AddLeadDialog: React.FC<AddLeadDialogProps> = ({ open, onClose, onCreated 
 
   return (
     <Dialog open={open} onClose={onClose} fullWidth maxWidth="sm">
-      <DialogTitle>Add Lead</DialogTitle>
+      <DialogTitle>{serviceName ? `Add ${serviceName} lead` : 'Add Lead'}</DialogTitle>
       <DialogContent>
         <Box sx={{ pt: 1 }}>
           {error && (
@@ -209,6 +215,7 @@ const AddLeadDialog: React.FC<AddLeadDialogProps> = ({ open, onClose, onCreated 
                 size="small"
               />
             </Grid>
+            {formTrack ? null : (
             <Grid item xs={12} sm={6}>
               <ProjectPicker
                 label="Project (optional)"
@@ -217,6 +224,7 @@ const AddLeadDialog: React.FC<AddLeadDialogProps> = ({ open, onClose, onCreated 
                 canAdd={canAddSalesProject()}
               />
             </Grid>
+            )}
             <Grid item xs={12} sm={6}>
               <Autocomplete
                 size="small"
@@ -231,6 +239,7 @@ const AddLeadDialog: React.FC<AddLeadDialogProps> = ({ open, onClose, onCreated 
                 )}
               />
             </Grid>
+            {formTrack ? null : (
             <Grid item xs={12} sm={6}>
               <Autocomplete
                 size="small"
@@ -257,11 +266,13 @@ const AddLeadDialog: React.FC<AddLeadDialogProps> = ({ open, onClose, onCreated 
                 )}
               />
             </Grid>
+            )}
             <Grid item xs={12} sm={6}>
               <TextField
                 label="Campaign / label"
-                value={campaign}
+                value={formTrack ? serviceName : campaign}
                 onChange={(e) => setCampaign(e.target.value)}
+                disabled={Boolean(formTrack)}
                 fullWidth
                 size="small"
                 placeholder="Optional campaign name"
@@ -270,10 +281,10 @@ const AddLeadDialog: React.FC<AddLeadDialogProps> = ({ open, onClose, onCreated 
             <Grid item xs={12} sm={6}>
               <Autocomplete
                 size="small"
-                options={[...STAGE_OPTIONS]}
-                value={STAGE_OPTIONS.find((o) => o.value === stage) || STAGE_OPTIONS[0]}
+                options={[...stageChoices] as { value: string; label: string }[]}
+                value={stageChoices.find((o) => o.value === stage) || stageChoices[0]}
                 onChange={(_e, next) => setStage(next?.value || 'new_lead')}
-                getOptionLabel={(option) => stageDeskLabel(option.value)}
+                getOptionLabel={(option) => stageDeskLabel(option.value, Boolean(formTrack))}
                 isOptionEqualToValue={(a, b) => a.value === b.value}
                 disableClearable
                 blurOnSelect

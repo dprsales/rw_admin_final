@@ -62,6 +62,7 @@ const BriefLeadsTab: React.FC<{ kind: Kind }> = ({ kind }) => {
       detailColumn={cfg.detail}
       showSourceColumn={false}
       marketingStages
+      allowAdd
       briefDialog={cfg.briefPanel}
       errorTitle={`Could not load ${cfg.label} leads`}
       emptyTitle={`No ${cfg.label} leads yet`}

@@ -377,7 +377,13 @@ const MarketingLeadsPanel: React.FC<MarketingLeadsPanelProps> = ({
         <BriefDialog key={briefLead._id} briefLead={briefLead} onClose={() => setBriefLead(null)} />
       ) : null}
 
-      {showAdd ? <AddLeadDialog open={addOpen} onClose={() => setAddOpen(false)} /> : null}
+      {showAdd ? (
+        <AddLeadDialog
+          open={addOpen}
+          onClose={() => setAddOpen(false)}
+          formTrack={baseParams.track as 'branding' | 'social_media' | 'happening_hyderabad' | undefined}
+        />
+      ) : null}
       {showImport ? <ImportLeadsDialog open={importOpen} onClose={() => setImportOpen(false)} /> : null}
     </>
   );

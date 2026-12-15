@@ -163,6 +163,8 @@ export type StaffLeadPayload = {
   ownerId?: string;
   /** Partner transfer: channel partner (person) who passed the lead. */
   channelPartnerId?: string;
+  /** Brand / Social / HH tab: the service this lead belongs to. */
+  formTrack?: 'branding' | 'social_media' | 'happening_hyderabad';
 };
 
 export const addStaffLead = async (data: StaffLeadPayload) => {
