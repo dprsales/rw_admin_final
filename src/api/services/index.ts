@@ -102,6 +102,8 @@ export type GetLeadsParams = {
   service?: string;
   /** Branding and Marketing desk only: branding | social_media | happening_hyderabad. */
   track?: string;
+  /** Office Leads only: include Brand / Social / HH leads (the sales desk never does). */
+  includeMarketing?: boolean;
   krisah?: 'completed' | 'invite_sent' | 'not_started' | '';
   /** yyyy-mm-dd, India day. */
   createdFrom?: string;
@@ -131,6 +133,7 @@ export const getLeads = async (params: GetLeadsParams = {}) => {
       ...(params.crmSource ? { crmSource: params.crmSource } : {}),
       ...(params.service ? { service: params.service } : {}),
       ...(params.track ? { track: params.track } : {}),
+      ...(params.includeMarketing ? { includeMarketing: '1' } : {}),
       ...(params.krisah ? { krisah: params.krisah } : {}),
       ...(params.createdFrom ? { createdFrom: params.createdFrom } : {}),
       ...(params.createdTo ? { createdTo: params.createdTo } : {}),

@@ -203,6 +203,9 @@ export const SERVICE_LABEL: Record<string, string> = {
   realty: 'Mandate',
   realty_portfolio: 'Portfolio',
   strategy_call: 'Strategy call',
+  branding: 'Brand Consulting',
+  social_media: 'Social Media',
+  happening_hyderabad: 'Happening Hyderabad',
 };
 export const SOURCE_LABEL: Record<string, string> = {
   guided_finder: 'Guided finder',
@@ -710,6 +713,8 @@ const AllLeads: React.FC = () => {
       getLeads({
         page: currentPage,
         limit: rowsPerPage,
+        // Office Leads is the whole company book: Brand, Social and HH leads included.
+        includeMarketing: true,
         ...serverFilters,
         ...(phoneFilter ? { phone: phoneFilter } : {}),
         ...(nameQuery ? { q: nameQuery } : {}),
@@ -961,6 +966,7 @@ const AllLeads: React.FC = () => {
         const response = await getLeads({
           page: 1,
           limit: 100,
+          includeMarketing: true,
           ...serverFilters,
           ...(phoneFilter ? { phone: phoneFilter } : {}),
           ...(nameQuery ? { q: nameQuery } : {}),
@@ -1225,6 +1231,7 @@ const AllLeads: React.FC = () => {
         open={filtersOpen}
         title="Filter leads"
         subtitle="Filters run on the whole lead book, not just this page."
+        marketingServices
         fields={[
           ...(canFilterOwners ? (["owner"] as const) : []),
           "crmSource",

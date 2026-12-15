@@ -85,8 +85,10 @@ function crmSourceOptions() {
 }
 
 const SERVICE_KEYS = ['coaching', 'consulting', 'realty', 'realty_portfolio', 'strategy_call'];
-function serviceFilterOptions() {
-  return SERVICE_KEYS.map((value) => ({ value, label: SERVICE_LABEL[value] || value }));
+const MARKETING_SERVICE_KEYS = ['branding', 'social_media', 'happening_hyderabad'];
+function serviceFilterOptions(withMarketing = false) {
+  const keys = withMarketing ? [...SERVICE_KEYS, ...MARKETING_SERVICE_KEYS] : SERVICE_KEYS;
+  return keys.map((value) => ({ value, label: SERVICE_LABEL[value] || value }));
 }
 
 const KRISAH_OPTIONS: { value: Exclude<KrisahStatus, 'none'>; label: string }[] = [
@@ -403,6 +405,7 @@ export function LeadFiltersDrawer({
   value,
   ownerOptions = [],
   stageOptions,
+  marketingServices = false,
   onClose,
   onApply,
 }: {
@@ -415,6 +418,8 @@ export function LeadFiltersDrawer({
   ownerOptions?: OwnerOption[];
   /** Branding and Marketing tabs pass their short stage list (no sales groups). */
   stageOptions?: readonly { value: string; label: string }[];
+  /** Office Leads: Service filter also offers Brand Consulting, Social Media, HH. */
+  marketingServices?: boolean;
   onClose: () => void;
   onApply: (next: LeadFilterValues) => void;
 }) {
@@ -578,7 +583,7 @@ export function LeadFiltersDrawer({
         {has('service') ? (
           <Section title="Service">
             <Box sx={{ display: 'flex', gap: 0.75, flexWrap: 'wrap' }}>
-              {serviceFilterOptions().map((o) => (
+              {serviceFilterOptions(marketingServices).map((o) => (
                 <OptionChip
                   key={o.value}
                   label={o.label}
