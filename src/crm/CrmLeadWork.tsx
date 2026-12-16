@@ -3,8 +3,15 @@ import Cookies from 'js-cookie';
 import ProjectPicker, { type PickedProject } from '../Components/Inputs/ProjectPicker';
 import DateField from '../Components/Inputs/DateField';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import Autocomplete from '@mui/material/Autocomplete';
+import TextField from '@mui/material/TextField';
+import { ThemeProvider } from '@mui/material/styles';
+import { deskMui } from './crmMuiTheme';
 import {
   addLeadNote,
+  assignLeadOwner,
+  getAssignOptions,
+  type AssignOption,
   getLeadActivities,
   getLeadFiles,
   getMentionablePeople,
@@ -26,6 +33,7 @@ import {
  * Day 31: one timeline from activities (notes, stage changes, AI call notes) and lead files.
  * Day 32: add a note (with @mentions) and attach a file; both land on the timeline.
  * Day 33: edit stage, temperature and next follow-up from the lead screen.
+ * Day 35: assign the owner from the lead screen (people on the lead's project; manager: own line).
  * The API decides who may read or save; these panels only show its answer.
  */
 
@@ -252,6 +260,115 @@ export function RequirementConsentCard({ lead, readOnly = false }: { lead: LeadW
 }
 
 /* ---------------------------------------------------------------- Day 33 */
+
+function ownerLabel(o: AssignOption): string {
+  const name = o.name || o.email.split('@')[0] || 'Teammate';
+  return o.isMe ? `${name} (you)` : name;
+}
+
+/** Day 35: manager, team lead or CRM Admin picks an owner, or takes the lead themselves. */
+export function AssignOwnerCard({
+  leadId,
+  ownerName,
+  readOnly = false,
+}: {
+  leadId: string;
+  ownerName: string;
+  readOnly?: boolean;
+}) {
+  const invalidate = useInvalidateLead(leadId);
+  const options = useQuery({
+    queryKey: ['leads', 'assign-options', leadId],
+    queryFn: () => getAssignOptions(leadId),
+    enabled: Boolean(leadId) && !readOnly,
+    staleTime: 60_000,
+  });
+  const [picked, setPicked] = useState<AssignOption | null>(null);
+  const [msg, setMsg] = useState('');
+  const owners = options.data?.owners || [];
+  const current = owners.find((o) => o.isOwner) || null;
+  const me = owners.find((o) => o.isMe) || null;
+  useEffect(() => setPicked(current), [current?._id]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const assign = useMutation({
+    mutationFn: (ownerId: string) => assignLeadOwner(leadId, ownerId),
+    onSuccess: () => {
+      setMsg('Owner saved. It is on the timeline.');
+      invalidate();
+      void options.refetch();
+    },
+    onError: (error) => setMsg(apiError(error, 'Could not assign. Try again.')),
+  });
+
+  if (readOnly || options.isLoading || !options.data?.canAssign) return null;
+
+  const changed = Boolean(picked) && picked!._id !== current?._id;
+  const project = options.data.projectName;
+
+  return (
+    <section className="crm-panel">
+      <div className="crm-panel__head">Owner</div>
+      <p className="crm-lead-copy">
+        Now: <strong>{ownerName}</strong>.{' '}
+        {project ? `Showing people on ${project}.` : 'No project on this lead, so everyone on the desk shows.'}
+      </p>
+      <div className="crm-form">
+        <div className="crm-form__field crm-form__field--wide">
+          <span>Assign to</span>
+          <ThemeProvider theme={deskMui}>
+            <Autocomplete
+              size="small"
+              options={owners}
+              value={picked}
+              onChange={(_, next) => {
+                setMsg('');
+                setPicked(next);
+              }}
+              getOptionLabel={ownerLabel}
+              isOptionEqualToValue={(a, b) => a._id === b._id}
+              renderOption={(props, o) => (
+                <li {...props} key={o._id}>
+                  <span>
+                    {ownerLabel(o)}
+                    <span style={{ opacity: 0.6, marginLeft: 8, fontSize: 12 }}>{o.email}</span>
+                  </span>
+                </li>
+              )}
+              ListboxProps={{ style: { maxHeight: 264 } }}
+              noOptionsText="No one on this project yet. Tick the project for them in CRM Settings."
+              renderInput={(params) => <TextField {...params} placeholder="Search by name or email" />}
+            />
+          </ThemeProvider>
+        </div>
+      </div>
+      <div className="crm-form__actions">
+        <button
+          type="button"
+          className="crm-btn crm-btn--sm"
+          disabled={!changed || assign.isPending}
+          onClick={() => picked && assign.mutate(picked._id)}
+        >
+          {assign.isPending ? 'Saving…' : 'Assign'}
+        </button>
+        {me && !me.isOwner ? (
+          <button
+            type="button"
+            className="crm-btn crm-btn--sm crm-btn--ghost"
+            disabled={assign.isPending}
+            onClick={() => assign.mutate(me._id)}
+          >
+            Assign to me
+          </button>
+        ) : null}
+        {msg ? (
+          <span className={assign.isError ? 'crm-form__error' : 'crm-form__ok'} role="status">
+            {msg}
+          </span>
+        ) : null}
+      </div>
+    </section>
+  );
+}
 
 export function WorkingFieldsCard({ lead, readOnly = false }: { lead: LeadWorkFields; readOnly?: boolean }) {
   const invalidate = useInvalidateLead(lead._id);

@@ -327,6 +327,21 @@ export const deleteLeadNote = async (leadId: string, noteId: string) => {
   return response.data; // { ok, id }
 };
 
+export type AssignOption = {
+  _id: string;
+  name: string;
+  email: string;
+  usertype: string;
+  isMe: boolean;
+  isOwner: boolean;
+};
+
+/** Day 35: people the signed-in person may pick as owner of this lead. */
+export const getAssignOptions = async (leadId: string) => {
+  const response = await http.get(`/leads/${encodeURIComponent(String(leadId))}/assign-options`);
+  return response.data as { canAssign: boolean; owners: AssignOption[]; projectName: string };
+};
+
 export const assignLeadOwner = async (leadId: string, ownerId: string | null) => {
   const response = await http.patch(`/leads/${encodeURIComponent(String(leadId))}/assign`, {
     ownerId,

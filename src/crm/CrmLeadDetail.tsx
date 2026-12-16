@@ -21,6 +21,7 @@ import {
   LeadTimelinePanel,
   RequirementConsentCard,
   WorkingFieldsCard,
+  AssignOwnerCard,
   type LeadWorkFields,
 } from './CrmLeadWork';
 import { crmCanWrite } from './crmAccess';
@@ -370,6 +371,8 @@ const CrmLeadDetail: React.FC = () => {
           </section>
 
           <WorkingFieldsCard lead={api} readOnly={!canSave} />
+
+          <AssignOwnerCard leadId={api._id} ownerName={ownerLabel} readOnly={!canSave} />
 
           <RequirementConsentCard lead={api} readOnly={!canSave} />
         </div>
