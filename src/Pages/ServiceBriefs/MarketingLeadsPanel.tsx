@@ -16,6 +16,8 @@ import {
   TextField,
   Typography,
   type SvgIconProps,
+  ToggleButton,
+  ToggleButtonGroup,
 } from '@mui/material';
 import { Search } from '@mui/icons-material';
 import { useQuery } from '@tanstack/react-query';
@@ -84,6 +86,14 @@ function isManagerSeat(): boolean {
   return role === 'admin' || role === 'super_admin';
 }
 
+/** Marketing CRM M2: marketing head sees every marketing person's leads (set in People and access). */
+function isMarketingHead(): boolean {
+  return (
+    String(Cookies.get('user_type') || '').toLowerCase() === 'marketing' &&
+    Cookies.get('marketing_head') === '1'
+  );
+}
+
 export function displayEmail(email?: string): string {
   const value = String(email || '').trim();
   if (!value) return '';
@@ -119,6 +129,7 @@ const MarketingLeadsPanel: React.FC<MarketingLeadsPanelProps> = ({
   allowHandToSales = false,
 }) => {
   const manager = isManagerSeat();
+  const head = !manager && isMarketingHead();
   const [briefLead, setBriefLead] = useState<Lead | null>(null);
   const canWrite = useCanWrite();
   const showAdd = allowAdd && canWrite;
@@ -141,6 +152,13 @@ const MarketingLeadsPanel: React.FC<MarketingLeadsPanelProps> = ({
 
   // Managers pick any person; marketing picks between their own book and the open pool.
   const ownerOptions = useMemo<OwnerOption[]>(() => {
+    if (head) {
+      return [
+        { value: '', label: 'All marketing' },
+        { value: 'me', label: 'Mine only' },
+        { value: 'unassigned', label: 'Unassigned pool' },
+      ];
+    }
     if (!manager) {
       return [
         { value: '', label: 'Mine and unassigned' },
@@ -157,7 +175,7 @@ const MarketingLeadsPanel: React.FC<MarketingLeadsPanelProps> = ({
       { value: 'unassigned', label: 'Unassigned pool' },
       ...people,
     ];
-  }, [manager, ownersQuery.data]);
+  }, [manager, head, ownersQuery.data]);
 
   // Digits go to the phone search; words wait for a short pause, then search name / email / project.
   useEffect(() => {
@@ -234,6 +252,30 @@ const MarketingLeadsPanel: React.FC<MarketingLeadsPanelProps> = ({
       >
         <Box sx={{ p: 2 }}>
           <Box sx={{ display: 'flex', gap: 1.25, flexWrap: 'wrap', alignItems: 'center' }}>
+            {head ? (
+              <ToggleButtonGroup
+                size="small"
+                exclusive
+                value={filters.owner === 'me' ? 'me' : 'all'}
+                onChange={(_, next) => {
+                  if (!next) return;
+                  setPage(1);
+                  setFilters((f) => ({ ...f, owner: next === 'me' ? 'me' : '' }));
+                }}
+                sx={{
+                  '& .MuiToggleButton-root': {
+                    textTransform: 'none',
+                    px: 1.5,
+                    color: tokens.textMuted,
+                    borderColor: tokens.border,
+                  },
+                  '& .Mui-selected': { color: `${tokens.gold} !important`, bgcolor: 'rgba(201,162,39,0.12) !important' },
+                }}
+              >
+                <ToggleButton value="me">My list</ToggleButton>
+                <ToggleButton value="all">All marketing</ToggleButton>
+              </ToggleButtonGroup>
+            ) : null}
             <TextField
               value={search}
               onChange={(e) => {

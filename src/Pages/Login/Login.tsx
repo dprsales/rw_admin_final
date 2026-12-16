@@ -87,6 +87,7 @@ const Login: React.FC = () => {
         Cookies.set("user_type", userType);
         Cookies.set("user_name", user_profile.name);
         Cookies.set("crm_role", crmRole);
+        Cookies.set("marketing_head", user_profile.marketingHead ? "1" : "0");
         Cookies.set(
           "menu_access",
           menuAccess ? JSON.stringify(menuAccess) : "",

@@ -67,6 +67,7 @@ export type ManageUser = {
   menuWriteAccess?: string[] | null;
   deskAccess?: string[] | null;
   accessEnabled?: boolean;
+  marketingHead?: boolean;
 };
 
 type UserManageModalProps = {
@@ -101,6 +102,7 @@ const UserManageModal: React.FC<UserManageModalProps> = ({
   const [usertype, setUsertype] = useState<UserRole>('customer');
   const [department, setDepartment] = useState('');
   const [desks, setDesks] = useState<DeskAccess[]>([]);
+  const [marketingHead, setMarketingHead] = useState(false);
   const [useCustomMenus, setUseCustomMenus] = useState(false);
   const [menus, setMenus] = useState<string[]>([]);
   const [writeMenus, setWriteMenus] = useState<string[]>([]);
@@ -138,6 +140,7 @@ const UserManageModal: React.FC<UserManageModalProps> = ({
         ? (user.deskAccess.filter((d) => d === 'admin' || d === 'crm') as DeskAccess[])
         : defaultDeskAccessForRole(user.usertype),
     );
+    setMarketingHead(Boolean(user.marketingHead));
     setNextPassword('');
     setShowPassword(false);
   }, [open, user]);
@@ -157,6 +160,7 @@ const UserManageModal: React.FC<UserManageModalProps> = ({
         usertype: usertype !== user.usertype ? usertype : undefined,
         department: department || undefined,
         deskAccess: desks,
+        marketingHead: usertype === 'marketing' ? marketingHead : false,
         ...(useCustomMenus
           ? {
               menuAccess: menus,
@@ -533,6 +537,22 @@ const UserManageModal: React.FC<UserManageModalProps> = ({
                 Pick at least one desk.
               </Typography>
             )}
+            {usertype === 'marketing' ? (
+              <Box sx={{ mt: 1 }}>
+                <FormControlLabel
+                  control={
+                    <Checkbox
+                      checked={marketingHead}
+                      onChange={(e) => setMarketingHead(e.target.checked)}
+                    />
+                  }
+                  label="Marketing head"
+                />
+                <Typography variant="caption" color="text.secondary" display="block">
+                  Sees every marketing person's leads on Branding and Marketing (My list / All). Never a salesperson's book.
+                </Typography>
+              </Box>
+            ) : null}
           </Box>
 
           <Divider />

@@ -696,6 +696,7 @@ export const updateUserAccessProfile = (
     phone?: string;
     department?: string;
     deskAccess?: string[];
+    marketingHead?: boolean;
     menuAccess?: string[];
     menuWriteAccess?: string[];
     useRoleDefaults?: boolean;
