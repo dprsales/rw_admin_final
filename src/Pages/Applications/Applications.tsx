@@ -17,7 +17,7 @@ import {
   TextField,
   Typography,
 } from '@mui/material';
-import { CampaignOutlined, DeleteOutline, Search, WorkOutline } from '@mui/icons-material';
+import { CampaignOutlined, DeleteOutline, FolderSharedOutlined, Search, StickyNote2Outlined, WorkOutline } from '@mui/icons-material';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'react-toastify';
@@ -33,6 +33,12 @@ import {
   Application,
   formatApplicationDate,
 } from './applicationShared';
+import type { ResumeStatus } from '../../api/services';
+import { RESUME_STATUS_LABELS } from './resumeBankShared';
+import { StatusChip } from './ResumeBankParts';
+
+const HIRING_STATUSES = Object.keys(RESUME_STATUS_LABELS) as ResumeStatus[];
+const hiringStatusOf = (row: Application): ResumeStatus => row.hiring?.status || 'new';
 
 const rowsPerPage = 12;
 const EMPTY_APPLICATIONS: Application[] = [];
@@ -42,11 +48,13 @@ const APPLICATION_SORT = {
   role: (row: Application) => row.jobTitle,
   experience: (row: Application) => row.experience,
   applied: (row: Application) => row.createdAt,
+  status: (row: Application) => HIRING_STATUSES.indexOf(hiringStatusOf(row)),
 };
 
 const Applications: React.FC = () => {
   const navigate = useNavigate();
   const [searchText, setSearchText] = useState('');
+  const [statusFilter, setStatusFilter] = useState<ResumeStatus | ''>('');
   const [currentPage, setCurrentPage] = useState(1);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [bulkDeleting, setBulkDeleting] = useState(false);
@@ -59,10 +67,19 @@ const Applications: React.FC = () => {
   });
 
   const applications = data || EMPTY_APPLICATIONS;
+  const statusCounts = useMemo(() => {
+    const counts: Record<string, number> = {};
+    applications.forEach((a) => {
+      const s = hiringStatusOf(a);
+      counts[s] = (counts[s] || 0) + 1;
+    });
+    return counts;
+  }, [applications]);
   const filteredApplications = useMemo(() => {
     const query = searchText.trim().toLowerCase();
-    if (!query) return applications;
-    return applications.filter((application) => [
+    const byStatus = statusFilter ? applications.filter((a) => hiringStatusOf(a) === statusFilter) : applications;
+    if (!query) return byStatus;
+    return byStatus.filter((application) => [
       application.name,
       application.email,
       application.number,
@@ -72,7 +89,7 @@ const Applications: React.FC = () => {
       application.referenceNo,
       Array.isArray(application.aiTools) ? application.aiTools.join(' ') : '',
     ].some((value) => value?.toLowerCase().includes(query)));
-  }, [applications, searchText]);
+  }, [applications, searchText, statusFilter]);
 
   const { sorted: sortedApplications, order, orderBy, toggle: toggleSort } = useTableSort(filteredApplications, APPLICATION_SORT);
   const totalPages = Math.max(1, Math.ceil(sortedApplications.length / rowsPerPage));
@@ -154,6 +171,9 @@ const Applications: React.FC = () => {
         crumbs={[{ label: 'Careers' }]}
         actions={
           <Box sx={{ display: 'flex', gap: 1, alignItems: 'center', flexWrap: 'wrap' }}>
+            <Button variant="outlined" startIcon={<FolderSharedOutlined />} onClick={() => navigate('/applications/resume-bank')}>
+              Resume bank
+            </Button>
             <Button variant="outlined" startIcon={<CampaignOutlined />} onClick={() => navigate('/applications/hiring-posters')}>
               Hiring posters
             </Button>
@@ -190,6 +210,31 @@ const Applications: React.FC = () => {
             )}
           </Box>
         </Box>
+        <Box sx={{ px: 2, pb: 2, display: 'flex', gap: 1, flexWrap: 'wrap', alignItems: 'center' }} role="group" aria-label="Filter by hiring status">
+          <Chip
+            size="small"
+            label={`All ${applications.length}`}
+            onClick={() => { setStatusFilter(''); setCurrentPage(1); }}
+            sx={{
+              fontWeight: 600,
+              color: statusFilter ? tokens.textMuted : tokens.goldText,
+              bgcolor: statusFilter ? 'transparent' : tokens.goldSoft,
+              border: `1px solid ${statusFilter ? tokens.border : 'rgba(195,155,83,0.45)'}`,
+            }}
+          />
+          {HIRING_STATUSES.map((s) => (
+            <Box key={s} component="span" sx={{ display: 'inline-flex' }}>
+              <StatusChip
+                status={s}
+                selected={statusFilter === s}
+                onClick={() => { setStatusFilter(statusFilter === s ? '' : s); setCurrentPage(1); }}
+              />
+              <Typography component="span" variant="caption" sx={{ ml: 0.5, alignSelf: 'center', color: tokens.textMuted }}>
+                {statusCounts[s] || 0}
+              </Typography>
+            </Box>
+          ))}
+        </Box>
         <Divider />
 
         {visibleApplications.length === 0 ? (
@@ -214,6 +259,7 @@ const Applications: React.FC = () => {
                   </TableCell>
                   <SortableHeadCell label="Candidate" sortKey="candidate" order={order} activeKey={orderBy} onSort={toggleSort} />
                   <SortableHeadCell label="Role" sortKey="role" order={order} activeKey={orderBy} onSort={toggleSort} />
+                  <SortableHeadCell label="Status" sortKey="status" order={order} activeKey={orderBy} onSort={toggleSort} />
                   <SortableHeadCell label="Experience" sortKey="experience" order={order} activeKey={orderBy} onSort={toggleSort} />
                   <TableCell sx={{ fontWeight: 700, color: tokens.text }}>Resume</TableCell>
                   <SortableHeadCell label="Applied" sortKey="applied" order={order} activeKey={orderBy} onSort={toggleSort} />
@@ -240,6 +286,17 @@ const Applications: React.FC = () => {
                       <Typography variant="caption" color="text.secondary">{application.email}</Typography>
                     </TableCell>
                     <TableCell>{application.jobTitle || 'General application'}</TableCell>
+                    <TableCell>
+                      <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>
+                        <StatusChip status={hiringStatusOf(application)} />
+                        {!!application.hiring?.notes && (
+                          <Box component="span" title={`${application.hiring.notes} note${application.hiring.notes === 1 ? '' : 's'}`} sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.25, color: tokens.textMuted, fontSize: 12 }}>
+                            <StickyNote2Outlined sx={{ fontSize: 15 }} />
+                            {application.hiring.notes}
+                          </Box>
+                        )}
+                      </Box>
+                    </TableCell>
                     <TableCell>{application.experience || '-'}{application.experienceLevel ? ` (${application.experienceLevel})` : ''}</TableCell>
                     <TableCell>
                       <Chip

@@ -30,10 +30,13 @@ import { tokens } from '../../Theme/tokens';
 import {
   deleteApplication,
   downloadApplicationResume,
+  getApplicationResumeLink,
   getApplicationDetails,
 } from '../../api/services';
 import { WriteOnly } from '../../utils/menuWrite';
 import { printApplication } from './printApplication';
+import { openSignedLink } from '../../utils/openSignedLink';
+import ResumeHiringPanel from './ResumeHiringPanel';
 import {
   Application,
   CHARACTER_PROMPTS,
@@ -164,20 +167,17 @@ const ApplicationDetail: React.FC = () => {
             >
               Print
             </Button>
-            {application.resumeUrl && (
+            {application.hasResume && (
               <Button
-                component="a"
-                href={application.resumeUrl}
-                target="_blank"
-                rel="noreferrer"
                 variant="contained"
                 startIcon={<OpenInNew />}
+                onClick={() => openSignedLink(() => getApplicationResumeLink(application._id))}
                 sx={{ minHeight: 44 }}
               >
                 View resume
               </Button>
             )}
-            {(application.resumeUrl || application.resumeFileName) && (
+            {(application.hasResume || application.resumeFileName) && (
               <Button
                 variant="outlined"
                 startIcon={<Download />}
@@ -334,6 +334,7 @@ const ApplicationDetail: React.FC = () => {
         </Stack>
 
         <Stack spacing={2}>
+          <ResumeHiringPanel applicationId={application._id} />
           {showHexaco && (
             <Section title="HEXACO scorecard">
               {application.hexacoOverall && (
@@ -409,20 +410,17 @@ const ApplicationDetail: React.FC = () => {
           <Section title="Attachments">
             <Detail label="Resume file" value={application.resumeFileName || 'No resume attached'} />
             <Stack direction="row" spacing={1} useFlexGap flexWrap="wrap" sx={{ mt: 2 }}>
-              {application.resumeUrl && (
+              {application.hasResume && (
                 <Button
                   size="small"
                   variant="contained"
                   startIcon={<OpenInNew />}
-                  component="a"
-                  href={application.resumeUrl}
-                  target="_blank"
-                  rel="noreferrer"
+                  onClick={() => openSignedLink(() => getApplicationResumeLink(application._id))}
                 >
                   Open resume
                 </Button>
               )}
-              {(application.resumeUrl || application.resumeFileName) && (
+              {(application.hasResume || application.resumeFileName) && (
                 <Button
                   size="small"
                   variant="outlined"

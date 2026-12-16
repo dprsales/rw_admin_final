@@ -1,6 +1,8 @@
 /** @type {import('tailwindcss').Config} */
 module.exports = {
-  content: ['./index.html', './src/crm/**/*.{js,ts,jsx,tsx}'],
+  // Prefixed so utilities can never clash with the app's own class names.
+  prefix: 'tw-',
+  content: ['./index.html', './src/crm/**/*.{js,ts,jsx,tsx}', './src/Pages/Applications/Resume*.tsx'],
   theme: {
     extend: {
       colors: {

@@ -621,6 +621,125 @@ export const downloadApplicationResume = (applicationId: string) => {
   return http.get(`/applications/${applicationId}/resume/download`, { responseType: 'blob' });
 };
 
+/** Short-lived signed link to open the resume. Resumes have no public link. */
+export const getApplicationResumeLink = async (applicationId: string): Promise<{ url: string; expiresAt: string }> => {
+  const response = await http.get(`/applications/${encodeURIComponent(applicationId)}/resume/link`);
+  return response.data;
+};
+
+// Resume bank (Careers)
+export type ResumeStatus = 'new' | 'called' | 'shortlisted' | 'interviewed' | 'hired' | 'not_a_fit';
+export type ResumeSource = 'drive' | 'gmail' | 'website' | 'manual';
+export type ResumeFileLabel = 'resume' | 'other' | 'check' | 'sensitive';
+
+export interface ResumeBankRow {
+  _id: string;
+  name: string;
+  email: string;
+  phone: string;
+  role: string;
+  source: ResumeSource;
+  sources: ResumeSource[];
+  receivedAt: string;
+  status: ResumeStatus;
+  fileCount: number;
+  hasResume: boolean;
+  needsCheck: boolean;
+  hasSensitive: boolean;
+}
+
+export interface ResumeBankFile {
+  _id: string;
+  name: string;
+  label: ResumeFileLabel;
+  main: boolean;
+  size?: number;
+  mimeType?: string;
+  source?: ResumeSource;
+  addedAt: string;
+  addedBy?: string;
+}
+
+export interface ResumeBankPerson extends Omit<ResumeBankRow, 'fileCount' | 'hasResume' | 'needsCheck' | 'hasSensitive'> {
+  otherEmails: string[];
+  files: ResumeBankFile[];
+  notes: { _id: string; text: string; byName?: string; at: string }[];
+  applications: { _id: string; name: string; jobTitle: string; referenceNo?: string; createdAt: string }[];
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ResumeBankListParams {
+  q?: string;
+  role?: string;
+  source?: string;
+  status?: string;
+  label?: string;
+  from?: string;
+  to?: string;
+  page?: number;
+  limit?: number;
+}
+
+export const getResumeBank = async (
+  params: ResumeBankListParams,
+): Promise<{ items: ResumeBankRow[]; total: number; page: number; limit: number; roles: string[]; counts: Record<string, number> }> => {
+  const clean = Object.fromEntries(Object.entries(params).filter(([, v]) => v !== '' && v !== undefined));
+  const response = await http.get('/resume-bank', { params: clean });
+  return response.data;
+};
+
+export const getResumePerson = async (id: string): Promise<ResumeBankPerson> => {
+  const response = await http.get(`/resume-bank/${encodeURIComponent(id)}`);
+  return response.data;
+};
+
+export const createResumePerson = async (form: FormData): Promise<{ person: ResumeBankPerson; created: boolean }> => {
+  const response = await http.post('/resume-bank', form);
+  return response.data;
+};
+
+export const updateResumePerson = async (
+  id: string,
+  body: Partial<{ name: string; email: string; phone: string; role: string; status: ResumeStatus }>,
+): Promise<ResumeBankPerson> => {
+  const response = await http.patch(`/resume-bank/${encodeURIComponent(id)}`, body);
+  return response.data;
+};
+
+export const addResumeNote = async (id: string, text: string): Promise<ResumeBankPerson> => {
+  const response = await http.post(`/resume-bank/${encodeURIComponent(id)}/notes`, { text });
+  return response.data;
+};
+
+export const addResumeFile = async (id: string, form: FormData): Promise<ResumeBankPerson> => {
+  const response = await http.post(`/resume-bank/${encodeURIComponent(id)}/files`, form);
+  return response.data;
+};
+
+export const updateResumeFile = async (
+  id: string,
+  fileId: string,
+  body: { label?: ResumeFileLabel; main?: boolean },
+): Promise<ResumeBankPerson> => {
+  const response = await http.patch(`/resume-bank/${encodeURIComponent(id)}/files/${encodeURIComponent(fileId)}`, body);
+  return response.data;
+};
+
+/** The Resume bank person behind a careers application (linked on first open). */
+export const linkApplicationToResumeBank = async (applicationId: string): Promise<ResumeBankPerson> => {
+  const response = await http.post(`/resume-bank/applications/${encodeURIComponent(applicationId)}/link`);
+  return response.data;
+};
+
+export const getResumeFileLink = async (id: string, fileId: string, download = false): Promise<{ url: string }> => {
+  const response = await http.get(
+    `/resume-bank/${encodeURIComponent(id)}/files/${encodeURIComponent(fileId)}/link`,
+    { params: download ? { download: '1' } : {} },
+  );
+  return response.data;
+};
+
 // Channel partner enrolments
 export const getChannelPartners = async () => {
   const response = await http.get('/channel-partners');

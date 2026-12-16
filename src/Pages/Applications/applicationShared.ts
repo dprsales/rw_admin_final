@@ -31,7 +31,10 @@ export interface Application {
   aiTools?: string[];
   coverLetter: string;
   resumeFileName?: string;
-  resumeUrl?: string;
+  /** True when a resume is stored. It opens only through a signed link. */
+  hasResume?: boolean;
+  /** Hiring status from the Resume bank, null until the application is linked. */
+  hiring?: { status: import('../../api/services').ResumeStatus; personId: string; notes: number } | null;
   createdAt: string;
 
   qImpact?: string;

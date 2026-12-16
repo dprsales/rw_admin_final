@@ -25,6 +25,8 @@ import Join from "../Pages/Join/Join";
 import Blogs from "../Pages/Blogs/Blogs";
 import GalleryPhotos from "../Pages/Gallery/GalleryPhotos";
 import HiringPosters from "../Pages/Applications/HiringPosters";
+import ResumeBank from "../Pages/Applications/ResumeBank";
+import ResumePerson from "../Pages/Applications/ResumePerson";
 import Listings from "../Pages/Listings/Listings";
 import ListingDetail from "../Pages/Listings/ListingDetail";
 import {
@@ -187,6 +189,14 @@ const router = createBrowserRouter([
       {
         path: "/applications/hiring-posters",
         element: <ProtectedRoute allow="/applications" component={<HiringPosters />} />,
+      },
+      {
+        path: "/applications/resume-bank",
+        element: <ProtectedRoute allow="/applications" component={<ResumeBank />} />,
+      },
+      {
+        path: "/applications/resume-bank/:id",
+        element: <ProtectedRoute allow="/applications" component={<ResumePerson />} />,
       },
       {
         path: "/applications/:id",

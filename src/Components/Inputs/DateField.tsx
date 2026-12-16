@@ -33,6 +33,8 @@ const SHOW: Record<Mode, string> = {
 };
 
 type Props = {
+  /** Ties the label to the field (autofill and screen readers). */
+  id?: string;
   mode?: Mode;
   label?: string;
   value: string;
@@ -64,6 +66,7 @@ function parse(raw: string | undefined): Dayjs | null {
 }
 
 const DateField: React.FC<Props> = ({
+  id,
   mode = 'date',
   label,
   value,
@@ -103,6 +106,7 @@ const DateField: React.FC<Props> = ({
     format: SHOW[mode],
     slotProps: {
       textField: {
+        id,
         size,
         fullWidth,
         required,
