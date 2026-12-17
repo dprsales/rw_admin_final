@@ -439,6 +439,8 @@ export function LeadFiltersDrawer({
       anchor="right"
       open={open}
       onClose={onClose}
+      // The admin header sits at drawer + 1; keep this panel above it so its top is not hidden.
+      sx={{ zIndex: (theme) => theme.zIndex.modal }}
       PaperProps={{
         sx: {
           width: { xs: '100%', sm: 420 },
