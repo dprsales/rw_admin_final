@@ -1,5 +1,6 @@
 import React from 'react';
 import { CampaignOutlined, ShareOutlined, StyleOutlined } from '@mui/icons-material';
+import type { LeadFilterValues } from '../Leads/LeadFilters';
 import MarketingLeadsPanel from './MarketingLeadsPanel';
 import BrandConsultingEnquiriesPanel from './BrandConsultingEnquiriesPanel';
 import SocialMediaEnquiriesPanel from './SocialMediaEnquiriesPanel';
@@ -46,7 +47,10 @@ const CONFIG: Record<
  * (owner, stage, follow-up, notes) like Sales Mandate, loaded from the filtered leads API.
  * Open brief shows the brief kept on the lead, with Edit and Print. Never on the sales desk.
  */
-const BriefLeadsTab: React.FC<{ kind: Kind }> = ({ kind }) => {
+const BriefLeadsTab: React.FC<{ kind: Kind; initialFilters?: Partial<LeadFilterValues> }> = ({
+  kind,
+  initialFilters,
+}) => {
   const cfg = CONFIG[kind];
   return (
     <MarketingLeadsPanel
@@ -63,6 +67,7 @@ const BriefLeadsTab: React.FC<{ kind: Kind }> = ({ kind }) => {
       showSourceColumn={false}
       marketingStages
       allowAdd
+      initialFilters={initialFilters}
       briefDialog={cfg.briefPanel}
       errorTitle={`Could not load ${cfg.label} leads`}
       emptyTitle={`No ${cfg.label} leads yet`}

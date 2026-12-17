@@ -6,6 +6,8 @@ import BrandConsultingChecklistsPanel from './BrandConsultingChecklistsPanel';
 import BriefLeadsTab from './BriefLeadsTab';
 import MandateLeadsPanel from './MandateLeadsPanel';
 import ContactLeadsPanel from './ContactLeadsPanel';
+import MarketingHomeCards, { type HomeCardTarget } from './MarketingHomeCards';
+import type { LeadFilterValues } from '../Leads/LeadFilters';
 
 type BriefTab = 'brand' | 'social' | 'hh' | 'mandate' | 'contact' | 'checklist';
 const BRIEF_TABS: BriefTab[] = ['brand', 'social', 'hh', 'mandate', 'contact', 'checklist'];
@@ -17,6 +19,24 @@ const ServiceBriefs: React.FC = () => {
     const wanted = searchParams.get('tab') as BriefTab | null;
     return wanted && BRIEF_TABS.includes(wanted) ? wanted : 'brand';
   });
+  // M6: a home card opens its tab with a filter set. `presetKey` remounts the list so it applies.
+  const [preset, setPreset] = useState<Partial<LeadFilterValues> | undefined>();
+  const [presetKey, setPresetKey] = useState(0);
+
+  const openFromCard = (target: HomeCardTarget) => {
+    const map: Record<HomeCardTarget, [BriefTab, Partial<LeadFilterValues> | undefined]> = {
+      brand: ['brand', { stages: ['new_lead'] }],
+      social: ['social', { stages: ['new_lead'] }],
+      hh: ['hh', { stages: ['new_lead'] }],
+      contact: ['contact', { stages: ['new_lead'] }],
+      'mandate-mine': ['mandate', { owner: 'me' }],
+      mandate: ['mandate', undefined],
+    };
+    const [nextTab, filters] = map[target];
+    setTab(nextTab);
+    setPreset(filters);
+    setPresetKey((k) => k + 1);
+  };
 
   return (
     <Box sx={{ p: { xs: 1, sm: 2 } }}>
@@ -26,9 +46,14 @@ const ServiceBriefs: React.FC = () => {
         crumbs={[{ label: 'Branding & Marketing' }]}
       />
 
+      <MarketingHomeCards onOpen={openFromCard} />
+
       <Tabs
         value={tab}
-        onChange={(_, value: BriefTab) => setTab(value)}
+        onChange={(_, value: BriefTab) => {
+          setTab(value);
+          setPreset(undefined);
+        }}
         sx={{ mb: 2, minHeight: 42 }}
         variant="scrollable"
         allowScrollButtonsMobile
@@ -41,11 +66,11 @@ const ServiceBriefs: React.FC = () => {
         <Tab value="checklist" label="Brand checklist" />
       </Tabs>
 
-      {tab === 'brand' && <BriefLeadsTab kind="brand" />}
-      {tab === 'social' && <BriefLeadsTab kind="social" />}
-      {tab === 'hh' && <BriefLeadsTab kind="hh" />}
-      {tab === 'mandate' && <MandateLeadsPanel />}
-      {tab === 'contact' && <ContactLeadsPanel />}
+      {tab === 'brand' && <BriefLeadsTab key={`brand-${presetKey}`} kind="brand" initialFilters={preset} />}
+      {tab === 'social' && <BriefLeadsTab key={`social-${presetKey}`} kind="social" initialFilters={preset} />}
+      {tab === 'hh' && <BriefLeadsTab key={`hh-${presetKey}`} kind="hh" initialFilters={preset} />}
+      {tab === 'mandate' && <MandateLeadsPanel key={`mandate-${presetKey}`} initialFilters={preset} />}
+      {tab === 'contact' && <ContactLeadsPanel key={`contact-${presetKey}`} initialFilters={preset} />}
       {tab === 'checklist' && <BrandConsultingChecklistsPanel />}
     </Box>
   );

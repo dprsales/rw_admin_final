@@ -338,6 +338,20 @@ export type AssignOption = {
   isOwner: boolean;
 };
 
+/** M6: Branding and Marketing home counts (same visibility as the marketing tabs). */
+export type MarketingHome = {
+  newBriefs: { total: number; brand: number; social: number; hh: number };
+  newContact: number;
+  myRealty: number;
+  handedThisWeek: number;
+  weekStart: string;
+};
+
+export const getMarketingHome = async () => {
+  const response = await http.get('/leads/meta/marketing-home');
+  return response.data as MarketingHome;
+};
+
 /** S1: one entry in the company source list. key = built-in crmSource, or 'custom'. */
 export type LeadSourceOption = { key: string; label: string; builtIn: boolean };
 

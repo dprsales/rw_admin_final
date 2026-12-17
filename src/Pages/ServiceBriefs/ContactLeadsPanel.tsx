@@ -1,6 +1,7 @@
 import React from 'react';
 import { MailOutline } from '@mui/icons-material';
 import MarketingLeadsPanel from './MarketingLeadsPanel';
+import type { LeadFilterValues } from '../Leads/LeadFilters';
 
 const CONTACT_PARAMS = { source: 'contact' } as const;
 
@@ -15,7 +16,7 @@ function interestFromMessage(message?: string): string {
  * Same company leads (source=contact) as admin Leads. Filters, status, heat, follow-up,
  * notes, files and WhatsApp through the shared lead side panel.
  */
-const ContactLeadsPanel: React.FC = () => (
+const ContactLeadsPanel: React.FC<{ initialFilters?: Partial<LeadFilterValues> }> = ({ initialFilters }) => (
   <MarketingLeadsPanel
     listKey="contact"
     baseParams={CONTACT_PARAMS}
@@ -29,6 +30,7 @@ const ContactLeadsPanel: React.FC = () => (
     showSourceColumn={false}
     errorTitle="Could not load Contact leads"
     allowHandToSales
+    initialFilters={initialFilters}
     emptyTitle="No Contact page people yet"
     emptyText="Website /contact submissions land here. Open one to add notes, set status, or follow up."
   />

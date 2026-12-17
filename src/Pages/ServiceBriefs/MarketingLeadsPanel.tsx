@@ -75,6 +75,8 @@ export type MarketingLeadsPanelProps = {
   emptyText: string;
   /** Sales Mandate / Contact: Hand to sales in the lead panel (M5). */
   allowHandToSales?: boolean;
+  /** M6: home card opened this tab with a filter already set (for example stage New). */
+  initialFilters?: Partial<LeadFilterValues>;
   /** Brand / Social / HH: short stage list (New, Contacted, Proposal sent...). */
   marketingStages?: boolean;
   /** Brand / Social / HH: shows the full brief (detail, Have / Need, Print) for one brief id. */
@@ -127,6 +129,7 @@ const MarketingLeadsPanel: React.FC<MarketingLeadsPanelProps> = ({
   marketingStages = false,
   briefDialog: BriefDialog,
   allowHandToSales = false,
+  initialFilters,
 }) => {
   const manager = isManagerSeat();
   const head = !manager && isMarketingHead();
@@ -138,7 +141,7 @@ const MarketingLeadsPanel: React.FC<MarketingLeadsPanelProps> = ({
   const [phone, setPhone] = useState('');
   const [nameQuery, setNameQuery] = useState('');
   const [page, setPage] = useState(1);
-  const [filters, setFilters] = useState<LeadFilterValues>(EMPTY_LEAD_FILTERS);
+  const [filters, setFilters] = useState<LeadFilterValues>(() => ({ ...EMPTY_LEAD_FILTERS, ...(initialFilters || {}) }));
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [selected, setSelected] = useState<Lead | null>(null);
   const [addOpen, setAddOpen] = useState(false);
