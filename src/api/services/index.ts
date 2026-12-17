@@ -336,6 +336,20 @@ export type AssignOption = {
   isOwner: boolean;
 };
 
+export type PhoneMatch = {
+  leadId?: string;
+  stage?: string;
+  projectName: string;
+  createdAt?: string;
+  owner: string;
+};
+
+/** Day 36: leads that already have this phone (warn on Add Lead, never block). */
+export const checkLeadPhone = async (phone: string) => {
+  const response = await http.get('/leads/meta/phone-check', { params: { phone } });
+  return response.data as { count: number; matches: PhoneMatch[] };
+};
+
 /** Day 35: people the signed-in person may pick as owner of this lead. */
 export const getAssignOptions = async (leadId: string) => {
   const response = await http.get(`/leads/${encodeURIComponent(String(leadId))}/assign-options`);

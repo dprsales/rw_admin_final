@@ -16,6 +16,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'react-toastify';
 import {
   addStaffLead,
+  checkLeadPhone,
   getAssignableLeadOwners,
   getTransferPartners,
   type AssignableOwner,
@@ -24,6 +25,7 @@ import {
 import {
   CRM_SOURCE_LABEL,
   STAGE_OPTIONS,
+  STAGE_LABEL,
   MARKETING_STAGE_OPTIONS,
   FORM_TRACK_LABEL,
   TEMPERATURE_OPTIONS,
@@ -153,8 +155,13 @@ const AddLeadDialog: React.FC<AddLeadDialogProps> = ({ open, onClose, onCreated,
         temperature,
         ...(canAssign && ownerId ? { ownerId } : {}),
       }),
-    onSuccess: (data: { leadId?: string }) => {
-      toast.success('Lead added');
+    onSuccess: (data: { leadId?: string; duplicateCount?: number }) => {
+      const dupes = Number(data?.duplicateCount || 0);
+      toast.success(
+        dupes
+          ? `Lead added. Same phone as ${dupes} other lead${dupes === 1 ? '' : 's'}, noted on the timeline.`
+          : 'Lead added',
+      );
       queryClient.invalidateQueries({ queryKey: ['leads'] });
       onClose();
       if (data?.leadId) onCreated?.(String(data.leadId));
@@ -171,6 +178,14 @@ const AddLeadDialog: React.FC<AddLeadDialogProps> = ({ open, onClose, onCreated,
   });
 
   const phoneOk = /^\d{10}$/.test(phoneNumber);
+  // Day 36: warn when this number is already a lead. Saving still works.
+  const phoneCheck = useQuery({
+    queryKey: ['leads', 'phone-check', phoneNumber],
+    queryFn: () => checkLeadPhone(phoneNumber),
+    enabled: open && phoneOk,
+    staleTime: 30_000,
+  });
+  const phoneHits = phoneOk ? phoneCheck.data?.matches || [] : [];
   const emailOk =
     !email.trim() || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
   const canSubmit =
@@ -208,6 +223,28 @@ const AddLeadDialog: React.FC<AddLeadDialogProps> = ({ open, onClose, onCreated,
                 helperText="10 digits"
               />
             </Grid>
+            {phoneHits.length ? (
+              <Grid item xs={12}>
+                <Alert severity="warning" sx={{ py: 0.5 }}>
+                  This number is already a lead
+                  {phoneHits.length > 1 ? ` (${phoneHits.length} times)` : ''}. You can still save.
+                  <Box component="ul" sx={{ m: 0, mt: 0.5, pl: 2.5 }}>
+                    {phoneHits.slice(0, 3).map((hit, i) => (
+                      <li key={hit.leadId || i}>
+                        {[
+                          hit.projectName || 'No project',
+                          hit.stage ? STAGE_LABEL[hit.stage as keyof typeof STAGE_LABEL] || hit.stage : '',
+                          hit.owner === 'You' ? 'your lead' : hit.owner === 'Unassigned' ? 'unassigned' : `${hit.owner}'s lead`.replace("A teammate's", "a teammate's"),
+                          hit.createdAt ? `added ${new Date(hit.createdAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}` : '',
+                        ]
+                          .filter(Boolean)
+                          .join(' · ')}
+                      </li>
+                    ))}
+                  </Box>
+                </Alert>
+              </Grid>
+            ) : null}
             <Grid item xs={12}>
               <TextField
                 label="Email (optional)"
