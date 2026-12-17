@@ -340,11 +340,14 @@ export type AssignOption = {
 
 /** M6: Branding and Marketing home counts (same visibility as the marketing tabs). */
 export type MarketingHome = {
-  newBriefs: { total: number; brand: number; social: number; hh: number };
-  newContact: number;
-  myRealty: number;
+  /** mine = marketing executive, team = marketing head, all = admin and leaders. */
+  scope: 'mine' | 'team' | 'all';
+  /** Monday of this week, India date (YYYY-MM-DD). */
+  weekStartDay: string;
+  briefsThisWeek: { total: number; brand: number; social: number; hh: number };
+  contactThisWeek: number;
+  openRealty: number;
   handedThisWeek: number;
-  weekStart: string;
 };
 
 export const getMarketingHome = async () => {
@@ -629,9 +632,22 @@ export const deleteHappeningHyderabadEnquiry = (id: string) => {
 };
 
 // Internal brand consulting site-visit checklists
-export const getBrandConsultingChecklists = async () => {
-  const response = await http.get('/brand-consulting-checklist');
+export const getBrandConsultingChecklists = async (mine = false) => {
+  const response = await http.get('/brand-consulting-checklist', { params: mine ? { mine: 1 } : {} });
   return response.data?.data ?? response.data ?? [];
+};
+
+/** M8: marketing team people who can own a checklist follow-up. */
+export type ChecklistOwner = { _id: string; name: string; email: string };
+export const getChecklistOwners = async () => {
+  const response = await http.get('/brand-consulting-checklist/meta/owners');
+  return (response.data?.owners || []) as ChecklistOwner[];
+};
+
+/** M8: set or clear a checklist's owner. */
+export const setChecklistOwner = async (id: string, ownerId: string | null) => {
+  const response = await http.patch(`/brand-consulting-checklist/${encodeURIComponent(id)}/owner`, { ownerId });
+  return response.data;
 };
 
 export const getBrandConsultingChecklist = async (id: string) => {

@@ -8,6 +8,8 @@ import MandateLeadsPanel from './MandateLeadsPanel';
 import ContactLeadsPanel from './ContactLeadsPanel';
 import MarketingHomeCards, { type HomeCardTarget } from './MarketingHomeCards';
 import type { LeadFilterValues } from '../Leads/LeadFilters';
+import { STAGE_OPTIONS } from '../Leads/Leads';
+import type { MarketingHome } from '../../api/services';
 
 type BriefTab = 'brand' | 'social' | 'hh' | 'mandate' | 'contact' | 'checklist';
 const BRIEF_TABS: BriefTab[] = ['brand', 'social', 'hh', 'mandate', 'contact', 'checklist'];
@@ -33,13 +35,15 @@ const ServiceBriefs: React.FC = () => {
     }
   }, [tab]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const openFromCard = (target: HomeCardTarget) => {
+  const openFromCard = (target: HomeCardTarget, home: MarketingHome) => {
+    const week = { createdFrom: home.weekStartDay };
+    const openStages = STAGE_OPTIONS.map((o) => o.value).filter((v) => v !== 'won_booked' && v !== 'lost');
     const map: Record<HomeCardTarget, [BriefTab, Partial<LeadFilterValues> | undefined]> = {
-      brand: ['brand', { stages: ['new_lead'] }],
-      social: ['social', { stages: ['new_lead'] }],
-      hh: ['hh', { stages: ['new_lead'] }],
-      contact: ['contact', { stages: ['new_lead'] }],
-      'mandate-mine': ['mandate', { owner: 'me' }],
+      brand: ['brand', week],
+      social: ['social', week],
+      hh: ['hh', week],
+      contact: ['contact', week],
+      realty: ['mandate', { stages: openStages, ...(home.scope === 'mine' ? { owner: 'me' } : {}) }],
       mandate: ['mandate', undefined],
     };
     const [nextTab, filters] = map[target];

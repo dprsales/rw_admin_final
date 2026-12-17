@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import {
+  Autocomplete,
   Box,
   Button,
   Checkbox,
@@ -21,6 +22,8 @@ import {
   TableHead,
   TableRow,
   TextField,
+  ToggleButton,
+  ToggleButtonGroup,
   Typography,
 } from '@mui/material';
 import { ChecklistRtlOutlined, Close, DeleteOutline, EditOutlined, Search } from '@mui/icons-material';
@@ -29,7 +32,10 @@ import { toast } from 'react-toastify';
 import {
   deleteBrandConsultingChecklist,
   getBrandConsultingChecklists,
+  getChecklistOwners,
+  setChecklistOwner,
   updateBrandConsultingChecklist,
+  type ChecklistOwner,
 } from '../../api/services';
 import EmptyState from '../../Components/EmptyState';
 import ConfirmDialog from '../../Components/ConfirmDialog';
@@ -60,6 +66,11 @@ export interface BrandConsultingChecklistRow {
   totalCount?: number;
   createdAt: string;
   updatedAt?: string;
+  /** M8: optional follow-up owner from the marketing team. */
+  ownerId?: string;
+  ownerName?: string;
+  ownerSetAt?: string;
+  ownerSetByName?: string;
 }
 
 const EMPTY: BrandConsultingChecklistRow[] = [];
@@ -101,9 +112,24 @@ const BrandConsultingChecklistsPanel: React.FC = () => {
   const [deleteTarget, setDeleteTarget] = useState<BrandConsultingChecklistRow | null>(null);
   const queryClient = useQueryClient();
 
+  const [mine, setMine] = useState(false);
   const { data, isPending, error } = useQuery<BrandConsultingChecklistRow[], Error>({
-    queryKey: ['brand-consulting-checklists'],
-    queryFn: getBrandConsultingChecklists,
+    queryKey: ['brand-consulting-checklists', mine ? 'mine' : 'all'],
+    queryFn: () => getBrandConsultingChecklists(mine),
+  });
+  const ownersQuery = useQuery({
+    queryKey: ['brand-consulting-checklists', 'owners'],
+    queryFn: getChecklistOwners,
+    staleTime: 5 * 60_000,
+  });
+  const ownerMutation = useMutation({
+    mutationFn: ({ id, ownerId }: { id: string; ownerId: string | null }) => setChecklistOwner(id, ownerId),
+    onSuccess: (updated: BrandConsultingChecklistRow) => {
+      queryClient.invalidateQueries({ queryKey: ['brand-consulting-checklists'] });
+      setSelected((current) => (current ? { ...current, ...updated, _id: current._id } : current));
+      toast.success(updated?.ownerName ? `Owner set to ${updated.ownerName}` : 'Owner cleared');
+    },
+    onError: (err) => toast.error(errorMessage(err as Error)),
   });
 
   const updateMutation = useMutation({
@@ -213,11 +239,27 @@ const BrandConsultingChecklistsPanel: React.FC = () => {
               ),
             }}
           />
+          <Box sx={{ display: 'flex', gap: 1, alignItems: 'center', ml: 'auto' }}>
+          <ToggleButtonGroup
+            size="small"
+            exclusive
+            value={mine ? 'mine' : 'all'}
+            onChange={(_, next) => {
+              if (!next) return;
+              setMine(next === 'mine');
+              setCurrentPage(1);
+            }}
+            sx={{ '& .MuiToggleButton-root': { textTransform: 'none', px: 1.5 } }}
+          >
+            <ToggleButton value="mine">Mine</ToggleButton>
+            <ToggleButton value="all">All</ToggleButton>
+          </ToggleButtonGroup>
           <Chip
             icon={<ChecklistRtlOutlined />}
             label={`${rows.length} total`}
             sx={{ bgcolor: tokens.goldSoft, color: tokens.goldText, fontWeight: 600 }}
           />
+          </Box>
         </Box>
         <Divider />
 
@@ -236,6 +278,7 @@ const BrandConsultingChecklistsPanel: React.FC = () => {
                   <SortableHeadCell label="Location" sortKey="location" order={order} activeKey={orderBy} onSort={toggle} />
                   <SortableHeadCell label="Visited" sortKey="visited" order={order} activeKey={orderBy} onSort={toggle} />
                   <TableCell sx={{ fontWeight: 700 }}>Visited by</TableCell>
+                  <TableCell sx={{ fontWeight: 700 }}>Owner</TableCell>
                   <SortableHeadCell label="Checked" sortKey="score" order={order} activeKey={orderBy} onSort={toggle} />
                   <SortableHeadCell label="Saved" sortKey="submitted" order={order} activeKey={orderBy} onSort={toggle} />
                 </TableRow>
@@ -250,6 +293,7 @@ const BrandConsultingChecklistsPanel: React.FC = () => {
                     <TableCell>{row.location || '-'}</TableCell>
                     <TableCell>{row.visitedAt || '-'}</TableCell>
                     <TableCell>{row.visitedBy || '-'}</TableCell>
+                    <TableCell>{row.ownerName || '-'}</TableCell>
                     <TableCell>
                       {row.checkedCount ?? 0}/{row.totalCount ?? row.items?.length ?? 0}
                     </TableCell>
@@ -310,6 +354,30 @@ const BrandConsultingChecklistsPanel: React.FC = () => {
                     <Detail label="Visited at" value={selected.visitedAt} />
                     <Detail label="Visited by" value={selected.visitedBy} />
                     <Detail label="Person met" value={selected.personMet} />
+                  </Box>
+                  <Box sx={{ mb: 3 }}>
+                    <Autocomplete<ChecklistOwner>
+                      size="small"
+                      options={ownersQuery.data || []}
+                      loading={ownersQuery.isLoading}
+                      value={(ownersQuery.data || []).find((o) => o._id === String(selected.ownerId || '')) || null}
+                      onChange={(_, next) => ownerMutation.mutate({ id: selected._id, ownerId: next?._id || null })}
+                      getOptionLabel={(o) => o.name || o.email}
+                      isOptionEqualToValue={(a, b) => a._id === b._id}
+                      disabled={ownerMutation.isPending}
+                      renderInput={(params) => (
+                        <TextField
+                          {...params}
+                          label="Owner (follow-up)"
+                          placeholder="Pick someone from the marketing team"
+                          helperText={
+                            selected.ownerSetAt
+                              ? `Set by ${selected.ownerSetByName || 'Team'} on ${formatDate(selected.ownerSetAt)}`
+                              : 'Optional. Stays internal; never becomes a lead.'
+                          }
+                        />
+                      )}
+                    />
                   </Box>
                   <Typography variant="subtitle2" sx={{ mb: 1, fontWeight: 700 }}>Overall notes</Typography>
                   <Paper variant="outlined" sx={{ p: 2, bgcolor: tokens.surfaceAlt, whiteSpace: 'pre-wrap', mb: 3 }}>
