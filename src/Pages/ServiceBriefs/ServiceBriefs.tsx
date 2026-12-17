@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Box, Tab, Tabs } from '@mui/material';
 import { useSearchParams } from 'react-router-dom';
 import PageHeader from '../../Components/PageHeader';
@@ -13,7 +13,7 @@ type BriefTab = 'brand' | 'social' | 'hh' | 'mandate' | 'contact' | 'checklist';
 const BRIEF_TABS: BriefTab[] = ['brand', 'social', 'hh', 'mandate', 'contact', 'checklist'];
 
 const ServiceBriefs: React.FC = () => {
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   /** Team emails link here as /service-briefs?tab=brand|social|contact... */
   const [tab, setTab] = useState<BriefTab>(() => {
     const wanted = searchParams.get('tab') as BriefTab | null;
@@ -22,6 +22,16 @@ const ServiceBriefs: React.FC = () => {
   // M6: a home card opens its tab with a filter set. `presetKey` remounts the list so it applies.
   const [preset, setPreset] = useState<Partial<LeadFilterValues> | undefined>();
   const [presetKey, setPresetKey] = useState(0);
+
+  // M4: keep the open tab in the address bar so saves are stamped with the right tab
+  // (and a refresh stays on it).
+  useEffect(() => {
+    if (searchParams.get('tab') !== tab) {
+      const next = new URLSearchParams(searchParams);
+      next.set('tab', tab);
+      setSearchParams(next, { replace: true });
+    }
+  }, [tab]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const openFromCard = (target: HomeCardTarget) => {
     const map: Record<HomeCardTarget, [BriefTab, Partial<LeadFilterValues> | undefined]> = {

@@ -15,6 +15,7 @@ import EditOutlinedIcon from '@mui/icons-material/EditOutlined';
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline';
 import CheckIcon from '@mui/icons-material/Check';
 import Cookies from 'js-cookie';
+import { deskLabel } from '../../utils/deskTag';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'react-toastify';
 import ConfirmDialog from '../../Components/ConfirmDialog';
@@ -107,6 +108,8 @@ type LeadNoteActivity = {
   authorName?: string;
   authorEmail?: string;
   createdBy?: { name?: string; email?: string } | string | null;
+  desk?: string;
+  deskTab?: string;
 };
 
 function currentUserLabel(): string {
@@ -1377,6 +1380,11 @@ const LeadModal: React.FC<LeadModalProps> = ({
                               <Typography variant="caption" sx={{ fontWeight: 700, color: 'text.primary' }}>
                                 {authorLabel(item)}
                               </Typography>
+                              {deskLabel(item.desk, item.deskTab) ? (
+                                <Typography variant="caption" color="text.secondary">
+                                  · {deskLabel(item.desk, item.deskTab)}
+                                </Typography>
+                              ) : null}
                               <Typography variant="caption" color="text.secondary" title={when.full}>
                                 {when.date}
                                 {when.time ? ` · ${when.time}` : ''}

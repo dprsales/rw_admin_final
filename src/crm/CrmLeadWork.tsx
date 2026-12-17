@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import Cookies from 'js-cookie';
 import ProjectPicker, { type PickedProject } from '../Components/Inputs/ProjectPicker';
 import DateField from '../Components/Inputs/DateField';
+import { deskLabel } from '../utils/deskTag';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import Autocomplete from '@mui/material/Autocomplete';
 import TextField from '@mui/material/TextField';
@@ -71,6 +72,8 @@ type Activity = {
   authorEmail?: string;
   mentionNames?: string[];
   createdAt?: string;
+  desk?: string;
+  deskTab?: string;
 };
 
 function apiError(error: unknown, fallback: string): string {
@@ -536,6 +539,8 @@ type TimelineRow = {
   detail?: string;
   mentions?: string[];
   href?: string;
+  /** M4: "Marketing desk · Sales Mandate" when the entry knows its desk. */
+  where?: string;
   kind: 'note' | 'stage' | 'file';
 };
 
@@ -606,6 +611,7 @@ export function LeadTimelinePanel({ leadId, readOnly = false }: { leadId: string
           title: `${who} moved stage: ${from} to ${to}`,
           detail: a.note,
           mentions: a.mentionNames,
+          where: deskLabel(a.desk, a.deskTab),
           kind: 'stage',
         });
       } else {
@@ -615,6 +621,7 @@ export function LeadTimelinePanel({ leadId, readOnly = false }: { leadId: string
           title: `Note by ${who}`,
           detail: a.note,
           mentions: a.mentionNames,
+          where: deskLabel(a.desk, a.deskTab),
           kind: 'note',
         });
       }
@@ -757,6 +764,7 @@ export function LeadTimelinePanel({ leadId, readOnly = false }: { leadId: string
                   row.title
                 )}
               </p>
+              {row.where ? <p className="crm-timeline__where">{row.where}</p> : null}
               {row.detail ? (
                 <p className="crm-timeline__detail">
                   <NoteText text={row.detail} mentions={row.mentions} />

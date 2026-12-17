@@ -1,6 +1,7 @@
 import axios from "axios";
 import Cookies from "js-cookie";
 import { toast } from "react-toastify";
+import { currentDeskTag } from "../utils/deskTag";
 
 const apiBase =
   (import.meta as any).env?.VITE_API_BASE_URL ||
@@ -19,6 +20,10 @@ http.interceptors.request.use((config) => {
   if (token) {    
     config.headers.Authorization = `Bearer ${token}`;
   }
+
+  // M4: which desk / tab this action came from, stamped on timeline entries by the API.
+  const desk = currentDeskTag();
+  if (desk) config.headers["X-RW-Desk"] = desk;
 
   if (config.data instanceof FormData) {
     config.headers.delete("Content-Type");
