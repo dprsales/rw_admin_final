@@ -82,6 +82,8 @@ export interface Lead {
   stage?: string;
   status?: string;
   crmSource?: string;
+  /** S1: custom company source name (crmSource is then 'other'). */
+  sourceLabel?: string;
   budget?: string;
   configuration?: string;
   nextAction?: string;
@@ -546,9 +548,11 @@ function buildLeadsCsv(
       lead.name,
       lead.phoneNumber,
       lead.email,
-      lead.crmSource
-        ? CRM_SOURCE_LABEL[lead.crmSource] || lead.crmSource
-        : leadSourceLabel(lead),
+      lead.sourceLabel
+        ? lead.sourceLabel
+        : lead.crmSource
+          ? CRM_SOURCE_LABEL[lead.crmSource] || lead.crmSource
+          : leadSourceLabel(lead),
       leadCampaignLabel(lead),
       lead.stage ? stageDeskLabel(lead.stage) : '',
       lead.temperature

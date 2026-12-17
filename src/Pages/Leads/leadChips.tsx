@@ -147,11 +147,15 @@ export function HeatChip({ temperature }: { temperature?: string }) {
 }
 
 /** CRM source when set (Meta Ads, Google Ads...), else the website form it came from. */
-export function SourceChip({ lead }: { lead: Pick<Lead, 'crmSource' | 'source' | 'pageSource' | 'formTrack'> }) {
+export function SourceChip({
+  lead,
+}: {
+  lead: Pick<Lead, 'crmSource' | 'source' | 'pageSource' | 'formTrack'> & { sourceLabel?: string };
+}) {
   if (lead.crmSource) {
     return (
       <ToneChip
-        label={CRM_SOURCE_LABEL[lead.crmSource] || lead.crmSource}
+        label={lead.sourceLabel || CRM_SOURCE_LABEL[lead.crmSource] || lead.crmSource}
         tone={CRM_SOURCE_TONE[lead.crmSource] || grey}
       />
     );

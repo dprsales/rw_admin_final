@@ -15,8 +15,11 @@ import Cookies from 'js-cookie';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'react-toastify';
 import {
+  addLeadSource,
   addStaffLead,
   checkLeadPhone,
+  getLeadSources,
+  type LeadSourceOption,
   getAssignableLeadOwners,
   getTransferPartners,
   type AssignableOwner,
@@ -83,6 +86,8 @@ function ownerDisplay(owner: AssignableOwner): string {
   return owner.usertype ? `${base} (${owner.usertype})` : base;
 }
 
+const MANUAL_SOURCE: LeadSourceOption = { key: 'manual', label: 'Manual', builtIn: true };
+
 const AddLeadDialog: React.FC<AddLeadDialogProps> = ({ open, onClose, onCreated, formTrack, ownerScope = 'admin' }) => {
   const serviceName = formTrack ? FORM_TRACK_LABEL[formTrack] || '' : '';
   const stageChoices = formTrack ? MARKETING_STAGE_OPTIONS : STAGE_OPTIONS;
@@ -93,7 +98,8 @@ const AddLeadDialog: React.FC<AddLeadDialogProps> = ({ open, onClose, onCreated,
   const [email, setEmail] = useState('');
   const [phoneNumber, setPhoneNumber] = useState('');
   const [project, setProject] = useState<PickedProject | null>(null);
-  const [crmSource, setCrmSource] = useState<string>('manual');
+  const [source, setSource] = useState<LeadSourceOption>(MANUAL_SOURCE);
+  const [sourceInput, setSourceInput] = useState('Manual');
   const [partnerId, setPartnerId] = useState('');
   const [campaign, setCampaign] = useState('');
   const [stage, setStage] = useState('new_lead');
@@ -129,7 +135,8 @@ const AddLeadDialog: React.FC<AddLeadDialogProps> = ({ open, onClose, onCreated,
     setEmail('');
     setPhoneNumber('');
     setProject(null);
-    setCrmSource('manual');
+    setSource(MANUAL_SOURCE);
+    setSourceInput('Manual');
     setPartnerId('');
     setCampaign('');
     setStage('new_lead');
@@ -149,7 +156,7 @@ const AddLeadDialog: React.FC<AddLeadDialogProps> = ({ open, onClose, onCreated,
         ...(!formTrack && project ? { projectId: project._id, projectName: project.title } : {}),
         ...(message.trim() ? { message: message.trim() } : {}),
         ...(!formTrack && pageSource ? { pageSource } : {}),
-        crmSource,
+        ...(source.builtIn ? { crmSource: source.key } : { crmSource: 'other', sourceLabel: source.label }),
         ...(!formTrack && partnerId ? { channelPartnerId: partnerId } : {}),
         stage,
         temperature,
@@ -175,6 +182,33 @@ const AddLeadDialog: React.FC<AddLeadDialogProps> = ({ open, onClose, onCreated,
         'Could not add lead.';
       setError(typeof msg === 'string' ? msg : 'Could not add lead.');
     },
+  });
+
+  // S1: company source list (built-ins + custom). Typing a missing one offers to add it.
+  const sourcesQuery = useQuery({
+    queryKey: ['leads', 'sources'],
+    queryFn: getLeadSources,
+    enabled: open,
+    staleTime: 5 * 60_000,
+  });
+  const sourceOptions = useMemo<LeadSourceOption[]>(() => {
+    const list = sourcesQuery.data?.length
+      ? sourcesQuery.data
+      : CRM_SOURCE_OPTIONS.map((key) => ({ key, label: CRM_SOURCE_LABEL[key] || key, builtIn: true }));
+    return list;
+  }, [sourcesQuery.data]);
+  const typedKey = sourceInput.trim().toLowerCase();
+  const canAddTyped =
+    typedKey.length >= 2 && !sourceOptions.some((o) => o.label.toLowerCase() === typedKey);
+  const addSourceMutation = useMutation({
+    mutationFn: (name: string) => addLeadSource(name),
+    onSuccess: (data) => {
+      setSource(data.source);
+      setSourceInput(data.source.label);
+      queryClient.invalidateQueries({ queryKey: ['leads', 'sources'] });
+      toast.success(data.created ? `Source "${data.source.label}" added for everyone` : `Using "${data.source.label}"`);
+    },
+    onError: () => toast.error('Could not add that source.'),
   });
 
   const phoneOk = /^\d{10}$/.test(phoneNumber);
@@ -267,14 +301,36 @@ const AddLeadDialog: React.FC<AddLeadDialogProps> = ({ open, onClose, onCreated,
             <Grid item xs={12} sm={6}>
               <Autocomplete
                 size="small"
-                options={[...CRM_SOURCE_OPTIONS]}
-                value={crmSource}
-                onChange={(_e, next) => setCrmSource(next || 'manual')}
-                getOptionLabel={(option) => CRM_SOURCE_LABEL[option] || option}
+                options={sourceOptions}
+                value={source}
+                inputValue={sourceInput}
+                onInputChange={(_e, next) => setSourceInput(next)}
+                onChange={(_e, next) => next && setSource(next)}
+                getOptionLabel={(option) => option.label}
+                isOptionEqualToValue={(a, b) => a.label === b.label}
                 disableClearable
                 blurOnSelect
+                noOptionsText={
+                  canAddTyped ? (
+                    <Button
+                      size="small"
+                      onMouseDown={(e) => e.preventDefault()}
+                      onClick={() => addSourceMutation.mutate(sourceInput.trim())}
+                      disabled={addSourceMutation.isPending}
+                    >
+                      {addSourceMutation.isPending ? 'Adding…' : `Add "${sourceInput.trim()}" as a source`}
+                    </Button>
+                  ) : (
+                    'No source found'
+                  )
+                }
                 renderInput={(params) => (
-                  <TextField {...params} label="CRM source" placeholder="Search source" />
+                  <TextField
+                    {...params}
+                    label="CRM source"
+                    placeholder="Search or add a source"
+                    helperText="Missing? Type it and add it for everyone."
+                  />
                 )}
               />
             </Grid>
@@ -286,7 +342,10 @@ const AddLeadDialog: React.FC<AddLeadDialogProps> = ({ open, onClose, onCreated,
                 value={selectedPartner}
                 onChange={(_e, next) => {
                   setPartnerId(next?._id || '');
-                  if (next) setCrmSource('channel_partner');
+                  if (next) {
+                    setSource({ key: 'channel_partner', label: 'Channel partner', builtIn: true });
+                    setSourceInput('Channel partner');
+                  }
                 }}
                 getOptionLabel={partnerLabel}
                 isOptionEqualToValue={(a, b) => a._id === b._id}

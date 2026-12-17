@@ -184,6 +184,8 @@ export type StaffLeadImportRow = {
   projectName?: string;
   pageSource?: string;
   crmSource?: string;
+  /** S1: company source outside the built-in list. */
+  sourceLabel?: string;
   stage?: string;
   temperature?: string;
   ownerId?: string;
@@ -334,6 +336,20 @@ export type AssignOption = {
   usertype: string;
   isMe: boolean;
   isOwner: boolean;
+};
+
+/** S1: one entry in the company source list. key = built-in crmSource, or 'custom'. */
+export type LeadSourceOption = { key: string; label: string; builtIn: boolean };
+
+export const getLeadSources = async () => {
+  const response = await http.get('/leads/meta/sources');
+  return (response.data?.sources || []) as LeadSourceOption[];
+};
+
+/** S1: add a source for everyone (returns the existing one for a known spelling). */
+export const addLeadSource = async (name: string) => {
+  const response = await http.post('/leads/meta/sources', { name });
+  return response.data as { source: LeadSourceOption; created: boolean };
 };
 
 export type PhoneMatch = {

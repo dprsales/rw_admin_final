@@ -1027,7 +1027,7 @@ const LeadModal: React.FC<LeadModalProps> = ({
               <Typography variant="body2" sx={{ mt: 1.5, color: 'text.secondary' }}>
                 Status: {lead.status || 'open'}
                 {' · '}
-                CRM source: {CRM_SOURCE_LABEL[lead.crmSource || ''] || lead.crmSource || '-'}
+                CRM source: {lead.sourceLabel || CRM_SOURCE_LABEL[lead.crmSource || ''] || lead.crmSource || '-'}
               </Typography>
             </Box>
           </Section>

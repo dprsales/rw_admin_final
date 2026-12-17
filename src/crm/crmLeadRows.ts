@@ -34,6 +34,7 @@ type ApiLead = {
   temperature?: string;
   stage?: string;
   crmSource?: string;
+  sourceLabel?: string;
   source?: string;
   nextFollowUpAt?: string;
   createdAt?: string;
@@ -137,7 +138,7 @@ export function mapApiLeadToCrmRow(lead: ApiLead): CrmLeadRow | null {
     temperatureLabel: temp ? TEMPERATURE_LABEL[temp] || temp : 'Not set',
     stage: stage.label,
     stageKey: stage.key,
-    source: labelSource(lead.crmSource, lead.source),
+    source: lead.sourceLabel || labelSource(lead.crmSource, lead.source),
     followUp: follow.label,
     followUpDue: follow.due,
     followUpAt: follow.at,
