@@ -2324,6 +2324,18 @@ body.crm-nav-lock {
   padding: 0 12px 0 36px;
 }
 
+.crm-leads-person select {
+  min-height: 38px;
+  max-width: 220px;
+  border: 1px solid var(--crm-line);
+  border-radius: var(--crm-radius);
+  background: var(--crm-card);
+  color: var(--crm-ink);
+  font: inherit;
+  font-size: 13px;
+  padding: 0 10px;
+}
+
 .crm-leads-meta {
   margin: 0 0 10px;
   font-size: 12px;

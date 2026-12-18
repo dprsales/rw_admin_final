@@ -5,7 +5,7 @@ import SearchRoundedIcon from '@mui/icons-material/SearchRounded';
 import OpenInNewRoundedIcon from '@mui/icons-material/OpenInNewRounded';
 import CallRoundedIcon from '@mui/icons-material/CallRounded';
 import WhatsAppIcon from '@mui/icons-material/WhatsApp';
-import { getLeads, type GetLeadsParams } from '../api/services';
+import { getLeads, getLinePeople, type GetLeadsParams, type LinePerson } from '../api/services';
 import {
   CRM_ROLE_LABELS,
   crmHomeRoute,
@@ -152,6 +152,23 @@ const CrmLeads: React.FC = () => {
   const query = searchParams.get('q') || '';
   const filter = parseFilter(searchParams.get('f'));
   const page = Math.max(1, Number(searchParams.get('p')) || 1);
+  // Day 37: manager / team lead / CRM Admin can narrow the list to one person on their line.
+  const person = ownOnly ? '' : searchParams.get('o') || '';
+  const [people, setPeople] = useState<LinePerson[]>([]);
+  useEffect(() => {
+    if (ownOnly) return;
+    let cancelled = false;
+    getLinePeople()
+      .then((list) => {
+        if (!cancelled) setPeople(list);
+      })
+      .catch(() => {
+        if (!cancelled) setPeople([]);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [ownOnly]);
 
   const [debouncedQuery, setDebouncedQuery] = useState(query);
   const [rows, setRows] = useState<CrmLeadRow[]>([]);
@@ -181,6 +198,7 @@ const CrmLeads: React.FC = () => {
           limit: PAGE_SIZE,
           ...(phoneKey ? { phone: phoneKey } : {}),
           ...(nameQuery ? { q: nameQuery } : {}),
+          ...(person ? { ownerId: person } : {}),
           ...leadFilterParams(filter),
         });
         if (cancelled) return;
@@ -208,7 +226,7 @@ const CrmLeads: React.FC = () => {
     return () => {
       cancelled = true;
     };
-  }, [phoneKey, nameQuery, filter, page]);
+  }, [phoneKey, nameQuery, filter, page, person]);
 
   const patchParams = (edit: (next: URLSearchParams) => void) => {
     const nextParams = new URLSearchParams(searchParams);
@@ -228,6 +246,16 @@ const CrmLeads: React.FC = () => {
     patchParams((nextParams) => {
       if (next === 'all') nextParams.delete('f');
       else nextParams.set('f', next);
+      if (next === 'mine') nextParams.delete('o');
+      nextParams.delete('p');
+    });
+  };
+
+  const setPerson = (next: string) => {
+    patchParams((nextParams) => {
+      if (!next) nextParams.delete('o');
+      else nextParams.set('o', next);
+      if (nextParams.get('f') === 'mine') nextParams.delete('f');
       nextParams.delete('p');
     });
   };
@@ -299,6 +327,20 @@ const CrmLeads: React.FC = () => {
             </button>
           ))}
         </div>
+
+        {!ownOnly && people.length > 1 ? (
+          <label className="crm-leads-person">
+            <span className="crm-sr">Show one person's leads</span>
+            <select value={person} onChange={(e) => setPerson(e.target.value)} disabled={firstLoad}>
+              <option value="">Everyone I can see</option>
+              {people.map((p) => (
+                <option key={p._id} value={p._id}>
+                  {p.isMe ? `${p.name} (me)` : p.name}
+                </option>
+              ))}
+            </select>
+          </label>
+        ) : null}
 
         <label className="crm-leads-search">
           <span className="crm-sr">Search by phone or name</span>

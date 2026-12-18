@@ -252,6 +252,13 @@ export const getAssignableLeadOwners = async (scope: 'admin' | 'crm' = 'admin'):
   return response.data?.owners || [];
 };
 
+/** Day 37: people this viewer may filter the CRM lead list by (manager: their line). */
+export type LinePerson = { _id: string; name: string; isMe: boolean };
+export const getLinePeople = async (): Promise<LinePerson[]> => {
+  const response = await http.get('/leads/meta/line-people');
+  return response.data?.people || [];
+};
+
 export type CrmDeskPerson = {
   _id: string;
   name: string;
