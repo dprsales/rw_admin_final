@@ -224,6 +224,7 @@ export const SOURCE_LABEL: Record<string, string> = {
   content_library: 'Content Library',
   sale_form: 'Service form',
   service_brief: 'Website',
+  property_enquiry: 'Website form',
   'Google Sheet - realty': 'Meta sheet',
 };
 
