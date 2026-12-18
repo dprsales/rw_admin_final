@@ -252,6 +252,27 @@ export const getAssignableLeadOwners = async (scope: 'admin' | 'crm' = 'admin'):
   return response.data?.owners || [];
 };
 
+/** Dashboard numbers counted on the server over every lead the viewer can open. */
+export type DeskSummary = {
+  total: number;
+  overdue: number;
+  today: number;
+  hot: number;
+  visits: number;
+  booked: number;
+  stages: Record<string, number>;
+  temps: Record<string, number>;
+  projects: { projectId: string | null; name: string; open: number; hot: number; overdue: number }[];
+  /** New leads per India day, last 30 days, oldest first. */
+  daily?: { day: string; n: number }[];
+  /** Lead count per raw source; the admin turns these into labels. */
+  sources?: { crmSource: string | null; source: string | null; sourceLabel: string | null; n: number }[];
+};
+export const getDeskSummary = async (): Promise<DeskSummary> => {
+  const response = await http.get('/leads/meta/desk-summary');
+  return response.data as DeskSummary;
+};
+
 /** Day 37: people this viewer may filter the CRM lead list by (manager: their line). */
 export type LinePerson = { _id: string; name: string; isMe: boolean };
 export const getLinePeople = async (): Promise<LinePerson[]> => {

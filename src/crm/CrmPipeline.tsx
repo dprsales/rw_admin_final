@@ -1,6 +1,7 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import Cookies from 'js-cookie';
+import ChevronRightRoundedIcon from '@mui/icons-material/ChevronRightRounded';
 import {
   CRM_ROLE_LABELS,
   crmHomeRoute,
@@ -11,8 +12,7 @@ import {
 } from './crmRoles';
 import { STAGE_OPTIONS, STAGE_LABEL } from '../Pages/Leads/Leads';
 import type { CrmLeadRow } from './crmLeadRows';
-import { loadCrmDeskLeads } from './crmDeskLeads';
-import CrmEmpty from './CrmEmpty';
+import { loadCrmBucket } from './crmDeskLeads';
 
 function currentCrmRole(): CrmRole {
   if (isLeadershipUserType(Cookies.get('user_type'))) return 'crm_admin';
@@ -21,14 +21,27 @@ function currentCrmRole(): CrmRole {
   return stubCrmRoleFromUserType(Cookies.get('user_type'));
 }
 
+/** Cards shown per column; the count in the column head is always the server total. */
+const SHOW = 20;
+
+type Column = { key: string; label: string; total: number; rows: CrmLeadRow[] };
+
+const TEMP_LABEL: Record<string, string> = {
+  hot: 'Hot',
+  warm: 'Warm',
+  cold: 'Cold',
+  dead: 'Dead',
+};
+
 /**
- * Funnel board from the scoped lead list. A salesperson only sees their assigned book.
+ * Pipeline board. One request per stage, so every column count is the real total of leads
+ * this person can open at that stage (same rule as the lead list), not a slice of one page.
  */
 const CrmPipeline: React.FC = () => {
   const crmRole = currentCrmRole();
   const home = crmHomeRoute(crmRole);
   const homeLabel = home.includes('dashboard') ? 'Dashboard' : 'My Day';
-  const [rows, setRows] = useState<CrmLeadRow[]>([]);
+  const [columns, setColumns] = useState<Column[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -38,12 +51,22 @@ const CrmPipeline: React.FC = () => {
       setLoading(true);
       setError(null);
       try {
-        const data = await loadCrmDeskLeads(100);
-        if (!cancelled) setRows(data.rows);
+        const loaded = await Promise.all(
+          STAGE_OPTIONS.map(async (stage) => {
+            const bucket = await loadCrmBucket({ stage: stage.value }, SHOW);
+            return {
+              key: stage.value,
+              label: STAGE_LABEL[stage.value] || stage.label,
+              total: bucket.total,
+              rows: bucket.rows,
+            };
+          }),
+        );
+        if (!cancelled) setColumns(loaded);
       } catch {
         if (!cancelled) {
-          setRows([]);
-          setError('Could not load the funnel. Sign in again if this continues.');
+          setColumns([]);
+          setError('Could not load the pipeline. Check your connection, then refresh.');
         }
       } finally {
         if (!cancelled) setLoading(false);
@@ -55,15 +78,11 @@ const CrmPipeline: React.FC = () => {
     };
   }, []);
 
-  const columns = useMemo(() => {
-    return STAGE_OPTIONS.map((stage) => ({
-      key: stage.value,
-      label: STAGE_LABEL[stage.value] || stage.label,
-      rows: rows.filter((row) => row.stageKey === stage.value),
-    }));
-  }, [rows]);
-
-  const unset = rows.filter((row) => !row.stageKey);
+  const total = columns.reduce((sum, col) => sum + col.total, 0);
+  const skeletonCols = STAGE_OPTIONS.map((stage) => ({
+    key: stage.value,
+    label: STAGE_LABEL[stage.value] || stage.label,
+  }));
 
   return (
     <div className="crm-page crm-page--wide">
@@ -75,75 +94,95 @@ const CrmPipeline: React.FC = () => {
         <span className="crm-crumbs__current">Pipeline</span>
       </nav>
 
-      <div className="crm-hero">
-        <div>
+      <header className="crm-dsh__head">
+        <div className="crm-dsh__intro">
           <p className="crm-kicker">Pipeline · {CRM_ROLE_LABELS[crmRole]}</p>
-          <h1 className="crm-title">Funnel</h1>
+          <h1 className="crm-title">Pipeline</h1>
           <p className="crm-sub">
-            Same stages for everyone. This board is only the leads you are allowed to work.
+            {loading
+              ? 'Every lead you can open, by stage.'
+              : `${total.toLocaleString('en-IN')} leads with a stage set. Scroll sideways for later stages.`}
           </p>
         </div>
         <Link to="/crm/leads" className="crm-btn">
-          Open list
+          Open leads
         </Link>
-      </div>
+      </header>
 
       {error ? (
         <p className="crm-banner crm-banner--warn" role="alert">
           {error}
         </p>
-      ) : (
-        <p className="crm-banner" role="note">
-          {loading ? 'Loading funnel…' : `${rows.length} leads in your scope.`}
-        </p>
-      )}
+      ) : null}
 
-      {loading ? (
-        <CrmEmpty title="Loading funnel" hint="Fetching your assigned book." />
-      ) : (
-        <div className="crm-pipe" role="list">
-          {columns.map((col) => (
-            <section key={col.key} className="crm-pipe__col" role="listitem">
+      <div className="crm-pipe" role="list" aria-busy={loading}>
+        {(loading ? skeletonCols : columns).map((col) => {
+          const data = col as Column;
+          return (
+            <section
+              key={col.key}
+              className={`crm-pipe__col${!loading && data.total === 0 ? ' is-empty' : ''}`}
+              role="listitem"
+              aria-label={col.label}
+            >
               <header className="crm-pipe__head">
                 <h2>{col.label}</h2>
-                <span>{col.rows.length}</span>
+                {loading ? (
+                  <span className="crm-skel crm-pipe__count-skel" />
+                ) : (
+                  <span className="crm-pipe__count">{data.total.toLocaleString('en-IN')}</span>
+                )}
               </header>
-              {col.rows.length === 0 ? (
-                <p className="crm-pipe__empty">None</p>
+              {loading ? (
+                <div className="crm-pipe__list">
+                  <span className="crm-skel crm-pipe__card-skel" />
+                  <span className="crm-skel crm-pipe__card-skel" />
+                </div>
+              ) : data.rows.length === 0 ? (
+                <p className="crm-pipe__empty">No leads at this stage</p>
               ) : (
-                <ul className="crm-pipe__list">
-                  {col.rows.map((row) => (
-                    <li key={row.id}>
-                      <Link to={`/crm/leads/${row.id}`} className="crm-pipe__card">
-                        <strong>{row.name}</strong>
-                        <span>{row.project}</span>
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
+                <>
+                  <ul className="crm-pipe__list">
+                    {data.rows.map((row) => (
+                      <li key={row.id}>
+                        <Link to={`/crm/leads/${row.id}`} className="crm-pipe__card">
+                          <strong>{row.name}</strong>
+                          <span className="crm-pipe__meta">
+                            {row.owner || 'Unassigned'} · {row.project}
+                          </span>
+                          <span className="crm-pipe__foot">
+                            {row.temperature ? (
+                              <span
+                                className={`crm-pipe__temp crm-dsh-tone-text--${row.temperature}`}
+                              >
+                                {TEMP_LABEL[row.temperature] || row.temperature}
+                              </span>
+                            ) : null}
+                            <span
+                              className={row.followUpDue ? 'crm-pipe__due is-due' : 'crm-pipe__due'}
+                            >
+                              {row.followUpDue ? 'Overdue' : row.followUp}
+                            </span>
+                          </span>
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                  {data.total > data.rows.length ? (
+                    <Link
+                      to={`/crm/leads?s=${encodeURIComponent(col.key)}`}
+                      className="crm-pipe__more"
+                    >
+                      See all {data.total.toLocaleString('en-IN')}{' '}
+                      <ChevronRightRoundedIcon fontSize="inherit" />
+                    </Link>
+                  ) : null}
+                </>
               )}
             </section>
-          ))}
-          {unset.length > 0 ? (
-            <section className="crm-pipe__col" role="listitem">
-              <header className="crm-pipe__head">
-                <h2>Not set</h2>
-                <span>{unset.length}</span>
-              </header>
-              <ul className="crm-pipe__list">
-                {unset.map((row) => (
-                  <li key={row.id}>
-                    <Link to={`/crm/leads/${row.id}`} className="crm-pipe__card">
-                      <strong>{row.name}</strong>
-                      <span>{row.project}</span>
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          ) : null}
-        </div>
-      )}
+          );
+        })}
+      </div>
     </div>
   );
 };

@@ -8,6 +8,7 @@ import Autocomplete from '@mui/material/Autocomplete';
 import TextField from '@mui/material/TextField';
 import { ThemeProvider } from '@mui/material/styles';
 import { deskMui } from './crmMuiTheme';
+import CrmSelect from './CrmSelect';
 import {
   addLeadNote,
   assignLeadOwner,
@@ -195,22 +196,23 @@ export function RequirementConsentCard({ lead, readOnly = false }: { lead: LeadW
           </label>
         ))}
 
-        <label className="crm-form__field">
-          <span>Marketing consent</span>
-          <select
+        <div className="crm-form__field">
+          <span id={`consent-${lead._id}`}>Marketing consent</span>
+          <CrmSelect
+            labelledBy={`consent-${lead._id}`}
             value={form.consent}
-            onChange={(e) => {
+            disabled={readOnly}
+            onChange={(next) => {
               setSaved('');
-              setForm((f) => ({ ...f, consent: e.target.value as ConsentValue }));
+              setForm((f) => ({ ...f, consent: next as ConsentValue }));
             }}
-          >
-            <option value="unset" disabled={initial.consent !== 'unset'}>
-              Not asked
-            </option>
-            <option value="yes">Yes, agreed to marketing messages</option>
-            <option value="no">No marketing messages</option>
-          </select>
-        </label>
+            options={[
+              { value: 'unset', label: 'Not asked', disabled: initial.consent !== 'unset' },
+              { value: 'yes', label: 'Yes, agreed to marketing messages' },
+              { value: 'no', label: 'No marketing messages' },
+            ]}
+          />
+        </div>
 
         <label className={`crm-form__check${form.doNotCall ? ' is-on' : ''}`}>
           <input
@@ -249,7 +251,7 @@ export function RequirementConsentCard({ lead, readOnly = false }: { lead: LeadW
           disabled={!dirty || save.isPending}
           onClick={() => save.mutate()}
         >
-          {save.isPending ? 'Saving…' : 'Save'}
+          {save.isPending ? 'Saving…' : 'Save requirement'}
         </button>
         {saved ? (
           <span className={save.isError ? 'crm-form__error' : 'crm-form__ok'} role="status">
@@ -435,27 +437,30 @@ export function WorkingFieldsCard({ lead, readOnly = false }: { lead: LeadWorkFi
     <section className="crm-panel">
       <div className="crm-panel__head">Stage, project and follow-up</div>
       <fieldset className="crm-form" disabled={readOnly}>
-        <label className="crm-form__field">
-          <span>Stage</span>
-          <select value={form.stage} onChange={(e) => set({ stage: e.target.value })}>
-            {STAGE_OPTIONS.map((o) => (
-              <option key={o.value} value={o.value}>
-                {o.label}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="crm-form__field">
-          <span>Temperature</span>
-          <select value={form.temperature} onChange={(e) => set({ temperature: e.target.value })}>
-            {!initial.temperature ? <option value="">Not set</option> : null}
-            {TEMPERATURE_OPTIONS.map((o) => (
-              <option key={o.value} value={o.value}>
-                {o.label}
-              </option>
-            ))}
-          </select>
-        </label>
+        <div className="crm-form__field">
+          <span id={`stage-${lead._id}`}>Stage</span>
+          <CrmSelect
+            labelledBy={`stage-${lead._id}`}
+            value={form.stage}
+            disabled={readOnly}
+            onChange={(next) => set({ stage: next })}
+            placeholder="Choose a stage"
+            options={STAGE_OPTIONS.map((o) => ({ value: o.value, label: o.label }))}
+          />
+        </div>
+        <div className="crm-form__field">
+          <span id={`temp-${lead._id}`}>Temperature</span>
+          <CrmSelect
+            labelledBy={`temp-${lead._id}`}
+            value={form.temperature}
+            disabled={readOnly}
+            onChange={(next) => set({ temperature: next })}
+            options={[
+              ...(!initial.temperature ? [{ value: '', label: 'Not set' }] : []),
+              ...TEMPERATURE_OPTIONS.map((o) => ({ value: o.value, label: o.label })),
+            ]}
+          />
+        </div>
         <div className="crm-form__field">
           <span>Next follow-up</span>
           <DateField
@@ -467,17 +472,17 @@ export function WorkingFieldsCard({ lead, readOnly = false }: { lead: LeadWorkFi
           />
         </div>
         {form.stage === 'lost' ? (
-          <label className="crm-form__field">
-            <span>Lost reason</span>
-            <select value={form.lostReason} onChange={(e) => set({ lostReason: e.target.value })}>
-              <option value="">Choose a reason</option>
-              {LOST_REASON_OPTIONS.map((o) => (
-                <option key={o.value} value={o.value}>
-                  {o.label}
-                </option>
-              ))}
-            </select>
-          </label>
+          <div className="crm-form__field">
+            <span id={`lost-${lead._id}`}>Lost reason</span>
+            <CrmSelect
+              labelledBy={`lost-${lead._id}`}
+              value={form.lostReason}
+              disabled={readOnly}
+              onChange={(next) => set({ lostReason: next })}
+              placeholder="Choose a reason"
+              options={LOST_REASON_OPTIONS.map((o) => ({ value: o.value, label: o.label }))}
+            />
+          </div>
         ) : null}
         <div className="crm-form__field crm-form__field--wide">
           <span>Project</span>
@@ -516,7 +521,7 @@ export function WorkingFieldsCard({ lead, readOnly = false }: { lead: LeadWorkFi
           disabled={!dirty || blocked || save.isPending}
           onClick={() => save.mutate()}
         >
-          {save.isPending ? 'Saving…' : 'Save'}
+          {save.isPending ? 'Saving…' : 'Save stage and follow-up'}
         </button>
         {blocked ? <span className="crm-form__error">Pick a lost reason first.</span> : null}
         {saved ? (

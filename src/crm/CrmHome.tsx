@@ -6,22 +6,27 @@ import WhatsAppIcon from '@mui/icons-material/WhatsApp';
 import OpenInNewRoundedIcon from '@mui/icons-material/OpenInNewRounded';
 import {
   CRM_ROLE_LABELS,
-  crmHomeBlurb,
   isCrmLeadership,
   isCrmRole,
   stubCrmRoleFromUserType,
   type CrmRole,
   isLeadershipUserType,
 } from './crmRoles';
-import CrmEmpty from './CrmEmpty';
 import type { CrmLeadRow, CrmTemp } from './crmLeadRows';
-import {
-  bucketFresh,
-  bucketHot,
-  bucketOverdue,
-  bucketToday,
-  loadCrmDeskLeads,
-} from './crmDeskLeads';
+import { loadCrmBucket } from './crmDeskLeads';
+import type { GetLeadsParams } from '../api/services';
+
+type Bucket = { rows: CrmLeadRow[]; total: number };
+const EMPTY_BUCKET: Bucket = { rows: [], total: 0 };
+// My Day is always the person's own assigned leads (every seat). Team and desk views live on
+// Dashboard and Leads.
+const MINE: GetLeadsParams = { ownerId: 'me' };
+const BUCKETS: Record<'overdue' | 'today' | 'hot' | 'fresh', GetLeadsParams> = {
+  overdue: { ...MINE, followUp: 'overdue' },
+  today: { ...MINE, followUp: 'today' },
+  hot: { ...MINE, temperature: 'hot' },
+  fresh: { ...MINE, stage: 'new_lead,attempted_contact' },
+};
 
 function currentCrmRole(): CrmRole {
   if (isLeadershipUserType(Cookies.get('user_type'))) return 'crm_admin';
@@ -90,35 +95,41 @@ function DayRow({ row }: { row: CrmLeadRow }) {
 
 function DayPanel({
   title,
-  count,
-  rows,
+  bucket,
   tone,
   emptyHint,
+  seeAll,
+  loading,
 }: {
   title: string;
-  count: number;
-  rows: CrmLeadRow[];
+  bucket: Bucket;
   tone?: 'danger' | 'hot' | 'neutral';
   emptyHint: string;
+  seeAll: string;
+  loading: boolean;
 }) {
   return (
-    <section className={`crm-panel crm-panel--day${tone ? ` crm-panel--${tone}` : ''}`}>
-      <div className="crm-panel__head crm-panel__head--split">
-        <span>{title}</span>
-        <span className="crm-panel__count">{count}</span>
-      </div>
-      {rows.length === 0 ? (
-        <CrmEmpty
-          title={`No ${title.toLowerCase()} right now`}
-          hint={emptyHint}
-          actionTo="/crm/leads"
-          actionLabel="Open leads"
-        />
+    <section className={`crm-dsh-card crm-day-card${tone ? ` crm-day-card--${tone}` : ''}`}>
+      <header className="crm-dsh-card__head">
+        <div>
+          <h2>{title}</h2>
+        </div>
+        {loading ? null : <span className="crm-pipe__count">{bucket.total}</span>}
+      </header>
+      {loading ? (
+        <div className="crm-skel crm-dsh-card__skel crm-day-card__skel" aria-label="Loading" />
+      ) : bucket.rows.length === 0 ? (
+        <p className="crm-dsh-empty">{emptyHint}</p>
       ) : (
         <div className="crm-day-list">
-          {rows.map((row) => (
+          {bucket.rows.map((row) => (
             <DayRow key={row.id} row={row} />
           ))}
+          {bucket.total > bucket.rows.length ? (
+            <Link to={seeAll} className="crm-day-list__more">
+              See all {bucket.total}
+            </Link>
+          ) : null}
         </div>
       )}
     </section>
@@ -126,13 +137,18 @@ function DayPanel({
 }
 
 /**
- * My Day: overdue / today / hot / new from the same scoped GET /leads as the list.
- * Salesperson sees own book only. Manager sees their line. Admin sees org.
+ * My Day: overdue / today / hot / not contacted, always the person's own assigned leads.
+ * Each card's number is the server total; the card shows the first few with "See all".
  */
 const CrmHome: React.FC = () => {
   const crmRole = currentCrmRole();
   const name = (Cookies.get('user_name') || 'Team').trim();
-  const [rows, setRows] = useState<CrmLeadRow[]>([]);
+  const [buckets, setBuckets] = useState<Record<keyof typeof BUCKETS, Bucket>>({
+    overdue: EMPTY_BUCKET,
+    today: EMPTY_BUCKET,
+    hot: EMPTY_BUCKET,
+    fresh: EMPTY_BUCKET,
+  });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -142,13 +158,15 @@ const CrmHome: React.FC = () => {
       setLoading(true);
       setError(null);
       try {
-        const data = await loadCrmDeskLeads(100);
-        if (!cancelled) setRows(data.rows);
+        const [overdue, today, hot, fresh] = await Promise.all([
+          loadCrmBucket(BUCKETS.overdue),
+          loadCrmBucket(BUCKETS.today),
+          loadCrmBucket(BUCKETS.hot),
+          loadCrmBucket(BUCKETS.fresh),
+        ]);
+        if (!cancelled) setBuckets({ overdue, today, hot, fresh });
       } catch {
-        if (!cancelled) {
-          setRows([]);
-          setError('Could not load your desk. Sign in again if this continues.');
-        }
+        if (!cancelled) setError('Could not load your day. Sign in again if this continues.');
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -159,104 +177,115 @@ const CrmHome: React.FC = () => {
     };
   }, []);
 
-  const overdueRows = bucketOverdue(rows);
-  const todayRows = bucketToday(rows);
-  const hotRows = bucketHot(rows);
-  const freshRows = bucketFresh(rows);
+  const stat = (b: Bucket) =>
+    loading ? (
+      <span className="crm-skel crm-dsh-tile__skel" aria-label="Loading" />
+    ) : (
+      <span className="crm-dsh-tile__value">{b.total.toLocaleString('en-IN')}</span>
+    );
 
   return (
-    <div className="crm-page">
-      <nav className="crm-crumbs" aria-label="Breadcrumb">
-        <span>Sales CRM</span>
-        <span className="crm-crumbs__sep" aria-hidden="true">/</span>
-        <span className="crm-crumbs__current">My Day</span>
-      </nav>
-
-      <div className="crm-hero">
-        <div>
+    <div className="crm-page crm-dsh">
+      <header className="crm-dsh__head">
+        <div className="crm-dsh__intro">
           <p className="crm-kicker">My Day · {CRM_ROLE_LABELS[crmRole]}</p>
-          <h1 className="crm-title">Today's desk</h1>
+          <h1 className="crm-title">Today</h1>
           <p className="crm-sub">
-            Hi {name}. {crmHomeBlurb(crmRole)} Only your assigned leads
-            {crmRole === 'salesperson' ? ' and projects' : ' (and your line, if you manage one)'}.
+            Hi {name}. These are the leads assigned to you, most urgent first.
+            {isCrmLeadership(crmRole) ? ' Your team and the whole desk are on Dashboard.' : ''}
           </p>
         </div>
-        <div className="crm-hero__actions">
-          {isCrmLeadership(crmRole) && (
-            <Link to="/crm/dashboard" className="crm-btn">
+        <div className="crm-dsh__tools">
+          {isCrmLeadership(crmRole) ? (
+            <Link to="/crm/dashboard" className="crm-btn crm-btn--ghost">
               Dashboard
             </Link>
-          )}
-          <Link to="/crm/leads" className={isCrmLeadership(crmRole) ? 'crm-btn crm-btn--ghost' : 'crm-btn'}>
+          ) : null}
+          <Link to="/crm/leads" className="crm-btn">
             Open leads
           </Link>
-          <Link to="/crm/pipeline" className="crm-btn crm-btn--soft">
-            Pipeline
-          </Link>
         </div>
-      </div>
+      </header>
 
       {error ? (
         <p className="crm-banner crm-banner--warn" role="alert">
           {error}
         </p>
-      ) : (
-        <p className="crm-banner" role="note">
-          {loading
-            ? 'Loading your desk…'
-            : 'These cards are your book only. Not the company list.'}
-        </p>
-      )}
+      ) : null}
 
-      <div className="crm-stats">
-        <div className="crm-stat crm-stat--danger">
-          <span>Overdue</span>
-          <strong>{loading ? '-' : overdueRows.length}</strong>
-          <em>Missed follow-ups</em>
-        </div>
-        <div className="crm-stat">
-          <span>Due today</span>
-          <strong>{loading ? '-' : todayRows.length}</strong>
-          <em>Next actions for today</em>
-        </div>
-        <div className="crm-stat crm-stat--hot">
-          <span>Hot</span>
-          <strong>{loading ? '-' : hotRows.length}</strong>
-          <em>Need a move</em>
-        </div>
-        <div className="crm-stat">
-          <span>New / unworked</span>
-          <strong>{loading ? '-' : freshRows.length}</strong>
-          <em>New Lead and Attempted</em>
-        </div>
-      </div>
+      <section className="crm-dsh__tiles crm-dsh__tiles--4" aria-label="Your numbers today">
+        {[
+          {
+            key: 'overdue',
+            label: 'Overdue',
+            hint: 'Date passed',
+            to: '/crm/leads?f=overdue&o=me',
+            tone: ' crm-dsh-tile--alert',
+            b: buckets.overdue,
+          },
+          {
+            key: 'today',
+            label: 'Due today',
+            hint: 'Set for today',
+            to: '/crm/leads?f=today&o=me',
+            tone: '',
+            b: buckets.today,
+          },
+          {
+            key: 'hot',
+            label: 'Hot',
+            hint: 'Ready to move',
+            to: '/crm/leads?f=hot&o=me',
+            tone: '',
+            b: buckets.hot,
+          },
+          {
+            key: 'fresh',
+            label: 'Not contacted',
+            hint: 'Not reached yet',
+            to: '/crm/leads?f=fresh&o=me',
+            tone: '',
+            b: buckets.fresh,
+          },
+        ].map((tile) => (
+          <Link key={tile.key} to={tile.to} className={`crm-dsh-tile${tile.tone}`}>
+            <span className="crm-dsh-tile__label">{tile.label}</span>
+            {stat(tile.b)}
+            <span className="crm-dsh-tile__hint">{tile.hint}</span>
+          </Link>
+        ))}
+      </section>
 
-      <div className="crm-day-grid">
+      <div className="crm-dsh__grid crm-day-cards">
         <DayPanel
           title="Overdue follow-ups"
-          count={overdueRows.length}
-          rows={overdueRows}
+          bucket={buckets.overdue}
+          loading={loading}
+          seeAll="/crm/leads?f=overdue&o=me"
           tone="danger"
-          emptyHint="Nothing overdue in your book. When a follow-up is missed, it lands here."
+          emptyHint="Nothing overdue. A lead lands here when its follow-up date passes."
         />
         <DayPanel
           title="Due today"
-          count={todayRows.length}
-          rows={todayRows}
-          emptyHint="No next actions timed for today. Open leads to set a follow-up."
+          bucket={buckets.today}
+          loading={loading}
+          seeAll="/crm/leads?f=today&o=me"
+          emptyHint="No follow-ups set for today."
         />
         <DayPanel
           title="Hot leads"
-          count={hotRows.length}
-          rows={hotRows}
+          bucket={buckets.hot}
+          loading={loading}
+          seeAll="/crm/leads?f=hot&o=me"
           tone="hot"
-          emptyHint="No hot leads in your book. Warm or cold still sit under Open leads."
+          emptyHint="No hot leads assigned to you right now."
         />
         <DayPanel
-          title="New / not contacted"
-          count={freshRows.length}
-          rows={freshRows}
-          emptyHint="No fresh unworked leads in your book."
+          title="Not contacted"
+          bucket={buckets.fresh}
+          loading={loading}
+          seeAll="/crm/leads?f=fresh&o=me"
+          emptyHint="No new leads waiting for a first call."
         />
       </div>
     </div>

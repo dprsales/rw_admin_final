@@ -140,6 +140,8 @@ function Crumbs({ home, homeLabel, current }: { home: string; homeLabel: string;
  * timeline, notes with @mentions and files, and editing stage, temperature and follow-up.
  * Outcome save wires on Day 39.
  */
+const CALL_OUTCOME_LIVE = false;
+
 const CrmLeadDetail: React.FC = () => {
   const { leadId = '' } = useParams<{ leadId: string }>();
   const crmRole = currentCrmRole();
@@ -263,9 +265,7 @@ const CrmLeadDetail: React.FC = () => {
   const canSave = crmCanWrite('leads');
 
   return (
-    <div className="crm-page crm-page--wide">
-      <Crumbs home={home} homeLabel={homeLabel} current={row.name} />
-
+    <div className="crm-page crm-page--wide crm-lead-v2">
       <div className="crm-hero crm-lead-hero">
         <div className="crm-lead-hero__main">
           <Link to="/crm/leads" className="crm-lead-back">
@@ -306,6 +306,9 @@ const CrmLeadDetail: React.FC = () => {
               Age · {ageLabel(row.ageDays)}
             </span>
           </div>
+          {hasPhone && !doNotCall ? (
+            <p className="crm-lead-tip">After a call, update the stage and follow-up, then add a note.</p>
+          ) : null}
         </div>
 
         <div className="crm-hero__actions crm-lead-actions">
@@ -340,15 +343,16 @@ const CrmLeadDetail: React.FC = () => {
           Do not call is on for this lead{api.ndncNote ? `: ${api.ndncNote}` : ''}. Call and WhatsApp are
           blocked. Remove the flag in Requirement and consent only if the person agreed again.
         </p>
-      ) : (
-        <p className="crm-banner" role="note">
-          Call uses your phone dialer, no Outpero on this desk. Saving the call outcome comes on a later
-          sitting; for now add a note or move the stage after the call.
-        </p>
-      )}
+      ) : null}
 
       <div className="crm-lead-grid">
         <div className="crm-lead-col">
+          <WorkingFieldsCard lead={api} readOnly={!canSave} />
+
+          <AssignOwnerCard leadId={api._id} ownerName={ownerLabel} readOnly={!canSave} />
+
+          <RequirementConsentCard lead={api} readOnly={!canSave} />
+
           <section className="crm-panel">
             <div className="crm-panel__head">Visitor message</div>
             <p className="crm-lead-copy">{message || 'No message on this lead.'}</p>
@@ -369,15 +373,11 @@ const CrmLeadDetail: React.FC = () => {
               <p className="crm-lead-copy">No form answers on this lead.</p>
             )}
           </section>
-
-          <WorkingFieldsCard lead={api} readOnly={!canSave} />
-
-          <AssignOwnerCard leadId={api._id} ownerName={ownerLabel} readOnly={!canSave} />
-
-          <RequirementConsentCard lead={api} readOnly={!canSave} />
         </div>
 
         <div className="crm-lead-col">
+          {/* Call outcome saves from Day 39; hidden until then so nobody taps buttons that do nothing. */}
+          {CALL_OUTCOME_LIVE ? (
           <section className="crm-panel">
             <div className="crm-panel__head">Call outcome</div>
             <p className="crm-lead-copy">
@@ -411,6 +411,7 @@ const CrmLeadDetail: React.FC = () => {
               </p>
             ) : null}
           </section>
+          ) : null}
 
           <LeadTimelinePanel leadId={api._id} readOnly={!canSave} />
         </div>

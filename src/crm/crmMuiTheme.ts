@@ -12,6 +12,10 @@ export const deskMui = createTheme({
   shape: { borderRadius: 6 },
   typography: { fontFamily: 'inherit', fontSize: 13 },
   components: {
+    MuiInputBase: {
+      // Field wrappers style their label in capitals; inputs must not inherit that.
+      styleOverrides: { root: { textTransform: 'none', letterSpacing: 'normal', fontWeight: 400 } },
+    },
     MuiOutlinedInput: {
       styleOverrides: {
         root: {
@@ -33,6 +37,37 @@ export const deskMui = createTheme({
           borderRadius: 6,
         },
         deleteIcon: { color: '#8B939F', fontSize: 16 },
+      },
+    },
+    MuiSelect: {
+      styleOverrides: {
+        select: { padding: '8px 12px', fontSize: 13, minHeight: 'auto' },
+        icon: { color: '#8B939F', right: 8 },
+      },
+    },
+    MuiMenu: {
+      styleOverrides: {
+        paper: {
+          marginTop: 4,
+          background: '#14181F',
+          backgroundImage: 'none',
+          border: '1px solid #343B46',
+          boxShadow: '0 12px 32px rgba(0, 0, 0, 0.45)',
+        },
+        list: { padding: 4 },
+      },
+    },
+    MuiMenuItem: {
+      styleOverrides: {
+        root: {
+          fontSize: 13,
+          minHeight: 36,
+          borderRadius: 4,
+          '&:hover': { background: '#1A1F27' },
+          '&.Mui-selected': { background: 'rgba(197, 164, 109, 0.14)', color: '#D8B982', fontWeight: 600 },
+          '&.Mui-selected:hover': { background: 'rgba(197, 164, 109, 0.2)' },
+          '&.Mui-focusVisible': { background: '#1A1F27' },
+        },
       },
     },
     MuiAutocomplete: {

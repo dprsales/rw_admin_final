@@ -8,13 +8,13 @@ import WhatsAppIcon from '@mui/icons-material/WhatsApp';
 import { getLeads, getLinePeople, type GetLeadsParams, type LinePerson } from '../api/services';
 import {
   CRM_ROLE_LABELS,
-  crmHomeRoute,
   isCrmRole,
   stubCrmRoleFromUserType,
   type CrmRole,
   isLeadershipUserType,
 } from './crmRoles';
 import CrmEmpty from './CrmEmpty';
+import CrmSelect from './CrmSelect';
 import AddLeadDialog from '../Pages/Leads/AddLeadDialog';
 import { crmCanWrite } from './crmAccess';
 import {
@@ -22,16 +22,20 @@ import {
   mapApiLeadToCrmRow,
   type CrmLeadRow,
   type CrmTemp,
+  NO_PROJECT,
 } from './crmLeadRows';
 import { isPhoneQuery, phoneNeedle } from './crmLeadSearch';
+import { STAGE_LABEL } from '../Pages/Leads/Leads';
 
-type FilterKey = 'all' | 'mine' | 'today' | 'overdue' | 'hot' | 'warm' | 'cold' | 'dead' | 'none';
+type FilterKey =
+  'all' | 'mine' | 'today' | 'overdue' | 'fresh' | 'hot' | 'warm' | 'cold' | 'dead' | 'none';
 
 const FILTERS: { key: FilterKey; label: string }[] = [
   { key: 'all', label: 'All' },
   { key: 'mine', label: 'My leads' },
   { key: 'today', label: 'Today' },
   { key: 'overdue', label: 'Overdue' },
+  { key: 'fresh', label: 'Not contacted' },
   { key: 'hot', label: 'Hot' },
   { key: 'warm', label: 'Warm' },
   { key: 'cold', label: 'Cold' },
@@ -55,6 +59,8 @@ function leadFilterParams(filter: FilterKey): GetLeadsParams {
       return { followUp: 'today' };
     case 'overdue':
       return { followUp: 'overdue' };
+    case 'fresh':
+      return { stage: 'new_lead,attempted_contact' };
     case 'none':
       return { followUp: 'none' };
     case 'hot':
@@ -101,11 +107,7 @@ function TempPill({ temperature, label }: { temperature: CrmTemp | null; label: 
 
 function FollowUpCell({ row }: { row: CrmLeadRow }) {
   const unset = row.followUp === 'Not set';
-  const className = [
-    'crm-leads__due',
-    row.followUpDue ? 'is-due' : '',
-    unset ? 'is-unset' : '',
-  ]
+  const className = ['crm-leads__due', row.followUpDue ? 'is-due' : '', unset ? 'is-unset' : '']
     .filter(Boolean)
     .join(' ');
 
@@ -126,7 +128,10 @@ function FollowUpCell({ row }: { row: CrmLeadRow }) {
 function AgeCell({ row }: { row: CrmLeadRow }) {
   const created = formatCreatedAt(row.createdAt);
   return (
-    <span className="crm-leads__age" title={created ? `Created ${created}` : 'Created date unknown'}>
+    <span
+      className="crm-leads__age"
+      title={created ? `Created ${created}` : 'Created date unknown'}
+    >
       {ageLabel(row.ageDays)}
     </span>
   );
@@ -141,8 +146,6 @@ function AgeCell({ row }: { row: CrmLeadRow }) {
  */
 const CrmLeads: React.FC = () => {
   const crmRole = currentCrmRole();
-  const home = crmHomeRoute(crmRole);
-  const homeLabel = home.includes('dashboard') ? 'Dashboard' : 'My Day';
   const ownOnly = crmRole === 'salesperson';
   // Day 34: walk-in, call-in or referral by hand, with source, partner and project.
   const navigate = useNavigate();
@@ -152,6 +155,9 @@ const CrmLeads: React.FC = () => {
   const query = searchParams.get('q') || '';
   const filter = parseFilter(searchParams.get('f'));
   const page = Math.max(1, Number(searchParams.get('p')) || 1);
+  // One stage, from a Pipeline column's "See all".
+  const stageKey = (searchParams.get('s') || '').trim();
+  const stageName = stageKey ? STAGE_LABEL[stageKey] || '' : '';
   // Day 37: manager / team lead / CRM Admin can narrow the list to one person on their line.
   const person = ownOnly ? '' : searchParams.get('o') || '';
   const [people, setPeople] = useState<LinePerson[]>([]);
@@ -200,6 +206,7 @@ const CrmLeads: React.FC = () => {
           ...(nameQuery ? { q: nameQuery } : {}),
           ...(person ? { ownerId: person } : {}),
           ...leadFilterParams(filter),
+          ...(stageName ? { stage: stageKey } : {}),
         });
         if (cancelled) return;
         const leads = Array.isArray(data?.leads) ? data.leads : [];
@@ -226,7 +233,7 @@ const CrmLeads: React.FC = () => {
     return () => {
       cancelled = true;
     };
-  }, [phoneKey, nameQuery, filter, page, person]);
+  }, [phoneKey, nameQuery, filter, page, person, stageName, stageKey]);
 
   const patchParams = (edit: (next: URLSearchParams) => void) => {
     const nextParams = new URLSearchParams(searchParams);
@@ -272,46 +279,34 @@ const CrmLeads: React.FC = () => {
   const firstLoad = loading && rows.length === 0;
 
   return (
-    <div className="crm-page crm-page--wide">
-      <nav className="crm-crumbs" aria-label="Breadcrumb">
-        <Link to={home}>{homeLabel}</Link>
-        <span className="crm-crumbs__sep" aria-hidden="true">
-          /
-        </span>
-        <span className="crm-crumbs__current">Leads</span>
-      </nav>
-
-      <div className="crm-hero">
-        <div>
+    <div className="crm-page crm-page--wide crm-dsh crm-list-v2">
+      <header className="crm-dsh__head">
+        <div className="crm-dsh__intro">
           <p className="crm-kicker">Leads · {CRM_ROLE_LABELS[crmRole]}</p>
-          <h1 className="crm-title">Lead list</h1>
+          <h1 className="crm-title">Leads</h1>
           <p className="crm-sub">
             {ownOnly
-              ? 'Your leads. Tap a chip to load that set. Type a number to find one by phone.'
-              : 'Desk-scoped leads. Tap a chip to load that set. Type a number to find one by phone.'}
+              ? 'Your leads. Tap a chip to narrow the list, or type a phone number or name to find one.'
+              : 'Every lead you can open. Tap a chip or pick a person to narrow it, or search by phone or name.'}
           </p>
         </div>
-        <div className="crm-hero__actions">
+        <div className="crm-dsh__tools">
+          <Link to="/crm" className="crm-btn crm-btn--ghost">
+            My Day
+          </Link>
           {canAddLead ? (
             <button type="button" className="crm-btn" onClick={() => setAddOpen(true)}>
               Add lead
             </button>
           ) : null}
-          <Link to="/crm" className="crm-btn crm-btn--ghost">
-            My Day
-          </Link>
         </div>
-      </div>
+      </header>
 
       {error ? (
         <p className="crm-banner crm-banner--warn" role="alert">
           {error}
         </p>
-      ) : (
-        <p className="crm-banner" role="note">
-          Chips, search, and next page load from the server. The browser never holds every lead.
-        </p>
-      )}
+      ) : null}
 
       <div className="crm-leads-toolbar">
         <div className="crm-seg" role="group" aria-label="Filter leads">
@@ -328,23 +323,29 @@ const CrmLeads: React.FC = () => {
           ))}
         </div>
 
-        {!ownOnly && people.length > 1 ? (
-          <label className="crm-leads-person">
-            <span className="crm-sr">Show one person's leads</span>
-            <select value={person} onChange={(e) => setPerson(e.target.value)} disabled={firstLoad}>
-              <option value="">Everyone I can see</option>
-              {people.map((p) => (
-                <option key={p._id} value={p._id}>
-                  {p.isMe ? `${p.name} (me)` : p.name}
-                </option>
-              ))}
-            </select>
-          </label>
+        {!ownOnly && (people.length > 1 || person) ? (
+          <div className="crm-leads-person">
+            <CrmSelect
+              ariaLabel="Show one person's leads"
+              value={person}
+              disabled={firstLoad}
+              onChange={setPerson}
+              options={[
+                { value: '', label: 'Everyone I can see' },
+                { value: 'me', label: 'Only my leads' },
+                ...people.map((p) => ({ value: p._id, label: p.isMe ? `${p.name} (me)` : p.name })),
+              ]}
+            />
+          </div>
         ) : null}
 
         <label className="crm-leads-search">
           <span className="crm-sr">Search by phone or name</span>
-          <SearchRoundedIcon className="crm-leads-search__ico" fontSize="small" aria-hidden="true" />
+          <SearchRoundedIcon
+            className="crm-leads-search__ico"
+            fontSize="small"
+            aria-hidden="true"
+          />
           <input
             type="search"
             value={query}
@@ -365,11 +366,28 @@ const CrmLeads: React.FC = () => {
             <>
               Showing <strong>{rangeFrom}</strong>–<strong>{rangeTo}</strong> of{' '}
               <strong>{totalCount}</strong>
-              {filter !== 'all' ? ` · ${FILTERS.find((item) => item.key === filter)?.label || filter}` : ''}
+              {filter !== 'all'
+                ? ` · ${FILTERS.find((item) => item.key === filter)?.label || filter}`
+                : ''}
               {ownOnly ? ' · own only' : ''}
             </>
           )}
         </span>
+        {stageName ? (
+          <button
+            type="button"
+            className="crm-leads-stage-chip"
+            onClick={() => {
+              const next = new URLSearchParams(searchParams);
+              next.delete('s');
+              next.delete('p');
+              setSearchParams(next);
+            }}
+            aria-label={`Remove stage filter ${stageName}`}
+          >
+            Stage: {stageName} <span aria-hidden="true">✕</span>
+          </button>
+        ) : null}
       </div>
 
       <div className="crm-panel crm-leads-panel">
@@ -378,22 +396,20 @@ const CrmLeads: React.FC = () => {
             <thead>
               <tr>
                 <th scope="col">Name</th>
+                <th scope="col">Owner</th>
                 <th scope="col">Project</th>
                 <th scope="col">Temp</th>
                 <th scope="col">Stage</th>
                 <th scope="col">Source</th>
                 <th scope="col">Next follow-up</th>
                 <th scope="col">Age</th>
-                <th scope="col">
-                  <span className="crm-sr">Open</span>
-                </th>
               </tr>
             </thead>
             <tbody>
               {firstLoad ? (
                 <tr>
                   <td colSpan={8} className="crm-leads-empty">
-                    <CrmEmpty title="Loading leads" hint="Fetching your desk list from the API." />
+                    <CrmEmpty title="Loading leads" hint="One moment." />
                   </td>
                 </tr>
               ) : rows.length === 0 ? (
@@ -423,15 +439,29 @@ const CrmLeads: React.FC = () => {
                 </tr>
               ) : (
                 rows.map((row) => (
-                  <tr key={row.id}>
+                  <tr
+                    key={row.id}
+                    className="crm-leads__row"
+                    onClick={(e) => {
+                      if ((e.target as HTMLElement).closest('a,button')) return;
+                      navigate(`/crm/leads/${row.id}`);
+                    }}
+                  >
                     <td>
                       <div className="crm-leads__who">
-                        <span className="crm-leads__name">{row.name}</span>
+                        <Link to={`/crm/leads/${row.id}`} className="crm-leads__name">
+                          {row.name}
+                        </Link>
                         <span className="crm-leads__phone">{row.phone || 'No phone'}</span>
                       </div>
                     </td>
                     <td>
-                      <span className={row.project === 'Unassigned' ? 'crm-leads__muted' : undefined}>
+                      <span className={row.owner ? undefined : 'crm-leads__muted'}>
+                        {row.owner || 'Unassigned'}
+                      </span>
+                    </td>
+                    <td>
+                      <span className={row.project === NO_PROJECT ? 'crm-leads__muted' : undefined}>
                         {row.project}
                       </span>
                     </td>
@@ -457,12 +487,6 @@ const CrmLeads: React.FC = () => {
                     <td>
                       <AgeCell row={row} />
                     </td>
-                    <td>
-                      <Link to={`/crm/leads/${row.id}`} className="crm-btn crm-btn--soft crm-btn--open">
-                        <OpenInNewRoundedIcon fontSize="small" aria-hidden="true" />
-                        Open
-                      </Link>
-                    </td>
                   </tr>
                 ))
               )}
@@ -473,7 +497,7 @@ const CrmLeads: React.FC = () => {
         <ul className="crm-leads-cards" aria-label="Leads on phone">
           {firstLoad ? (
             <li className="crm-leads-empty">
-              <CrmEmpty title="Loading leads" hint="Fetching your desk list from the API." />
+              <CrmEmpty title="Loading leads" hint="One moment." />
             </li>
           ) : rows.length === 0 ? (
             <li className="crm-leads-empty">
@@ -509,6 +533,8 @@ const CrmLeads: React.FC = () => {
                   <TempPill temperature={row.temperature} label={row.temperatureLabel} />
                 </div>
                 <p className="crm-leads-card__meta">
+                  {row.owner || 'Unassigned'}
+                  <span aria-hidden="true"> · </span>
                   {row.project}
                   <span aria-hidden="true"> · </span>
                   {row.stage}

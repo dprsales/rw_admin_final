@@ -342,7 +342,7 @@ const CrmSettings: React.FC = () => {
       </div>
 
       <p className="crm-admin-foot">
-        Project ticks and reports-to save on the account. The lead API enforces them.
+        Seat, manager and projects save on the person and apply on every CRM screen.
       </p>
     </div>
   );

@@ -4,6 +4,7 @@ import Chip from '@mui/material/Chip';
 import TextField from '@mui/material/TextField';
 import { ThemeProvider } from '@mui/material/styles';
 import { deskMui } from './crmMuiTheme';
+import CrmSelect from './CrmSelect';
 import {
   CRM_ROLE_LABELS,
   CRM_ROLES,
@@ -60,40 +61,33 @@ function DeskEditor({
         <p>{person.email}</p>
       </header>
 
-      <label className="crm-access__field" htmlFor={`seat-${person._id}`}>
-        Seat
-        <select
-          id={`seat-${person._id}`}
-          className="crm-pref__control"
+      <div className="crm-access__field">
+        <span id={`seat-${person._id}`}>Seat</span>
+        <CrmSelect
+          labelledBy={`seat-${person._id}`}
           value={role}
           disabled={busy}
-          onChange={(e) => setRole(e.target.value)}
-        >
-          {CRM_ROLES.map((item) => (
-            <option key={item} value={item}>
-              {CRM_ROLE_LABELS[item]}
-            </option>
-          ))}
-        </select>
-      </label>
+          onChange={setRole}
+          options={CRM_ROLES.map((item) => ({ value: item, label: CRM_ROLE_LABELS[item] }))}
+        />
+      </div>
 
-      <label className="crm-access__field" htmlFor={`boss-${person._id}`}>
-        Reports to
-        <select
-          id={`boss-${person._id}`}
-          className="crm-pref__control"
+      <div className="crm-access__field">
+        <span id={`boss-${person._id}`}>Reports to</span>
+        <CrmSelect
+          labelledBy={`boss-${person._id}`}
           value={boss}
           disabled={busy}
-          onChange={(e) => setBoss(e.target.value)}
-        >
-          <option value="">None</option>
-          {reports.map((row) => (
-            <option key={row._id} value={row._id}>
-              {row.name || row.email} ({seatLabel(row.crmRole)})
-            </option>
-          ))}
-        </select>
-      </label>
+          onChange={setBoss}
+          options={[
+            { value: '', label: 'None' },
+            ...reports.map((row) => ({
+              value: row._id,
+              label: `${row.name || row.email} (${seatLabel(row.crmRole)})`,
+            })),
+          ]}
+        />
+      </div>
 
       <div className="crm-access__field">
         <span id={`projects-label-${person._id}`}>Projects they may work</span>

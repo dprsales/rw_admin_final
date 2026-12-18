@@ -3,6 +3,8 @@ import { Link, Outlet, useLocation, useNavigate, useSearchParams } from 'react-r
 import Cookies from 'js-cookie';
 import MenuRoundedIcon from '@mui/icons-material/MenuRounded';
 import CloseRoundedIcon from '@mui/icons-material/CloseRounded';
+import KeyboardDoubleArrowLeftRoundedIcon from '@mui/icons-material/KeyboardDoubleArrowLeftRounded';
+import KeyboardDoubleArrowRightRoundedIcon from '@mui/icons-material/KeyboardDoubleArrowRightRounded';
 import SpaceDashboardRoundedIcon from '@mui/icons-material/SpaceDashboardRounded';
 import TodayRoundedIcon from '@mui/icons-material/TodayRounded';
 import PeopleAltRoundedIcon from '@mui/icons-material/PeopleAltRounded';
@@ -103,6 +105,8 @@ const CrmShell: React.FC = () => {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const [navOpen, setNavOpen] = useState(false);
+  // Tablet (768 to 1279 px): the sidebar is an icon rail; this opens it full width over the page.
+  const [railOpen, setRailOpen] = useState(false);
   const [headerQuery, setHeaderQuery] = useState(() => searchParams.get('q') || '');
   const name = (Cookies.get('user_name') || Cookies.get('user_type') || 'Team').trim();
   const crmRole = currentCrmRole();
@@ -116,6 +120,7 @@ const CrmShell: React.FC = () => {
 
   useEffect(() => {
     setNavOpen(false);
+    setRailOpen(false);
   }, [location.pathname]);
 
   useEffect(() => {
@@ -177,6 +182,7 @@ const CrmShell: React.FC = () => {
           to={item.to}
           className={`crm-nav__link${active ? ' is-on' : ''}`}
           aria-current={active ? 'page' : undefined}
+          title={mode === 'side' ? item.label : undefined}
         >
           {mode === 'dock' ? (
             <>
@@ -201,7 +207,7 @@ const CrmShell: React.FC = () => {
     });
 
   return (
-    <div className={`crm-root${navOpen ? ' is-nav-open' : ''}`}>
+    <div className={`crm-root${navOpen ? ' is-nav-open' : ''}${railOpen ? ' is-rail-open' : ''}`}>
       <header className="crm-top">
         <button
           type="button"
@@ -271,9 +277,29 @@ const CrmShell: React.FC = () => {
         onClick={() => setNavOpen(false)}
         aria-hidden="true"
       />
+      <div
+        className="crm-rail-scrim"
+        hidden={!railOpen}
+        onClick={() => setRailOpen(false)}
+        aria-hidden="true"
+      />
 
       <div className="crm-body">
         <nav id="crm-side-nav" className="crm-nav" aria-label="CRM">
+          <button
+            type="button"
+            className="crm-nav__rail-toggle"
+            onClick={() => setRailOpen((open) => !open)}
+            aria-expanded={railOpen}
+            aria-label={railOpen ? 'Collapse menu' : 'Expand menu'}
+            title={railOpen ? 'Collapse menu' : 'Expand menu'}
+          >
+            {railOpen ? (
+              <KeyboardDoubleArrowLeftRoundedIcon fontSize="small" />
+            ) : (
+              <KeyboardDoubleArrowRightRoundedIcon fontSize="small" />
+            )}
+          </button>
           <p className="crm-nav__label">Workspace</p>
           {renderNavLinks('side')}
           <p className="crm-nav__foot">Sales desk only · no HR or payments</p>

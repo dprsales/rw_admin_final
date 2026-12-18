@@ -12,6 +12,8 @@ export type CrmLeadRow = {
   name: string;
   phone: string;
   project: string;
+  /** Who works the lead; null when nobody does yet. */
+  owner: string | null;
   /** Null when API has no temperature yet. */
   temperature: CrmTemp | null;
   temperatureLabel: string;
@@ -25,7 +27,11 @@ export type CrmLeadRow = {
   createdAt: string | null;
 };
 
+/** Shown when a lead has no project yet ("Unassigned" is kept for no owner). */
+export const NO_PROJECT = 'No project';
+
 type ApiLead = {
+  ownerName?: string | null;
   _id?: string;
   id?: string;
   name?: string;
@@ -48,6 +54,13 @@ function asTemp(value?: string): CrmTemp | null {
 
 function startOfLocalDay(d: Date) {
   return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+}
+
+/** Same source label the lead list shows, for counts that arrive as raw fields. */
+export function leadSourceLabel(x: { crmSource?: string | null; source?: string | null; sourceLabel?: string | null }): string {
+  const custom = String(x.sourceLabel || '').trim();
+  if (custom) return custom;
+  return labelSource(x.crmSource || undefined, x.source || undefined);
 }
 
 function labelSource(crmSource?: string, websiteSource?: string): string {
@@ -133,7 +146,8 @@ export function mapApiLeadToCrmRow(lead: ApiLead): CrmLeadRow | null {
     id,
     name: String(lead.name || 'Unknown').trim() || 'Unknown',
     phone: String(lead.phoneNumber || '').trim(),
-    project: String(lead.projectName || 'Unassigned').trim() || 'Unassigned',
+    project: String(lead.projectName || '').trim() || NO_PROJECT,
+    owner: lead.ownerName ? String(lead.ownerName) : null,
     temperature: temp,
     temperatureLabel: temp ? TEMPERATURE_LABEL[temp] || temp : 'Not set',
     stage: stage.label,
