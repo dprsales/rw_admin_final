@@ -110,6 +110,8 @@ type LeadNoteActivity = {
   createdBy?: { name?: string; email?: string } | string | null;
   desk?: string;
   deskTab?: string;
+  /** Day 38: false when this viewer did not write the note (admin can change any). */
+  canEdit?: boolean;
 };
 
 function currentUserLabel(): string {
@@ -1389,7 +1391,7 @@ const LeadModal: React.FC<LeadModalProps> = ({
                                 {when.date}
                                 {when.time ? ` · ${when.time}` : ''}
                               </Typography>
-                              {canWrite && canManage && !isEditing && (
+                              {canWrite && canManage && item.canEdit !== false && !isEditing && (
                                 <Box sx={{ ml: 'auto', display: 'flex', gap: 0.25 }}>
                                   <IconButton
                                     size="small"
