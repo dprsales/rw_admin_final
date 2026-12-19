@@ -17,6 +17,8 @@ import {
   getLeadActivities,
   getLeadFiles,
   getMentionablePeople,
+  logLeadCall,
+  type LogCallBody,
   updateLead,
   uploadLeadFile,
   type LeadFileRow,
@@ -69,6 +71,8 @@ type Activity = {
   note?: string;
   fromStage?: string;
   toStage?: string;
+  /** Day 39: type=call */
+  callOutcome?: string;
   authorName?: string;
   authorEmail?: string;
   mentionNames?: string[];
@@ -98,6 +102,134 @@ function whenLabel(value?: string): string {
 }
 
 /** ISO from the API to the value a datetime-local input wants (local time). */
+/** Day 39: call outcomes, in the order a salesperson thinks of them. */
+export const CALL_OUTCOMES: { value: LogCallBody['outcome']; label: string }[] = [
+  { value: 'connected', label: 'Connected' },
+  { value: 'no_answer', label: 'No answer' },
+  { value: 'busy', label: 'Busy' },
+  { value: 'call_back', label: 'Call back later' },
+  { value: 'wrong_number', label: 'Wrong number' },
+  { value: 'not_interested', label: 'Not interested' },
+];
+const CALL_OUTCOME_LABEL: Record<string, string> = Object.fromEntries(
+  CALL_OUTCOMES.map((o) => [o.value, o.label]),
+);
+
+/**
+ * Day 39: after a call, one save: what happened, temperature, next follow-up, note.
+ * The server moves New to Attempted contact or Connected; it never moves a lead back or closes it.
+ */
+export function CallOutcomeCard({ lead }: { lead: LeadWorkFields }) {
+  const invalidate = useInvalidateLead(lead._id);
+  const [outcome, setOutcome] = useState<LogCallBody['outcome'] | ''>('');
+  const [temperature, setTemperature] = useState(lead.temperature || '');
+  const [followUp, setFollowUp] = useState('');
+  const [note, setNote] = useState('');
+  const [status, setStatus] = useState<{ ok: boolean; text: string } | null>(null);
+
+  useEffect(() => {
+    setTemperature(lead.temperature || '');
+  }, [lead.temperature]);
+
+  const needsDate = outcome === 'call_back';
+  const save = useMutation({
+    mutationFn: () =>
+      logLeadCall(lead._id, {
+        outcome: outcome as LogCallBody['outcome'],
+        ...(temperature && temperature !== lead.temperature ? { temperature } : {}),
+        ...(followUp ? { nextFollowUpAt: new Date(followUp).toISOString() } : {}),
+        ...(note.trim() ? { note: note.trim() } : {}),
+      }),
+    onSuccess: (res) => {
+      setStatus({
+        ok: true,
+        text: res.stageMoved
+          ? `Call saved. Stage is now ${STAGE_LABEL[res.stage] || res.stage}.`
+          : 'Call saved on the timeline.',
+      });
+      setOutcome('');
+      setFollowUp('');
+      setNote('');
+      invalidate();
+    },
+    onError: (error) => setStatus({ ok: false, text: apiError(error, 'Could not save the call.') }),
+  });
+
+  const missing = !outcome ? 'Pick what happened on the call.' : needsDate && !followUp ? 'Pick when to call back.' : '';
+
+  return (
+    <section className="crm-panel crm-call-card">
+      <div className="crm-panel__head">After the call</div>
+      <div className="crm-form">
+        <div className="crm-form__field crm-form__field--wide">
+          <span id={`outcome-${lead._id}`}>What happened</span>
+          <div className="crm-call-outcomes" role="radiogroup" aria-labelledby={`outcome-${lead._id}`}>
+            {CALL_OUTCOMES.map((o) => (
+              <button
+                key={o.value}
+                type="button"
+                role="radio"
+                aria-checked={outcome === o.value}
+                className={`crm-call-outcome${outcome === o.value ? ' is-on' : ''}`}
+                onClick={() => {
+                  setStatus(null);
+                  setOutcome(o.value);
+                }}
+              >
+                {o.label}
+              </button>
+            ))}
+          </div>
+        </div>
+        <div className="crm-form__field">
+          <span id={`call-temp-${lead._id}`}>Temperature</span>
+          <CrmSelect
+            labelledBy={`call-temp-${lead._id}`}
+            value={temperature}
+            onChange={setTemperature}
+            options={[
+              ...(!lead.temperature ? [{ value: '', label: 'Not set' }] : []),
+              ...TEMPERATURE_OPTIONS.map((o) => ({ value: o.value, label: o.label })),
+            ]}
+          />
+        </div>
+        <div className="crm-form__field">
+          <span>{needsDate ? 'Call back on' : 'Next follow-up (optional)'}</span>
+          <DateField mode="datetime" tone="crm" value={followUp} onChange={setFollowUp} />
+        </div>
+        <label className="crm-form__field crm-form__field--wide">
+          <span>Note (optional)</span>
+          <textarea
+            rows={2}
+            value={note}
+            maxLength={2000}
+            onChange={(e) => setNote(e.target.value)}
+            placeholder="What was said, what they want next"
+          />
+        </label>
+      </div>
+      <div className="crm-call-card__foot">
+        <button
+          type="button"
+          className="crm-btn"
+          disabled={Boolean(missing) || save.isPending}
+          onClick={() => save.mutate()}
+          title={missing || undefined}
+        >
+          {save.isPending ? 'Saving…' : 'Save call'}
+        </button>
+        {status ? (
+          <p className={status.ok ? 'crm-lead-saved' : 'crm-lead-error'} role="status">
+            {status.text}
+          </p>
+        ) : missing && outcome ? (
+          <p className="crm-lead-hint crm-lead-hint--flush">{missing}</p>
+        ) : null}
+      </div>
+    </section>
+  );
+}
+
 function toLocalInput(value?: string): string {
   if (!value) return '';
   const date = new Date(value);
@@ -546,7 +678,7 @@ type TimelineRow = {
   href?: string;
   /** M4: "Marketing desk · Sales Mandate" when the entry knows its desk. */
   where?: string;
-  kind: 'note' | 'stage' | 'file';
+  kind: 'note' | 'stage' | 'file' | 'call';
 };
 
 function fileTitle(file: LeadFileRow): string {
@@ -607,7 +739,21 @@ export function LeadTimelinePanel({ leadId, readOnly = false }: { leadId: string
     const out: TimelineRow[] = [];
     for (const a of activitiesQuery.data?.activities || []) {
       const who = a.authorName || 'Team';
-      if (a.type === 'stage_change') {
+      if (a.type === 'call') {
+        const outcome = CALL_OUTCOME_LABEL[a.callOutcome || ''] || 'Call';
+        const moved =
+          a.toStage && a.toStage !== a.fromStage
+            ? ` · stage ${STAGE_LABEL[a.fromStage || ''] || 'Not set'} to ${STAGE_LABEL[a.toStage] || a.toStage}`
+            : '';
+        out.push({
+          id: a._id,
+          at: a.createdAt || '',
+          title: `Call by ${who}: ${outcome}${moved}`,
+          detail: a.note,
+          where: deskLabel(a.desk, a.deskTab),
+          kind: 'call',
+        });
+      } else if (a.type === 'stage_change') {
         const from = STAGE_LABEL[a.fromStage || ''] || a.fromStage || 'Not set';
         const to = STAGE_LABEL[a.toStage || ''] || a.toStage || '';
         out.push({

@@ -5198,3 +5198,58 @@ fieldset.crm-form:disabled {
 .crm-dsh-table-wrap {
   overflow-x: auto;
 }
+
+/* ——— Day 39: After the call ——— */
+.crm-call-outcomes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.crm-call-outcome {
+  min-height: 34px;
+  padding: 0 14px;
+  border: 1px solid var(--crm-line);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--crm-ink);
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color 120ms ease, background-color 120ms ease;
+}
+
+.crm-call-outcome:hover,
+.crm-call-outcome:focus-visible {
+  border-color: var(--crm-line-strong);
+  background: var(--crm-elevated);
+}
+
+.crm-call-outcome.is-on {
+  border-color: rgba(197, 164, 109, 0.6);
+  background: var(--crm-gold-soft);
+  color: var(--crm-gold);
+}
+
+.crm-call-card__foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+  padding: 0 var(--crm-pad) var(--crm-pad);
+}
+
+.crm-call-card__foot p {
+  margin: 0;
+}
+
+.crm-timeline__item--call::before {
+  background: var(--crm-gold);
+}
+
+.crm-lead-error {
+  margin: 0;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #ff8a80;
+}

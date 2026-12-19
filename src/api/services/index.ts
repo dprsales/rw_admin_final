@@ -337,6 +337,18 @@ export const updateLead = (leadId: string, data: any) => {
   return http.patch(`/leads/${leadId}`, data);
 };
 
+/** Day 39: one save after a call from the sales desk. */
+export type LogCallBody = {
+  outcome: 'connected' | 'no_answer' | 'busy' | 'wrong_number' | 'call_back' | 'not_interested';
+  temperature?: string;
+  nextFollowUpAt?: string;
+  note?: string;
+};
+export const logLeadCall = async (leadId: string, body: LogCallBody) => {
+  const response = await http.post(`/leads/${leadId}/call-outcome`, body);
+  return response.data as { ok: boolean; stage: string; stageMoved: boolean; deskCallCount: number };
+};
+
 export const addLeadNote = async (leadId: string, note: string) => {
   const response = await http.post(`/leads/${leadId}/notes`, { note });
   return response.data; // { activity }

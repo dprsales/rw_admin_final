@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React from 'react';
 import { Link, useParams } from 'react-router-dom';
 import Cookies from 'js-cookie';
 import { useQuery } from '@tanstack/react-query';
@@ -21,19 +21,12 @@ import {
   LeadTimelinePanel,
   RequirementConsentCard,
   WorkingFieldsCard,
+  CallOutcomeCard,
   AssignOwnerCard,
   type LeadWorkFields,
 } from './CrmLeadWork';
 import { crmCanWrite } from './crmAccess';
 
-const OUTCOMES = [
-  'Connected',
-  'No answer',
-  'Busy',
-  'Wrong number',
-  'Callback later',
-  'Not interested',
-] as const;
 
 /** What GET /leads/:id sends back (Day 29 adds ownerName + ownedByMe; Days 30 to 33 the work fields). */
 type ApiLeadDetail = LeadWorkFields & {
@@ -131,25 +124,12 @@ function Crumbs({ home, homeLabel, current }: { home: string; homeLabel: string;
   );
 }
 
-/**
- * Day 19: Lead detail layout with Call (tel:) and WhatsApp. No Outpero on this desk.
- * Day 29: header is live from GET /leads/:id (name, phone, email, project, owner, stage,
- * temperature, source, follow-up, age). The API decides who may open the lead.
- * Visitor message and form answers are live too.
- * Days 30 to 33: requirement + consent card with Do not call (blocks Call and WhatsApp),
- * timeline, notes with @mentions and files, and editing stage, temperature and follow-up.
- * Outcome save wires on Day 39.
- */
-const CALL_OUTCOME_LIVE = false;
-
 const CrmLeadDetail: React.FC = () => {
   const { leadId = '' } = useParams<{ leadId: string }>();
   const crmRole = currentCrmRole();
   const home = crmHomeRoute(crmRole);
   const homeLabel = home.includes('dashboard') ? 'Dashboard' : 'My Day';
 
-  const [outcomeNote, setOutcomeNote] = useState('');
-  const [lastOutcome, setLastOutcome] = useState<string | null>(null);
 
   const leadQuery = useQuery<ApiLeadDetail>({
     queryKey: ['leads', 'detail', leadId],
@@ -307,7 +287,7 @@ const CrmLeadDetail: React.FC = () => {
             </span>
           </div>
           {hasPhone && !doNotCall ? (
-            <p className="crm-lead-tip">After a call, update the stage and follow-up, then add a note.</p>
+            <p className="crm-lead-tip">After a call, save what happened in After the call. The stage moves on its own from New.</p>
           ) : null}
         </div>
 
@@ -376,42 +356,8 @@ const CrmLeadDetail: React.FC = () => {
         </div>
 
         <div className="crm-lead-col">
-          {/* Call outcome saves from Day 39; hidden until then so nobody taps buttons that do nothing. */}
-          {CALL_OUTCOME_LIVE ? (
-          <section className="crm-panel">
-            <div className="crm-panel__head">Call outcome</div>
-            <p className="crm-lead-copy">
-              After the call, tap what happened. Not saved to the lead yet; saving comes in a later sitting.
-            </p>
-            <div className="crm-outcome-grid" role="group" aria-label="Call outcome">
-              {OUTCOMES.map((outcome) => (
-                <button
-                  key={outcome}
-                  type="button"
-                  className={`crm-btn crm-btn--ghost crm-outcome-btn${lastOutcome === outcome ? ' is-on' : ''}`}
-                  onClick={() => setLastOutcome(outcome)}
-                >
-                  {outcome}
-                </button>
-              ))}
-            </div>
-            <label className="crm-lead-note">
-              <span>Note (optional)</span>
-              <textarea
-                rows={3}
-                value={outcomeNote}
-                onChange={(e) => setOutcomeNote(e.target.value)}
-                placeholder="Short note for the timeline"
-              />
-            </label>
-            {lastOutcome ? (
-              <p className="crm-lead-saved" role="status">
-                Picked: {lastOutcome}
-                {outcomeNote.trim() ? ` · ${outcomeNote.trim()}` : ''}. Not saved yet.
-              </p>
-            ) : null}
-          </section>
-          ) : null}
+          {/* Day 39: log the call right after it, above the timeline it lands on. */}
+          {canSave && hasPhone && !doNotCall ? <CallOutcomeCard lead={api} /> : null}
 
           <LeadTimelinePanel leadId={api._id} readOnly={!canSave} />
         </div>
