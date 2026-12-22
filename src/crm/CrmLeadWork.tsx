@@ -193,7 +193,7 @@ export function CallOutcomeCard({ lead }: { lead: LeadWorkFields }) {
             ]}
           />
         </div>
-        <div className="crm-form__field">
+        <div className="crm-form__field crm-form__field--wide">
           <span>{needsDate ? 'Call back on' : 'Next follow-up (optional)'}</span>
           <DateField mode="datetime" tone="crm" value={followUp} onChange={setFollowUp} />
         </div>

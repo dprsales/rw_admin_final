@@ -5241,6 +5241,26 @@ fieldset.crm-form:disabled {
 
 .crm-call-card__foot p {
   margin: 0;
+  padding: 0;
+}
+
+.crm-call-card textarea {
+  width: 100%;
+  min-height: 64px;
+  resize: vertical;
+  padding: 10px 12px;
+  border: 1px solid var(--crm-line);
+  border-radius: var(--crm-radius);
+  background: var(--crm-input);
+  color: var(--crm-ink);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.45;
+}
+
+.crm-call-card textarea:focus {
+  outline: none;
+  border-color: rgba(197, 164, 109, 0.55);
 }
 
 .crm-timeline__item--call::before {
