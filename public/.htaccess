@@ -7,6 +7,9 @@
   RewriteCond %{REQUEST_FILENAME} -d
   RewriteRule ^ - [L]
 
+  # A script from an older build is gone after a deploy: say so, never answer with the page.
+  RewriteRule ^assets/ - [R=404,L]
+
   RewriteRule ^ index.html [L]
 </IfModule>
 

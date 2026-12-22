@@ -1,8 +1,9 @@
 import React, { useEffect, useState } from 'react';
+import CrmNum from './CrmNum';
+import type { ListLink } from './crmListLink';
 import { Link } from 'react-router-dom';
 import Cookies from 'js-cookie';
 import {
-  CRM_ROLE_LABELS,
   isCrmRole,
   stubCrmRoleFromUserType,
   type CrmRole,
@@ -18,6 +19,13 @@ function currentCrmRole(): CrmRole {
 }
 
 const fmt = (n: number) => n.toLocaleString('en-IN');
+
+const listOf = (p: DeskSummary['projects'][number]): ListLink => ({
+  open: '1',
+  pid: p.projectId || '',
+  pt: p.projectText || '',
+  pn: p.name,
+});
 
 /**
  * Projects: open leads per project (not Won or Lost), counted on the server over every lead
@@ -61,7 +69,6 @@ const CrmProjects: React.FC = () => {
     <div className="crm-page crm-page--wide crm-dsh">
       <header className="crm-dsh__head">
         <div className="crm-dsh__intro">
-          <p className="crm-kicker">Projects · {CRM_ROLE_LABELS[crmRole]}</p>
           <h1 className="crm-title">Projects</h1>
           <p className="crm-sub">Open leads on each project you can see, busiest first.</p>
         </div>
@@ -82,8 +89,9 @@ const CrmProjects: React.FC = () => {
         {[
           {
             key: 'p',
-            label: 'Projects with open leads',
-            value: projects.filter((p) => p.projectId).length,
+            label: 'Projects and ad forms',
+            value: projects.filter((p) => p.projectId || (p.projectText && p.projectText !== 'none'))
+              .length,
           },
           { key: 'o', label: 'Open leads', value: totals.open },
           {
@@ -95,7 +103,7 @@ const CrmProjects: React.FC = () => {
         ].map((tile) => (
           <div
             key={tile.key}
-            className={`crm-dsh-tile crm-dsh-tile--static${tile.alert ? ' crm-dsh-tile--alert' : ''}`}
+            className={`crm-dsh-tile crm-dsh-tile--static${tile.alert && tile.value ? ' crm-dsh-tile--alert' : ''}`}
           >
             <span className="crm-dsh-tile__label">{tile.label}</span>
             {loading ? (
@@ -111,7 +119,7 @@ const CrmProjects: React.FC = () => {
         <header className="crm-dsh-card__head">
           <div>
             <h2 id="proj-table">Open leads by project</h2>
-            <p>Not Won or Lost. Leads with no project are grouped as No project.</p>
+            <p>Click a number to open its leads. Ad forms keep the name they came in with.</p>
           </div>
         </header>
         {loading ? (
@@ -120,7 +128,7 @@ const CrmProjects: React.FC = () => {
           <p className="crm-dsh-empty">No open leads yet. Projects show here as leads come in.</p>
         ) : (
           <div className="crm-dsh-table-wrap">
-            <table className="crm-dsh-table">
+            <table className="crm-dsh-table crm-ld-table">
               <thead>
                 <tr>
                   <th scope="col">Project</th>
@@ -134,8 +142,8 @@ const CrmProjects: React.FC = () => {
               </thead>
               <tbody>
                 {projects.map((p) => (
-                  <tr key={p.projectId || 'none'}>
-                    <th scope="row" className={p.projectId ? undefined : 'is-muted'}>
+                  <tr key={p.projectId || `t:${p.projectText}`}>
+                    <th scope="row" className={p.name === 'No project' ? 'is-muted' : undefined}>
                       {p.name}
                     </th>
                     <td className="crm-dsh-table__bar-col">
@@ -146,9 +154,25 @@ const CrmProjects: React.FC = () => {
                         />
                       </span>
                     </td>
-                    <td>{fmt(p.open)}</td>
-                    <td className={p.hot ? 'is-hot' : 'is-zero'}>{fmt(p.hot)}</td>
-                    <td className={p.overdue ? 'is-alert' : 'is-zero'}>{fmt(p.overdue)}</td>
+                    <td>
+                      <CrmNum n={p.open} label={`${p.name}, open`} to={listOf(p)} />
+                    </td>
+                    <td>
+                      <CrmNum
+                        n={p.hot}
+                        label={`${p.name}, hot`}
+                        to={{ ...listOf(p), f: 'hot' }}
+                        className="is-hot"
+                      />
+                    </td>
+                    <td>
+                      <CrmNum
+                        n={p.overdue}
+                        label={`${p.name}, overdue`}
+                        to={{ ...listOf(p), f: 'overdue' }}
+                        className="is-alert"
+                      />
+                    </td>
                   </tr>
                 ))}
               </tbody>

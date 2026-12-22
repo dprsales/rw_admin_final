@@ -10,4 +10,5 @@ export { default as CrmProjectDetail } from './CrmProjectDetail';
 export { default as CrmSettings } from './CrmSettings';
 export { default as CrmStubPage } from './CrmStubPage';
 export { default as CrmPipeline } from './CrmPipeline';
+export { default as CrmChangeLog } from './CrmChangeLog';
 export * from './crmRoles';

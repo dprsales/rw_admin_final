@@ -2,7 +2,6 @@ import React from 'react';
 import { Link, Navigate, useParams } from 'react-router-dom';
 import Cookies from 'js-cookie';
 import {
-  CRM_ROLE_LABELS,
   crmHomeRoute,
   isCrmLeadership,
   isCrmRole,
@@ -66,9 +65,6 @@ const CrmPersonDetail: React.FC = () => {
 
       <div className="crm-hero">
         <div>
-          <p className="crm-kicker">
-            Person · {CRM_ROLE_LABELS[crmRole]}
-          </p>
           <h1 className="crm-title">{person.name}</h1>
           <p className="crm-sub">
             {person.roleLabel} · preview desk view. Live “open someone’s day” comes later.

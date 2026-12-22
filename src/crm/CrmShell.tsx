@@ -12,6 +12,7 @@ import ViewKanbanRoundedIcon from '@mui/icons-material/ViewKanbanRounded';
 import GroupsRoundedIcon from '@mui/icons-material/GroupsRounded';
 import ApartmentRoundedIcon from '@mui/icons-material/ApartmentRounded';
 import SettingsRoundedIcon from '@mui/icons-material/SettingsRounded';
+import HistoryRoundedIcon from '@mui/icons-material/HistoryRounded';
 import SearchRoundedIcon from '@mui/icons-material/SearchRounded';
 import LogoutRoundedIcon from '@mui/icons-material/LogoutRounded';
 import type { SvgIconComponent } from '@mui/icons-material';
@@ -25,7 +26,7 @@ import {
   type CrmNavKey,
   isLeadershipUserType,
 } from './crmRoles';
-import { CRM_SCREEN_ROUTE, crmAccessMap, crmKeyForPath, crmVisibleKeys } from './crmAccess';
+import { CRM_SCREEN_ROUTE, crmAccessMap, crmKeyForPath, crmVisibleKeys, isSuperAdmin } from './crmAccess';
 import './crm.css';
 
 const NAV_BY_KEY: Record<
@@ -41,13 +42,13 @@ const NAV_BY_KEY: Record<
   dashboard: {
     to: '/crm/dashboard',
     label: 'Dashboard',
-    short: 'Dash',
+    short: 'Dashboard',
     Icon: SpaceDashboardRoundedIcon,
   },
   my_day: {
     to: '/crm',
     label: 'My Day',
-    short: 'Day',
+    short: 'My Day',
     end: true,
     Icon: TodayRoundedIcon,
   },
@@ -60,7 +61,7 @@ const NAV_BY_KEY: Record<
   pipeline: {
     to: '/crm/pipeline',
     label: 'Pipeline',
-    short: 'Pipe',
+    short: 'Pipeline',
     Icon: ViewKanbanRoundedIcon,
   },
   team: {
@@ -72,13 +73,13 @@ const NAV_BY_KEY: Record<
   projects: {
     to: '/crm/projects',
     label: 'Projects',
-    short: 'Proj',
+    short: 'Projects',
     Icon: ApartmentRoundedIcon,
   },
   settings: {
     to: '/crm/settings',
     label: 'Settings',
-    short: 'Set',
+    short: 'Settings',
     Icon: SettingsRoundedIcon,
   },
 };
@@ -302,6 +303,22 @@ const CrmShell: React.FC = () => {
           </button>
           <p className="crm-nav__label">Workspace</p>
           {renderNavLinks('side')}
+          {isSuperAdmin() ? (
+            <Link
+              to="/crm/change-log"
+              className={`crm-nav__link${navActive(location.pathname, '/crm/change-log') ? ' is-on' : ''}`}
+              aria-current={navActive(location.pathname, '/crm/change-log') ? 'page' : undefined}
+              title="Change log"
+            >
+              <span className="crm-nav__icon" aria-hidden="true">
+                <HistoryRoundedIcon fontSize="small" />
+              </span>
+              <span className="crm-nav__copy">
+                <span className="crm-nav__title">Change log</span>
+                <span className="crm-nav__hint">Super admin</span>
+              </span>
+            </Link>
+          ) : null}
           <p className="crm-nav__foot">Sales desk only · no HR or payments</p>
         </nav>
 

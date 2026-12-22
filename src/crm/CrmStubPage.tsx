@@ -2,7 +2,6 @@ import React from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import Cookies from 'js-cookie';
 import {
-  CRM_ROLE_LABELS,
   crmHomeRoute,
   isCrmRole,
   stubCrmRoleFromUserType,
@@ -50,9 +49,6 @@ const CrmStubPage: React.FC<Props> = ({ title, blurb }) => {
 
       <div className="crm-page__head">
         <div>
-          <p className="crm-kicker">
-            Sales CRM · {CRM_ROLE_LABELS[crmRole]}
-          </p>
           <h1 className="crm-title">{title}</h1>
           <p className="crm-sub">{blurb}</p>
         </div>

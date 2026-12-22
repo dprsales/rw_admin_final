@@ -4,6 +4,15 @@ import App from './App';
 import './index.css';
 import './crm/crm.css';
 
+/** A tab left open across a deploy asks for a script that is gone: load the new version, once. */
+window.addEventListener('vite:preloadError', (event) => {
+  const last = Number(sessionStorage.getItem('rw_reloaded_at')) || 0;
+  if (Date.now() - last < 30_000) return;
+  sessionStorage.setItem('rw_reloaded_at', String(Date.now()));
+  event.preventDefault();
+  window.location.reload();
+});
+
 const root = ReactDOM.createRoot(document.getElementById('root') as HTMLElement);
 root.render(
   <React.StrictMode>

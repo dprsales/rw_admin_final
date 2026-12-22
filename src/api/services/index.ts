@@ -108,6 +108,15 @@ export type GetLeadsParams = {
   /** yyyy-mm-dd, India day. */
   createdFrom?: string;
   createdTo?: string;
+  /** Lists opened from a dashboard number (see crm/crmListLink.ts). */
+  open?: string;
+  untouched?: string;
+  closedFrom?: string;
+  closedTo?: string;
+  visitFrom?: string;
+  visitTo?: string;
+  projectText?: string;
+  src?: string;
 };
 
 /**
@@ -137,6 +146,14 @@ export const getLeads = async (params: GetLeadsParams = {}) => {
       ...(params.krisah ? { krisah: params.krisah } : {}),
       ...(params.createdFrom ? { createdFrom: params.createdFrom } : {}),
       ...(params.createdTo ? { createdTo: params.createdTo } : {}),
+      open: params.open,
+      untouched: params.untouched,
+      closedFrom: params.closedFrom,
+      closedTo: params.closedTo,
+      visitFrom: params.visitFrom,
+      visitTo: params.visitTo,
+      projectText: params.projectText,
+      src: params.src,
     },
   });
   return response.data; // { totalCount, page, limit, totalPages, leads }
@@ -262,7 +279,15 @@ export type DeskSummary = {
   booked: number;
   stages: Record<string, number>;
   temps: Record<string, number>;
-  projects: { projectId: string | null; name: string; open: number; hot: number; overdue: number }[];
+  projects: {
+    projectId: string | null;
+    /** Typed name when the lead is not linked to a project; `none` when nothing was typed. */
+    projectText?: string | null;
+    name: string;
+    open: number;
+    hot: number;
+    overdue: number;
+  }[];
   /** New leads per India day, last 30 days, oldest first. */
   daily?: { day: string; n: number }[];
   /** Lead count per raw source; the admin turns these into labels. */
@@ -272,6 +297,137 @@ export const getDeskSummary = async (): Promise<DeskSummary> => {
   const response = await http.get('/leads/meta/desk-summary');
   return response.data as DeskSummary;
 };
+
+/** Leadership dashboard: dates and filters, the same on both calls. */
+export type DashboardFilters = {
+  range?: string;
+  from?: string;
+  to?: string;
+  ownerId?: string;
+  projectId?: string;
+  projectText?: string;
+  src?: string;
+};
+export type DashboardProject = { projectId: string | null; projectText: string | null; name: string };
+export type DashboardSource = {
+  crmSource: string | null;
+  source: string | null;
+  sourceLabel: string | null;
+  key: string;
+};
+export type LeadershipDashboard = {
+  range: { key: string; days: number };
+  updatedAt: string;
+  cards: {
+    newLeads: { now: number; prev: number };
+    unassigned: { now: number; oldestAt: string | null };
+    overdue: { now: number };
+    hot: { now: number };
+    siteVisits: { now: number; prev: number };
+    won: { now: number; prev: number };
+  };
+  /** `by` = the same count split by source key. */
+  daily: { day: string; n: number; by: Record<string, number> }[];
+  /** Open leads by days since they came in; the two days open the same leads in the list. */
+  ages: { key: string; fromDay: string | null; toDay: string; n: number }[];
+  activity: {
+    at: string;
+    kind: 'new' | 'call' | 'note' | 'stage' | 'owner' | 'unowned';
+    leadId: string;
+    leadName: string;
+    who: string;
+    value: string;
+    note: string;
+    count: number;
+  }[];
+  sources: (DashboardSource & { n: number })[];
+  projects: {
+    count: number;
+    top: (DashboardProject & { total: number; new: number; working: number; won: number; lost: number })[];
+  };
+  funnel: {
+    steps: { key: string; label: string; now: number; reached: number; fromPrevPct: number | null }[];
+    lost: number;
+    nurture: number;
+  };
+  temperature: Record<string, number>;
+  options: { people: LinePerson[]; projects: DashboardProject[]; sources: DashboardSource[] };
+  calls: {
+    firstCallAt: string | null;
+    total: number;
+    connected: number;
+    connectedPct: number | null;
+    outcomes: Record<string, number>;
+    daily: { day: string; n: number }[];
+  };
+};
+export const getLeadershipDashboard = async (params: DashboardFilters): Promise<LeadershipDashboard> =>
+  (await http.get('/leads/meta/dashboard', { params })).data;
+
+export type TeamRow = {
+  personId: string;
+  name: string;
+  open: number;
+  newToday: number;
+  today: number;
+  overdue: number;
+  hot: number;
+  siteVisits: number;
+  won: number;
+  calls: number;
+  lastActivityAt: string | null;
+  stale: boolean;
+};
+export type AttentionList = {
+  total: number;
+  leads: {
+    leadId: string;
+    name: string;
+    projectName: string;
+    ownerName: string;
+    createdAt: string | null;
+    nextFollowUpAt: string | null;
+  }[];
+};
+export type LeadershipTeam = {
+  people: TeamRow[];
+  attention: Record<'unassigned' | 'overdue' | 'hotNoFollowUp' | 'untouched', AttentionList>;
+};
+export const getLeadershipTeam = async (params: DashboardFilters): Promise<LeadershipTeam> =>
+  (await http.get('/leads/meta/dashboard/team', { params })).data;
+
+/** Super admin only: who did what on leads. Read only by design. */
+export type LeadChangeRow = {
+  _id: string;
+  at: string;
+  kind: string;
+  leadId: string;
+  leadName: string;
+  leadPhone: string;
+  personId: string | null;
+  personName: string;
+  personRole: string;
+  changes: { field: string; from: unknown; to: unknown }[];
+  text: string;
+};
+export type LeadChangeFilters = {
+  leadId?: string;
+  person?: string;
+  kind?: string;
+  from?: string;
+  to?: string;
+  q?: string;
+  page?: number;
+};
+export const getLeadChanges = async (
+  params: LeadChangeFilters,
+): Promise<{
+  total: number;
+  page: number;
+  totalPages: number;
+  people: { _id: string; name: string }[];
+  rows: LeadChangeRow[];
+}> => (await http.get('/leads/meta/changes', { params })).data;
 
 /** Day 37: people this viewer may filter the CRM lead list by (manager: their line). */
 export type LinePerson = { _id: string; name: string; isMe: boolean };
@@ -284,6 +440,10 @@ export type CrmDeskPerson = {
   _id: string;
   name: string;
   email: string;
+  phone: string;
+  /** False when a super admin stopped their sign-in. */
+  active: boolean;
+  openLeads: number;
   usertype: string;
   crmRole: string;
   reportsToUserId: string;
@@ -293,6 +453,29 @@ export type CrmDeskPerson = {
 export type CrmDeskProject = {
   _id: string;
   name: string;
+};
+
+/** Super admin: add a salesperson login from the CRM. */
+export const createCrmPerson = async (data: {
+  name: string;
+  email: string;
+  phone: string;
+  password: string;
+  crmRole: string;
+  reportsToUserId?: string;
+  crmProjectIds: string[];
+}): Promise<{ _id: string; message: string }> => {
+  const response = await http.post('/leads/meta/crm-people', data);
+  return response.data;
+};
+
+/** Super admin: stop sign-in (their open leads move or go unassigned), or allow it again. */
+export const setCrmPersonAccess = async (
+  userId: string,
+  data: { enabled: boolean; moveLeadsTo?: string },
+): Promise<{ message: string; moved: number }> => {
+  const response = await http.patch(`/leads/meta/crm-people/${encodeURIComponent(userId)}/access`, data);
+  return response.data;
 };
 
 export const getCrmDesk = async (): Promise<{

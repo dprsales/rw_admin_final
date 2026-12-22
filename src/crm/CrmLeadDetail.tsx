@@ -7,13 +7,13 @@ import WhatsAppIcon from '@mui/icons-material/WhatsApp';
 import ArrowBackRoundedIcon from '@mui/icons-material/ArrowBackRounded';
 import { getLeadDetails } from '../api/services';
 import {
-  CRM_ROLE_LABELS,
   crmHomeRoute,
   isCrmRole,
   stubCrmRoleFromUserType,
   type CrmRole,
   isLeadershipUserType,
 } from './crmRoles';
+import { LeadChangeHistory } from './CrmChangeLog';
 import CrmEmpty from './CrmEmpty';
 import { formatCreatedAt, mapApiLeadToCrmRow, type CrmTemp } from './crmLeadRows';
 import { leadFormAnswers, leadVisitorMessage } from '../utils/leadAnswers';
@@ -172,7 +172,6 @@ const CrmLeadDetail: React.FC = () => {
           <Crumbs home={home} homeLabel={homeLabel} current="Blocked" />
           <div className="crm-hero">
             <div>
-              <p className="crm-kicker">Role wall · {CRM_ROLE_LABELS[crmRole]}</p>
               <h1 className="crm-title">You cannot open this lead</h1>
               <p className="crm-sub">
                 This lead belongs to someone outside your book or line, or sits on a project you are
@@ -252,7 +251,6 @@ const CrmLeadDetail: React.FC = () => {
             <ArrowBackRoundedIcon fontSize="small" aria-hidden="true" />
             All leads
           </Link>
-          <p className="crm-kicker">Lead · {CRM_ROLE_LABELS[crmRole]}</p>
           <h1 className="crm-title">{row.name}</h1>
           <p className="crm-sub crm-lead-hero__meta">
             {row.phone && !doNotCall ? (
@@ -360,6 +358,8 @@ const CrmLeadDetail: React.FC = () => {
           {canSave && hasPhone && !doNotCall ? <CallOutcomeCard lead={api} /> : null}
 
           <LeadTimelinePanel leadId={api._id} readOnly={!canSave} />
+
+          <LeadChangeHistory leadId={api._id} />
         </div>
       </div>
     </div>

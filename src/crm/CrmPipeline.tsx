@@ -3,7 +3,6 @@ import { Link } from 'react-router-dom';
 import Cookies from 'js-cookie';
 import ChevronRightRoundedIcon from '@mui/icons-material/ChevronRightRounded';
 import {
-  CRM_ROLE_LABELS,
   crmHomeRoute,
   isCrmRole,
   stubCrmRoleFromUserType,
@@ -85,23 +84,14 @@ const CrmPipeline: React.FC = () => {
   }));
 
   return (
-    <div className="crm-page crm-page--wide">
-      <nav className="crm-crumbs" aria-label="Breadcrumb">
-        <Link to={home}>{homeLabel}</Link>
-        <span className="crm-crumbs__sep" aria-hidden="true">
-          /
-        </span>
-        <span className="crm-crumbs__current">Pipeline</span>
-      </nav>
-
+    <div className="crm-page crm-page--wide crm-pipe-page">
       <header className="crm-dsh__head">
         <div className="crm-dsh__intro">
-          <p className="crm-kicker">Pipeline · {CRM_ROLE_LABELS[crmRole]}</p>
           <h1 className="crm-title">Pipeline</h1>
           <p className="crm-sub">
             {loading
               ? 'Every lead you can open, by stage.'
-              : `${total.toLocaleString('en-IN')} leads with a stage set. Scroll sideways for later stages.`}
+              : `${total.toLocaleString('en-IN')} leads. Scroll sideways for later stages.`}
           </p>
         </div>
         <Link to="/crm/leads" className="crm-btn">

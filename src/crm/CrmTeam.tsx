@@ -3,14 +3,15 @@ import { Link, Navigate } from 'react-router-dom';
 import Cookies from 'js-cookie';
 import ChevronRightRoundedIcon from '@mui/icons-material/ChevronRightRounded';
 import {
-  CRM_ROLE_LABELS,
   isCrmLeadership,
   isCrmRole,
   stubCrmRoleFromUserType,
   type CrmRole,
   isLeadershipUserType,
 } from './crmRoles';
-import { getLinePeople, type LinePerson } from '../api/services';
+import { crmAccessMap, isSuperAdmin } from './crmAccess';
+import { ageDaysFrom } from './crmLeadRows';
+import { getLeadershipTeam, getLinePeople, type LinePerson, type TeamRow } from '../api/services';
 
 function currentCrmRole(): CrmRole {
   if (isLeadershipUserType(Cookies.get('user_type'))) return 'crm_admin';
@@ -24,6 +25,26 @@ function initials(name: string): string {
   return ((parts[0]?.[0] || '') + (parts[1]?.[0] || '')).toUpperCase() || '?';
 }
 
+/** "70 open · 1 overdue · last active 15 days ago" under a name. */
+const WorkLine: React.FC<{ row?: TeamRow }> = ({ row }) => {
+  if (!row) return null;
+  const days = row.lastActivityAt ? ageDaysFrom(row.lastActivityAt) : null;
+  return (
+    <small className="crm-team-row__work">
+      <span>{row.open.toLocaleString('en-IN')} open</span>
+      {row.overdue ? <span className="is-alert">{row.overdue} overdue</span> : null}
+      {row.today ? <span>{row.today} due today</span> : null}
+      <span className={row.stale ? 'is-warm' : undefined}>
+        {days === null
+          ? 'nothing logged yet'
+          : days < 1
+            ? 'active today'
+            : `last active ${days} ${days === 1 ? 'day' : 'days'} ago`}
+      </span>
+    </small>
+  );
+};
+
 /**
  * Team: the people whose leads this person can see (a manager's line, or the whole sales desk),
  * each one a way into their lead list. Salesperson never lands here.
@@ -31,6 +52,7 @@ function initials(name: string): string {
 const CrmTeam: React.FC = () => {
   const crmRole = currentCrmRole();
   const [people, setPeople] = useState<LinePerson[]>([]);
+  const [work, setWork] = useState<Map<string, TeamRow>>(new Map());
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -46,6 +68,12 @@ const CrmTeam: React.FC = () => {
       .finally(() => {
         if (!cancelled) setLoading(false);
       });
+    // Workload beside each name. The list still works if this part fails.
+    getLeadershipTeam({})
+      .then((t) => {
+        if (!cancelled) setWork(new Map(t.people.map((p) => [p.personId, p])));
+      })
+      .catch(() => undefined);
     return () => {
       cancelled = true;
     };
@@ -64,14 +92,20 @@ const CrmTeam: React.FC = () => {
     <div className="crm-page crm-page--wide crm-dsh">
       <header className="crm-dsh__head">
         <div className="crm-dsh__intro">
-          <p className="crm-kicker">Team · {CRM_ROLE_LABELS[crmRole]}</p>
           <h1 className="crm-title">Team</h1>
           <p className="crm-sub">{lineText} Open a person to see the leads they own.</p>
         </div>
-        {crmRole === 'crm_admin' ? (
-          <Link to="/crm/settings" className="crm-btn crm-btn--ghost">
-            People and access
-          </Link>
+        {crmAccessMap().settings.read ? (
+          <div className="crm-dsh__actions">
+            <Link to="/crm/settings" className="crm-btn crm-btn--ghost">
+              Seats and projects
+            </Link>
+            {isSuperAdmin() ? (
+              <Link to="/crm/settings?add=1" className="crm-btn">
+                Add person
+              </Link>
+            ) : null}
+          </div>
         ) : null}
       </header>
 
@@ -97,8 +131,8 @@ const CrmTeam: React.FC = () => {
         ) : people.length === 0 ? (
           <p className="crm-dsh-empty">
             No salespeople on your desk yet.
-            {crmRole === 'crm_admin'
-              ? ' Give someone a sales seat in Settings, People and access.'
+            {isSuperAdmin()
+              ? ' Press Add person to make a login.'
               : ''}
           </p>
         ) : (
@@ -119,6 +153,7 @@ const CrmTeam: React.FC = () => {
                   <span className="crm-team-row__name">
                     {person.name}
                     {person.isMe ? <em> (you)</em> : null}
+                    <WorkLine row={work.get(person._id)} />
                   </span>
                   <span className="crm-team-row__go">
                     Their leads <ChevronRightRoundedIcon fontSize="inherit" />

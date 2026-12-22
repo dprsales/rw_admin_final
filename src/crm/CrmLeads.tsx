@@ -7,7 +7,6 @@ import CallRoundedIcon from '@mui/icons-material/CallRounded';
 import WhatsAppIcon from '@mui/icons-material/WhatsApp';
 import { getLeads, getLinePeople, type GetLeadsParams, type LinePerson } from '../api/services';
 import {
-  CRM_ROLE_LABELS,
   isCrmRole,
   stubCrmRoleFromUserType,
   type CrmRole,
@@ -26,6 +25,7 @@ import {
 } from './crmLeadRows';
 import { isPhoneQuery, phoneNeedle } from './crmLeadSearch';
 import { STAGE_LABEL } from '../Pages/Leads/Leads';
+import { linkLabels, linkParams } from './crmListLink';
 
 type FilterKey =
   'all' | 'mine' | 'today' | 'overdue' | 'fresh' | 'hot' | 'warm' | 'cold' | 'dead' | 'none';
@@ -157,7 +157,14 @@ const CrmLeads: React.FC = () => {
   const page = Math.max(1, Number(searchParams.get('p')) || 1);
   // One stage, from a Pipeline column's "See all".
   const stageKey = (searchParams.get('s') || '').trim();
-  const stageName = stageKey ? STAGE_LABEL[stageKey] || '' : '';
+  const stageName = stageKey
+    .split(',')
+    .map((s) => STAGE_LABEL[s])
+    .filter(Boolean)
+    .join(', ');
+  // Date, project and source limits carried over from a dashboard number.
+  const linked = linkLabels(searchParams);
+  const linkedKey = JSON.stringify(linkParams(searchParams));
   // Day 37: manager / team lead / CRM Admin can narrow the list to one person on their line.
   const person = ownOnly ? '' : searchParams.get('o') || '';
   const [people, setPeople] = useState<LinePerson[]>([]);
@@ -205,6 +212,7 @@ const CrmLeads: React.FC = () => {
           ...(phoneKey ? { phone: phoneKey } : {}),
           ...(nameQuery ? { q: nameQuery } : {}),
           ...(person ? { ownerId: person } : {}),
+          ...(JSON.parse(linkedKey) as GetLeadsParams),
           ...leadFilterParams(filter),
           ...(stageName ? { stage: stageKey } : {}),
         });
@@ -233,7 +241,7 @@ const CrmLeads: React.FC = () => {
     return () => {
       cancelled = true;
     };
-  }, [phoneKey, nameQuery, filter, page, person, stageName, stageKey]);
+  }, [phoneKey, nameQuery, filter, page, person, stageName, stageKey, linkedKey]);
 
   const patchParams = (edit: (next: URLSearchParams) => void) => {
     const nextParams = new URLSearchParams(searchParams);
@@ -282,7 +290,6 @@ const CrmLeads: React.FC = () => {
     <div className="crm-page crm-page--wide crm-dsh crm-list-v2">
       <header className="crm-dsh__head">
         <div className="crm-dsh__intro">
-          <p className="crm-kicker">Leads · {CRM_ROLE_LABELS[crmRole]}</p>
           <h1 className="crm-title">Leads</h1>
           <p className="crm-sub">
             {ownOnly
@@ -333,6 +340,9 @@ const CrmLeads: React.FC = () => {
               options={[
                 { value: '', label: 'Everyone I can see' },
                 { value: 'me', label: 'Only my leads' },
+                ...(crmRole === 'sales_manager'
+                  ? []
+                  : [{ value: 'unassigned', label: 'Nobody yet (unassigned)' }]),
                 ...people.map((p) => ({ value: p._id, label: p.isMe ? `${p.name} (me)` : p.name })),
               ]}
             />
@@ -364,7 +374,7 @@ const CrmLeads: React.FC = () => {
             'Loading leads…'
           ) : (
             <>
-              Showing <strong>{rangeFrom}</strong>–<strong>{rangeTo}</strong> of{' '}
+              Showing <strong>{rangeFrom}</strong> to <strong>{rangeTo}</strong> of{' '}
               <strong>{totalCount}</strong>
               {filter !== 'all'
                 ? ` · ${FILTERS.find((item) => item.key === filter)?.label || filter}`
@@ -388,6 +398,22 @@ const CrmLeads: React.FC = () => {
             Stage: {stageName} <span aria-hidden="true">✕</span>
           </button>
         ) : null}
+        {linked.map((item) => (
+          <button
+            key={item.keys[0]}
+            type="button"
+            className="crm-leads-stage-chip"
+            onClick={() =>
+              patchParams((next) => {
+                item.keys.forEach((k) => next.delete(k));
+                next.delete('p');
+              })
+            }
+            aria-label={`Remove filter: ${item.text}`}
+          >
+            {item.text} <span aria-hidden="true">✕</span>
+          </button>
+        ))}
       </div>
 
       <div className="crm-panel crm-leads-panel">

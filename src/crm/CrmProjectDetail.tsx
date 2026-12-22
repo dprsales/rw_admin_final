@@ -2,7 +2,6 @@ import React from 'react';
 import { Link, Navigate, useParams } from 'react-router-dom';
 import Cookies from 'js-cookie';
 import {
-  CRM_ROLE_LABELS,
   crmHomeRoute,
   isCrmLeadership,
   isCrmRole,
@@ -66,7 +65,6 @@ const CrmProjectDetail: React.FC = () => {
 
       <div className="crm-hero">
         <div>
-          <p className="crm-kicker">Project · {CRM_ROLE_LABELS[crmRole]}</p>
           <h1 className="crm-title">{project.name}</h1>
           <p className="crm-sub">
             Preview mandate home. Live project pages come after go-live wiring.

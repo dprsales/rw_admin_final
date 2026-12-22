@@ -5,7 +5,6 @@ import CallRoundedIcon from '@mui/icons-material/CallRounded';
 import WhatsAppIcon from '@mui/icons-material/WhatsApp';
 import OpenInNewRoundedIcon from '@mui/icons-material/OpenInNewRounded';
 import {
-  CRM_ROLE_LABELS,
   isCrmLeadership,
   isCrmRole,
   stubCrmRoleFromUserType,
@@ -109,7 +108,7 @@ function DayPanel({
   loading: boolean;
 }) {
   return (
-    <section className={`crm-dsh-card crm-day-card${tone ? ` crm-day-card--${tone}` : ''}`}>
+    <section className={`crm-dsh-card crm-day-card${tone && bucket.total ? ` crm-day-card--${tone}` : ''}`}>
       <header className="crm-dsh-card__head">
         <div>
           <h2>{title}</h2>
@@ -188,7 +187,6 @@ const CrmHome: React.FC = () => {
     <div className="crm-page crm-dsh">
       <header className="crm-dsh__head">
         <div className="crm-dsh__intro">
-          <p className="crm-kicker">My Day · {CRM_ROLE_LABELS[crmRole]}</p>
           <h1 className="crm-title">Today</h1>
           <p className="crm-sub">
             Hi {name}. These are the leads assigned to you, most urgent first.
@@ -248,7 +246,7 @@ const CrmHome: React.FC = () => {
             b: buckets.fresh,
           },
         ].map((tile) => (
-          <Link key={tile.key} to={tile.to} className={`crm-dsh-tile${tile.tone}`}>
+          <Link key={tile.key} to={tile.to} className={`crm-dsh-tile${tile.b.total ? tile.tone : ''}`}>
             <span className="crm-dsh-tile__label">{tile.label}</span>
             {stat(tile.b)}
             <span className="crm-dsh-tile__hint">{tile.hint}</span>

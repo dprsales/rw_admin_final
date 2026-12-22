@@ -362,12 +362,12 @@ export function RequirementConsentCard({ lead, readOnly = false }: { lead: LeadW
         </label>
 
         <label className="crm-form__field crm-form__field--wide">
-          <span>NDNC / do-not-call note</span>
+          <span>Do not call note</span>
           <input
             type="text"
             maxLength={300}
             value={form.ndncNote}
-            placeholder="e.g. Asked not to be called on 14 Dec, on NDNC list"
+            placeholder="e.g. Asked not to be called again, 14 Dec"
             onChange={(e) => {
               setSaved('');
               setForm((f) => ({ ...f, ndncNote: e.target.value }));

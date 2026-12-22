@@ -43,6 +43,9 @@ export function currentCrmSeat(): CrmRole {
   return stubCrmRoleFromUserType(userType);
 }
 
+/** The change log is super admin only; it is never a tick in People and access. */
+export const isSuperAdmin = () => Cookies.get('user_type') === 'super_admin';
+
 function isAdminLevel(userType: unknown): boolean {
   return roleSatisfies(userType, 'admin') || isLeadershipUserType(userType);
 }
