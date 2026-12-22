@@ -3,47 +3,10 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { getLeadChanges, type LeadChangeRow } from '../api/services';
 import DateField from '../Components/Inputs/DateField';
-import {
-  CRM_SOURCE_LABEL,
-  NEXT_ACTION_OPTIONS,
-  STAGE_LABEL,
-  TEMPERATURE_LABEL,
-} from '../Pages/Leads/Leads';
 import { isSuperAdmin } from './crmAccess';
-import { CALL_OUTCOMES } from './CrmLeadWork';
+import { fieldText, OUTCOME, valueText } from './changeText';
 import CrmEmpty from './CrmEmpty';
 import CrmSelect from './CrmSelect';
-
-const FIELD: Record<string, string> = {
-  name: 'Name',
-  phoneNumber: 'Phone',
-  email: 'Email',
-  stage: 'Stage',
-  status: 'Status',
-  temperature: 'Temperature',
-  ownerId: 'Owner',
-  projectId: 'Project link',
-  projectName: 'Project',
-  nextFollowUpAt: 'Follow-up',
-  nextAction: 'Next action',
-  lostReason: 'Lost reason',
-  budget: 'Budget',
-  configuration: 'Configuration',
-  loan: 'Loan',
-  purpose: 'Purpose',
-  decisionMaker: 'Decision maker',
-  marketingConsent: 'Marketing consent',
-  doNotCall: 'Do not call',
-  ndncNote: 'Do not call note',
-  crmSource: 'Source',
-  sourceLabel: 'Source name',
-  channelPartnerId: 'Channel partner link',
-  type: 'Form type',
-  formTrack: 'Service',
-  recommendedService: 'Suggested service',
-  message: 'Message',
-  note: 'Note',
-};
 
 const KIND: Record<string, string> = {
   lead_added: 'added lead',
@@ -55,46 +18,6 @@ const KIND: Record<string, string> = {
   call_logged: 'logged a call with',
   file_added: 'added a file to',
 };
-
-const NEXT: Record<string, string> = Object.fromEntries(
-  NEXT_ACTION_OPTIONS.map((o) => [o.value, o.label]),
-);
-const OUTCOME: Record<string, string> = Object.fromEntries(
-  CALL_OUTCOMES.map((o) => [o.value, o.label]),
-);
-
-/** "brief.brandName" reads as "Brief: brand name". */
-function fieldText(field: string) {
-  if (FIELD[field]) return FIELD[field];
-  const words = field
-    .replace(/^brief\./, '')
-    .replace(/([A-Z])/g, ' $1')
-    .toLowerCase();
-  return field.startsWith('brief.') ? `Brief: ${words}` : words;
-}
-
-function valueText(field: string, value: unknown): string {
-  if (value === null || value === undefined || value === '') return 'empty';
-  if (typeof value === 'boolean') return value ? 'Yes' : 'No';
-  if (field === 'nextFollowUpAt') {
-    return new Date(String(value)).toLocaleString('en-IN', {
-      day: 'numeric',
-      month: 'short',
-      year: 'numeric',
-      hour: 'numeric',
-      minute: '2-digit',
-      timeZone: 'Asia/Kolkata',
-    });
-  }
-  const text = String(value);
-  if (field === 'stage') return STAGE_LABEL[text] || text;
-  if (field === 'temperature') return TEMPERATURE_LABEL[text] || text;
-  if (field === 'crmSource') return CRM_SOURCE_LABEL[text] || text;
-  if (field === 'nextAction') return NEXT[text] || text;
-  if (Array.isArray(value)) return value.map(String).join(', ');
-  if (typeof value === 'object') return JSON.stringify(value);
-  return text;
-}
 
 /** Ids mean nothing on screen: hide a link id when the readable name changed with it. */
 const shownChanges = (row: LeadChangeRow) =>

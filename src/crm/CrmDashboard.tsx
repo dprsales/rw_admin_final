@@ -23,7 +23,7 @@ import CrmOwnNumbers from './CrmOwnNumbers';
 import CrmSelect from './CrmSelect';
 import { deskMui } from './crmMuiTheme';
 import { ageDaysFrom, leadSourceLabel } from './crmLeadRows';
-import { STAGE_LABEL } from '../Pages/Leads/Leads';
+import CrmActivityFeed from './CrmActivityFeed';
 import CrmNum from './CrmNum';
 import { CALL_OUTCOMES } from './CrmLeadWork';
 import { dayText, leadListLink, type ListLink } from './crmListLink';
@@ -541,63 +541,6 @@ const Ages: React.FC<{ data?: LeadershipDashboard; base: ListLink }> = ({ data, 
   );
 };
 
-function agoText(at: string) {
-  const mins = Math.max(0, Math.floor((Date.now() - Date.parse(at)) / 60e3));
-  if (mins < 1) return 'now';
-  if (mins < 60) return `${mins} min`;
-  if (mins < 1440) return `${Math.floor(mins / 60)} h`;
-  return `${Math.floor(mins / 1440)} d`;
-}
-
-/** What happened last across the leads: arrivals, calls, stage moves, notes and assignments. */
-const Activity: React.FC<{ data?: LeadershipDashboard }> = ({ data }) => {
-  const names = new Map((data?.options.sources || []).map((x) => [x.key, leadSourceLabel(x)]));
-  const say = (x: LeadershipDashboard['activity'][number]) => {
-    const who = <strong>{x.who || 'Someone'}</strong>;
-    const lead =
-      x.count > 1 ? (
-        <strong>{plural(x.count, 'lead')}</strong>
-      ) : (
-        <Link to={`/crm/leads/${x.leadId}`}>{x.leadName || 'a lead'}</Link>
-      );
-    if (x.kind === 'new') return <>{lead} came in from {names.get(x.value) || 'an unknown source'}</>;
-    if (x.kind === 'call')
-      return <>{who} called {lead}: {CALL_OUTCOMES.find((o) => o.value === x.value)?.label || 'logged'}</>;
-    if (x.kind === 'stage')
-      return <>{who} moved {lead} to {(STAGE_LABEL as Record<string, string>)[x.value] || x.value}</>;
-    if (x.kind === 'owner') return <>{who} assigned {lead} to {x.value}</>;
-    if (x.kind === 'unowned') return <>{who} took the owner off {lead}</>;
-    return <>{who} wrote a note on {lead}</>;
-  };
-  return (
-    <section className="crm-dsh-card crm-ld-feed" aria-labelledby="ld-feed">
-      <header className="crm-dsh-card__head">
-        <div>
-          <h2 id="ld-feed">Latest activity</h2>
-          <p>Newest first, refreshed every minute</p>
-        </div>
-      </header>
-      {!data ? (
-        <Skel tall />
-      ) : !data.activity.length ? (
-        <p className="crm-dsh-empty">Nothing has happened on these leads yet.</p>
-      ) : (
-        <ol>
-          {data.activity.map((x, i) => (
-            <li key={`${x.leadId}-${x.at}-${i}`} className={`is-${x.kind}`}>
-              <p>{say(x)}</p>
-              <time dateTime={x.at} title={new Date(x.at).toLocaleString('en-IN')}>
-                {agoText(x.at)}
-              </time>
-              {x.note ? <q>{x.note}</q> : null}
-            </li>
-          ))}
-        </ol>
-      )}
-    </section>
-  );
-};
-
 /* Funnel */
 const Funnel: React.FC<{ data?: LeadershipDashboard; inDates: ListLink }> = ({ data, inDates }) => {
   const steps = data?.funnel.steps || [];
@@ -907,7 +850,7 @@ const Projects: React.FC<{
   const rows = all ? top : top.slice(0, 6);
   const more = (data?.projects.count || 0) - top.length;
   return (
-    <section className="crm-dsh-card" aria-labelledby="ld-projects">
+    <section className="crm-dsh-card crm-dsh-card--wide" aria-labelledby="ld-projects">
       <header className="crm-dsh-card__head">
         <div>
           <h2 id="ld-projects">Projects</h2>
@@ -1304,8 +1247,11 @@ const LeadershipView: React.FC = () => {
           <div className="crm-dsh__grid">
             <PerDay data={data} base={base} />
             <Attention team={people.data} base={base} />
-            <Ages data={data} base={base} />
-            <Activity data={data} />
+            <div className="crm-ld-col crm-ld-col--open">
+              <Ages data={data} base={base} />
+              <Temperature data={data} base={base} />
+            </div>
+            <CrmActivityFeed data={data} />
             <Funnel data={data} inDates={inDates} />
             <div className="crm-ld-col">
               <Sources data={data} inDates={inDates} setFilter={setFilter} />
@@ -1313,7 +1259,6 @@ const LeadershipView: React.FC = () => {
             </div>
             <Team team={people.data} base={base} days={days} setFilter={setFilter} />
             <Projects data={data} inDates={inDates} setFilter={setFilter} />
-            <Temperature data={data} base={base} />
           </div>
         </div>
       </div>

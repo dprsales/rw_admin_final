@@ -57,6 +57,8 @@ import {
   getVendorPartners,
 } from '../../api/services';
 import { tokens } from '../../Theme/tokens';
+import { canSeeActivity } from '../../utils/roles';
+import ActivityPanel from '../Activity/ActivityPanel';
 
 /* ── brand tokens (black shell, charcoal panels, antique gold) ─ */
 const GOLD = tokens.gold;
@@ -496,7 +498,7 @@ const MasterData: React.FC = () => {
               : (
                 <Box sx={{ height: 210 }}>
                   <ResponsiveContainer width="100%" height="100%">
-                    <AreaChart data={visitorData} margin={{ top: 6, right: 6, left: -18, bottom: 0 }}>
+                    <AreaChart data={visitorData} margin={{ top: 6, right: 6, left: 0, bottom: 0 }}>
                       <defs>
                         <linearGradient id="visitFill" x1="0" y1="0" x2="0" y2="1">
                           <stop offset="0%" stopColor={GOLD} stopOpacity={0.42} />
@@ -596,9 +598,9 @@ const MasterData: React.FC = () => {
           ) : null}
           {leadsQ.isPending ? <Skeleton variant="rounded" height={220} sx={{ bgcolor: tokens.overlay }} />
             : (
-              <Box sx={{ height: flowView === 'daily' ? 212 : 238 }}>
+              <Box sx={{ height: flowView === 'daily' ? 318 : 344 }}>
                 <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={flowView === 'stage' ? stageData : dailyData} margin={{ top: 6, right: 4, left: -20, bottom: 0 }} barSize={flowView === 'stage' ? 24 : 18}>
+                  <BarChart data={flowView === 'stage' ? stageData : dailyData} margin={{ top: 6, right: 4, left: 0, bottom: 0 }} barSize={flowView === 'stage' ? 24 : 18}>
                     <CartesianGrid stroke={tokens.border} vertical={false} />
                     <XAxis dataKey="name" {...axisProps} interval={0} tickFormatter={(v: string) => (flowView === 'daily' && range === 14 ? v.split(' ')[1] : v)} />
                     <YAxis allowDecimals={false} {...axisProps} width={32} />
@@ -614,10 +616,14 @@ const MasterData: React.FC = () => {
             )}
         </Panel>
 
-        <Panel title="Latest activity" subtitle="Newest records across the app" minHeight={300}>
-          {activity.length === 0 ? <Empty label="No recent activity" />
-            : activity.map((item, index) => <ActivityRow key={item.id} item={item} divider={index < activity.length - 1} />)}
-        </Panel>
+        {canSeeActivity(Cookies.get('user_type')) ? (
+          <ActivityPanel />
+        ) : (
+          <Panel title="Latest activity" subtitle="Newest records across the app" minHeight={300}>
+            {activity.length === 0 ? <Empty label="No recent activity" />
+              : activity.map((item, index) => <ActivityRow key={item.id} item={item} divider={index < activity.length - 1} />)}
+          </Panel>
+        )}
       </Box>
 
       {/* follow-ups + quick actions */}

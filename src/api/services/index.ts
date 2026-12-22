@@ -429,6 +429,42 @@ export const getLeadChanges = async (
   rows: LeadChangeRow[];
 }> => (await http.get('/leads/meta/changes', { params })).data;
 
+export type ActivityRow = {
+  _id: string;
+  at: string;
+  area: 'leads' | 'careers' | 'marketing';
+  kind: 'added' | 'changed' | 'deleted' | 'note' | 'note_edited' | 'note_deleted' | 'call' | 'file';
+  recordType: 'lead' | 'application' | 'resume' | 'hiring_post' | 'job' | 'checklist';
+  recordId: string;
+  title: string;
+  phone: string;
+  personId: string | null;
+  personName: string;
+  changes: { field: string; from: unknown; to: unknown; hidden?: boolean }[];
+  text: string;
+};
+export type ActivityFilters = {
+  area?: string;
+  person?: string;
+  kind?: string;
+  from?: string;
+  to?: string;
+  q?: string;
+  page?: number;
+  limit?: number;
+};
+/** Super admin, admin and CEO: who did what across leads, careers and marketing. */
+export const getActivityLog = async (
+  params: ActivityFilters,
+): Promise<{
+  total: number;
+  page: number;
+  totalPages: number;
+  since: string | null;
+  people: { _id: string; name: string }[];
+  rows: ActivityRow[];
+}> => (await http.get('/activity-log', { params })).data;
+
 /** Day 37: people this viewer may filter the CRM lead list by (manager: their line). */
 export type LinePerson = { _id: string; name: string; isMe: boolean };
 export const getLinePeople = async (): Promise<LinePerson[]> => {

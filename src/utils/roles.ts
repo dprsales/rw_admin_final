@@ -332,6 +332,10 @@ export function homeRoute(role: unknown, menuAccess?: string[] | null): string {
   return routes[0] ?? '/login';
 }
 
+/** Company-wide history. Same three seats as ACTIVITY_READERS in the API, which decides. */
+export const canSeeActivity = (role: unknown): boolean =>
+  role === 'super_admin' || role === 'admin' || role === 'ceo';
+
 /** CEO with role defaults (no custom menus): view seat. Custom Write overrides this. */
 export function isViewOnlySeat(role: unknown, menuWriteAccess?: string[] | null): boolean {
   if (typeof role !== 'string' || role !== 'ceo') return false;
@@ -402,6 +406,7 @@ export function canOpenRoute(
   path: string,
   menuAccess?: string[] | null,
 ): boolean {
+  if (path === '/activity') return canSeeActivity(role);
   const routes = allowedRoutes(role, menuAccess);
   if (routes === null) {
     return true;

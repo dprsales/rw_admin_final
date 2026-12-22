@@ -27,6 +27,7 @@ import AccountBalanceWalletRoundedIcon from '@mui/icons-material/AccountBalanceW
 import ArticleRoundedIcon from '@mui/icons-material/ArticleRounded';
 import PhotoLibraryRoundedIcon from '@mui/icons-material/PhotoLibraryRounded';
 import HubRoundedIcon from '@mui/icons-material/HubRounded';
+import HistoryRoundedIcon from '@mui/icons-material/HistoryRounded';
 import { useNavigate } from 'react-router-dom';
 import Cookies from 'js-cookie';
 import { sidebarSkyline } from '../../assets';
@@ -42,6 +43,7 @@ interface TabPanelProps {
 /** One icon per screen — no more repeated Dashboard/Leads/Users placeholders. */
 export const adminTabs: TabPanelProps[] = [
   { icon: SpaceDashboardRoundedIcon, label: 'Dashboard', route: '/dashboard' },
+  { icon: HistoryRoundedIcon, label: 'Activity', route: '/activity' },
   { icon: AccountBalanceWalletRoundedIcon, label: 'Spend', route: '/money' },
   { icon: FolderOpenRoundedIcon, label: 'Projects', route: '/projects' },
   { icon: PersonSearchRoundedIcon, label: 'Leads', route: '/leads' },

@@ -78,6 +78,7 @@ const Header: React.FC<HeaderProps> = ({
 
   const tabLabels: { [key: string]: string } = {
     '/dashboard': 'Dashboard',
+    '/activity': 'Activity',
     '/projects': 'Projects',
     '/leads': 'Leads',
     '/applications': 'Careers',
