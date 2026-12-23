@@ -4048,6 +4048,12 @@ a.crm-btn {
   margin-bottom: 2px;
 }
 
+.crm-link-form__actions {
+  grid-column: 1 / -1;
+  display: flex;
+  gap: 8px 10px;
+}
+
 .crm-mention-list {
   display: flex;
   flex-wrap: wrap;
@@ -6156,6 +6162,8 @@ a.crm-ld-num:hover {
 .crm-lead-v2 .crm-panel > .crm-form__actions,
 .crm-lead-v2 .crm-call-card__foot,
 .crm-lead-v2 .crm-note-box .crm-lead-note,
+.crm-lead-v2 .crm-note-box .crm-link-form,
+.crm-lead-v2 .crm-note-box .crm-lead-hint,
 .crm-lead-v2 .crm-note-box .crm-form__actions {
   padding-left: 18px;
   padding-right: 18px;

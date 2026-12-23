@@ -63,7 +63,7 @@ const Activity: React.FC = () => {
         Activity
       </Typography>
       <Typography sx={{ fontSize: 13, color: tokens.textMuted, mt: 0.5, mb: 2 }}>
-        Who did what in leads, careers and marketing. Nobody can edit or delete these lines.
+        Who did what in leads, careers and marketing. Nobody can edit or delete these lines. Super admin changes are not listed.
       </Typography>
 
       <Box sx={{ mb: 1.5 }}>

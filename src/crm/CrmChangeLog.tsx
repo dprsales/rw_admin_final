@@ -159,7 +159,7 @@ export const LeadChangeHistory: React.FC<{ leadId: string }> = ({ leadId }) => {
       <header className="crm-dsh-card__head">
         <div>
           <h2 id="lead-changes">Change history</h2>
-          <p>Who changed what on this lead. Only super admin sees this.</p>
+          <p>Who changed what on this lead. Only super admin sees this. Super admin changes are not listed.</p>
         </div>
         <button
           type="button"
@@ -243,7 +243,7 @@ const CrmChangeLog: React.FC = () => {
         <div className="crm-dsh__intro">
           <h1 className="crm-title">Change log</h1>
           <p className="crm-sub">
-            Who did what on every lead, newest first. Nobody can edit or delete these lines.
+            Who did what on every lead, newest first. Nobody can edit or delete these lines. Super admin changes are not listed.
           </p>
         </div>
       </header>

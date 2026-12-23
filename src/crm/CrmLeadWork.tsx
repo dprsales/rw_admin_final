@@ -9,7 +9,9 @@ import TextField from '@mui/material/TextField';
 import { ThemeProvider } from '@mui/material/styles';
 import { deskMui } from './crmMuiTheme';
 import CrmSelect from './CrmSelect';
+import { linkHost } from '../Components/Inputs/linkText';
 import {
+  addLeadLink,
   addLeadNote,
   assignLeadOwner,
   getAssignOptions,
@@ -718,6 +720,10 @@ export function LeadTimelinePanel({ leadId, readOnly = false }: { leadId: string
   const fileInput = useRef<HTMLInputElement | null>(null);
   const [note, setNote] = useState('');
   const [status, setStatus] = useState<{ ok: boolean; text: string } | null>(null);
+  const [linkOpen, setLinkOpen] = useState(false);
+  const [linkUrl, setLinkUrl] = useState('');
+  const [linkTitle, setLinkTitle] = useState('');
+  const linkButton = useRef<HTMLButtonElement | null>(null);
 
   const activitiesQuery = useQuery({
     queryKey: ['leads', 'activities', leadId],
@@ -781,8 +787,13 @@ export function LeadTimelinePanel({ leadId, readOnly = false }: { leadId: string
       out.push({
         id: `file-${f._id}`,
         at: f.createdAt || '',
-        title: `File from ${fileWho(f)}: ${fileTitle(f)}`,
-        detail: f.caption && f.caption !== fileTitle(f) ? f.caption : undefined,
+        title: `${f.kind === 'link' ? 'Link' : 'File'} from ${fileWho(f)}: ${fileTitle(f)}`,
+        detail:
+          f.kind === 'link'
+            ? linkHost(f.url)
+            : f.caption && f.caption !== fileTitle(f)
+              ? f.caption
+              : undefined,
         href: f.url,
         kind: 'file',
       });
@@ -811,6 +822,22 @@ export function LeadTimelinePanel({ leadId, readOnly = false }: { leadId: string
       invalidate();
     },
     onError: (error) => setStatus({ ok: false, text: apiError(error, 'Could not attach the file.') }),
+  });
+
+  const closeLink = () => {
+    setLinkOpen(false);
+    setLinkUrl('');
+    setLinkTitle('');
+    linkButton.current?.focus();
+  };
+  const addLink = useMutation({
+    mutationFn: () => addLeadLink(leadId, { url: linkUrl.trim(), title: linkTitle.trim() || undefined }),
+    onSuccess: () => {
+      closeLink();
+      setStatus({ ok: true, text: 'Link added.' });
+      invalidate();
+    },
+    onError: (error) => setStatus({ ok: false, text: apiError(error, 'Could not add the link.') }),
   });
 
   // Suggest teammates while the word being typed starts with @.
@@ -874,6 +901,19 @@ export function LeadTimelinePanel({ leadId, readOnly = false }: { leadId: string
           >
             {upload.isPending ? 'Uploading…' : 'Attach file'}
           </button>
+          <button
+            ref={linkButton}
+            type="button"
+            className="crm-btn crm-btn--sm crm-btn--ghost"
+            aria-expanded={linkOpen}
+            onClick={() => {
+              setStatus(null);
+              if (linkOpen) closeLink();
+              else setLinkOpen(true);
+            }}
+          >
+            Add link
+          </button>
           <input
             ref={fileInput}
             type="file"
@@ -891,8 +931,54 @@ export function LeadTimelinePanel({ leadId, readOnly = false }: { leadId: string
             </span>
           ) : null}
         </div>
+        {linkOpen ? (
+          <form
+            className="crm-form crm-link-form"
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (linkUrl.trim() && !addLink.isPending) addLink.mutate();
+            }}
+          >
+            <label className="crm-form__field">
+              <span>Document link</span>
+              <input
+                autoFocus
+                type="text"
+                inputMode="url"
+                autoComplete="off"
+                maxLength={2000}
+                value={linkUrl}
+                placeholder="Paste the Google Drive or other link"
+                onChange={(e) => {
+                  setStatus(null);
+                  setLinkUrl(e.target.value);
+                }}
+              />
+            </label>
+            <label className="crm-form__field">
+              <span>Name (optional)</span>
+              <input
+                type="text"
+                autoComplete="off"
+                maxLength={120}
+                value={linkTitle}
+                placeholder="e.g. Cost sheet"
+                onChange={(e) => setLinkTitle(e.target.value)}
+              />
+            </label>
+            <div className="crm-link-form__actions">
+              <button type="submit" className="crm-btn crm-btn--sm" disabled={!linkUrl.trim() || addLink.isPending}>
+                {addLink.isPending ? 'Saving…' : 'Save link'}
+              </button>
+              <button type="button" className="crm-btn crm-btn--sm crm-btn--ghost" onClick={closeLink}>
+                Cancel
+              </button>
+            </div>
+          </form>
+        ) : null}
         <p className="crm-lead-hint crm-lead-hint--flush">
-          A note does not change the stage. Files: cost sheet, brochure or other PDF or image, up to 15 MB.
+          A note does not change the stage. Files: cost sheet, brochure or other PDF or image, up to 15 MB. A link
+          stops working if the customer removes the file, so attach important ones.
         </p>
       </div>
       )}

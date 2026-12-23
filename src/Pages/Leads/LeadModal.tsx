@@ -18,6 +18,7 @@ import Cookies from 'js-cookie';
 import { deskLabel } from '../../utils/deskTag';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'react-toastify';
+import { linkHost } from '../../Components/Inputs/linkText';
 import ConfirmDialog from '../../Components/ConfirmDialog';
 import {
   CALL_STATUS_LABEL,
@@ -55,6 +56,7 @@ import {
   updateLead,
   updateLeadNote,
   uploadLeadDocument,
+  addLeadLink,
   uploadLeadFile,
   type AssignableOwner,
   type LeadFileRow,
@@ -347,6 +349,9 @@ const LeadModal: React.FC<LeadModalProps> = ({
   const reportFiles = files.filter((row) => row.kind === 'generated' || Boolean(row.slug));
   const [fileBusyId, setFileBusyId] = useState<string | null>(null);
   const [fileError, setFileError] = useState('');
+  const [linkOpen, setLinkOpen] = useState(false);
+  const [linkUrl, setLinkUrl] = useState('');
+  const [linkTitle, setLinkTitle] = useState('');
 
   const onPickReport = async (picked: File | null) => {
     if (!picked || !lead._id) return;
@@ -390,6 +395,29 @@ const LeadModal: React.FC<LeadModalProps> = ({
           : null) ||
         'Could not upload the brochure.';
       setFileError(typeof msg === 'string' ? msg : 'Could not upload the brochure.');
+    } finally {
+      setFileBusyId(null);
+    }
+  };
+
+  const closeLink = () => {
+    setLinkOpen(false);
+    setLinkUrl('');
+    setLinkTitle('');
+  };
+
+  const onAddLink = async () => {
+    if (!linkUrl.trim() || !lead._id || fileBusyId) return;
+    setFileError('');
+    setFileBusyId('link');
+    try {
+      await addLeadLink(String(lead._id), { url: linkUrl.trim(), title: linkTitle.trim() || undefined });
+      toast.success('Link saved on this lead');
+      closeLink();
+      queryClient.invalidateQueries({ queryKey: ['lead-files', lead._id] });
+    } catch (err: any) {
+      const msg = err?.response?.data?.message;
+      setFileError((Array.isArray(msg) ? msg.join(', ') : msg) || 'Could not add the link.');
     } finally {
       setFileBusyId(null);
     }
@@ -1114,11 +1142,11 @@ const LeadModal: React.FC<LeadModalProps> = ({
 
           {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
 
-          <Section title="Brochures">
+          <Section title="Brochures and links">
             <Box sx={{ py: 1.25 }}>
               <Typography variant="body2" sx={{ color: 'text.secondary', mb: 1.25 }}>
                 WhatsApp files land here when the inbound webhook is live. If a brochure
-                already sat in the chat, upload that PDF here.
+                already sat in the chat, upload that PDF here. If the customer sent a link, add it here.
               </Typography>
               {canWrite ? (
                 <Button
@@ -1141,6 +1169,66 @@ const LeadModal: React.FC<LeadModalProps> = ({
                   />
                 </Button>
               ) : null}
+              {canWrite ? (
+                <Button
+                  variant="outlined"
+                  size="small"
+                  aria-expanded={linkOpen}
+                  onClick={() => {
+                    setFileError('');
+                    if (linkOpen) closeLink();
+                    else setLinkOpen(true);
+                  }}
+                  sx={{ textTransform: 'none', fontWeight: 600, mb: 1.5, ml: 1 }}
+                >
+                  Add link
+                </Button>
+              ) : null}
+              {canWrite && linkOpen ? (
+                <Stack
+                  component="form"
+                  spacing={1.25}
+                  sx={{ mb: 1.5 }}
+                  onSubmit={(e: React.FormEvent) => {
+                    e.preventDefault();
+                    void onAddLink();
+                  }}
+                >
+                  <TextField
+                    autoFocus
+                    fullWidth
+                    size="small"
+                    label="Document link"
+                    placeholder="Paste the Google Drive or other link"
+                    value={linkUrl}
+                    onChange={(e) => setLinkUrl(e.target.value)}
+                    inputProps={{ maxLength: 2000, inputMode: 'url', autoComplete: 'off' }}
+                  />
+                  <TextField
+                    fullWidth
+                    size="small"
+                    label="Name (optional)"
+                    placeholder="e.g. Cost sheet"
+                    value={linkTitle}
+                    onChange={(e) => setLinkTitle(e.target.value)}
+                    inputProps={{ maxLength: 120, autoComplete: 'off' }}
+                  />
+                  <Stack direction="row" spacing={1}>
+                    <Button
+                      type="submit"
+                      variant="contained"
+                      size="small"
+                      disabled={!linkUrl.trim() || fileBusyId === 'link'}
+                      sx={{ textTransform: 'none', fontWeight: 600 }}
+                    >
+                      {fileBusyId === 'link' ? 'Saving…' : 'Save link'}
+                    </Button>
+                    <Button size="small" onClick={closeLink} sx={{ textTransform: 'none' }}>
+                      Cancel
+                    </Button>
+                  </Stack>
+                </Stack>
+              ) : null}
               {fileError && (
                 <Alert severity="error" sx={{ mb: 1.5 }}>{fileError}</Alert>
               )}
@@ -1148,15 +1236,17 @@ const LeadModal: React.FC<LeadModalProps> = ({
                 <Typography variant="body2" color="text.secondary">Loading files…</Typography>
               )}
               {!filesQuery.isLoading && brochureFiles.length === 0 && (
-                <Typography variant="body2" color="text.secondary">No brochures on this lead yet.</Typography>
+                <Typography variant="body2" color="text.secondary">No brochures or links on this lead yet.</Typography>
               )}
               {brochureFiles.map((row) => (
                 <Box key={row._id} sx={{ mb: 1.5 }}>
                   <Typography variant="body2" sx={{ fontWeight: 600 }}>
-                    {row.fileName || 'Brochure'}
+                    {row.title || row.fileName || 'Brochure'}
                   </Typography>
                   <Typography variant="caption" color="text.secondary" sx={{ display: 'block' }}>
-                    {row.source === 'whatsapp' ? 'WhatsApp' : 'Team upload'}
+                    {row.kind === 'link'
+                      ? `Link · ${linkHost(row.url)}`
+                      : row.source === 'whatsapp' ? 'WhatsApp' : 'Team upload'}
                     {row.createdAt ? ` · ${new Date(row.createdAt).toLocaleString()}` : ''}
                     {row.senderName ? ` · ${row.senderName}` : ''}
                   </Typography>

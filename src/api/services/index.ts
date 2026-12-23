@@ -759,6 +759,12 @@ export const uploadLeadFile = async (leadId: string, file: File) => {
   return response.data as { ok: boolean; status: string; file: LeadFileRow };
 };
 
+/** A document the customer shared as a link. The address is saved, not a copy. */
+export const addLeadLink = async (leadId: string, body: { url: string; title?: string }) => {
+  const response = await http.post(`/leads/${encodeURIComponent(String(leadId))}/links`, body);
+  return response.data as { ok: boolean; status: string; file: LeadFileRow };
+};
+
 export const uploadLeadDocument = async (
   leadId: string,
   file: File,
