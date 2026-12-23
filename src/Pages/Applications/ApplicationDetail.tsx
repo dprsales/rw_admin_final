@@ -3,6 +3,7 @@ import {
   Box,
   Button,
   Chip,
+  Divider,
   IconButton,
   Link,
   Paper,
@@ -37,6 +38,7 @@ import { WriteOnly } from '../../utils/menuWrite';
 import { printApplication } from './printApplication';
 import { openSignedLink } from '../../utils/openSignedLink';
 import ResumeHiringPanel from './ResumeHiringPanel';
+import CandidateEmailDialog from './CandidateEmailDialog';
 import {
   Application,
   CHARACTER_PROMPTS,
@@ -54,6 +56,7 @@ const ApplicationDetail: React.FC = () => {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [deleteOpen, setDeleteOpen] = useState(false);
+  const [emailOpen, setEmailOpen] = useState(false);
   const [downloading, setDownloading] = useState(false);
 
   const { data: application, isPending, error } = useQuery<Application, Error>({
@@ -248,15 +251,16 @@ const ApplicationDetail: React.FC = () => {
             </DetailGrid>
             <Stack direction="row" spacing={1} useFlexGap flexWrap="wrap" sx={{ mt: 2 }}>
               {application.email && (
-                <Button
-                  size="small"
-                  variant="outlined"
-                  startIcon={<MailOutline />}
-                  href={`mailto:${application.email}`}
-                  component="a"
-                >
-                  Email candidate
-                </Button>
+                <WriteOnly>
+                  <Button
+                    size="small"
+                    variant="outlined"
+                    startIcon={<MailOutline />}
+                    onClick={() => setEmailOpen(true)}
+                  >
+                    Email candidate
+                  </Button>
+                </WriteOnly>
               )}
               {application.number && (
                 <Button
@@ -335,6 +339,26 @@ const ApplicationDetail: React.FC = () => {
 
         <Stack spacing={2}>
           <ResumeHiringPanel applicationId={application._id} />
+          {application.emails?.length ? (
+            <Section title="Emails sent">
+              <Stack spacing={2} divider={<Divider />}>
+                {[...application.emails].reverse().map((email) => (
+                  <Box key={email._id}>
+                    <Typography variant="body2" sx={{ fontWeight: 600, wordBreak: 'break-word' }}>
+                      {email.subject}
+                    </Typography>
+                    <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mb: 0.75, wordBreak: 'break-word' }}>
+                      {new Date(email.sentAt).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })}
+                      {email.sentBy ? ` by ${email.sentBy}` : ''}
+                    </Typography>
+                    <Typography variant="body2" sx={{ whiteSpace: 'pre-wrap', wordBreak: 'break-word', lineHeight: 1.6 }}>
+                      {email.body}
+                    </Typography>
+                  </Box>
+                ))}
+              </Stack>
+            </Section>
+          ) : null}
           {showHexaco && (
             <Section title="HEXACO scorecard">
               {application.hexacoOverall && (
@@ -452,6 +476,12 @@ const ApplicationDetail: React.FC = () => {
           </WriteOnly>
         </Stack>
       </Box>
+
+      <CandidateEmailDialog
+        open={emailOpen}
+        application={application}
+        onClose={() => setEmailOpen(false)}
+      />
 
       <ConfirmDialog
         open={deleteOpen}

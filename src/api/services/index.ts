@@ -932,6 +932,12 @@ export const getApplicationDetails = (applicationId: string) => {
   return http.get(`/applications/${applicationId}`);
 };
 
+/** Sends to the address on the application and returns the updated application. */
+export const sendApplicationEmail = async (applicationId: string, input: { subject: string; body: string }) => {
+  const response = await http.post(`/applications/${encodeURIComponent(applicationId)}/emails`, input);
+  return response.data;
+};
+
 export const deleteApplication = (applicationId: string) => {
   return http.delete(`/applications/${applicationId}`);
 };

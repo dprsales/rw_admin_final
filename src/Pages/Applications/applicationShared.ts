@@ -35,6 +35,8 @@ export interface Application {
   hasResume?: boolean;
   /** Hiring status from the Resume bank, null until the application is linked. */
   hiring?: { status: import('../../api/services').ResumeStatus; personId: string; notes: number } | null;
+  /** Emails HR sent from admin. Only on the detail page. */
+  emails?: { _id: string; to: string; subject: string; body: string; sentBy?: string; sentAt: string }[];
   createdAt: string;
 
   qImpact?: string;
