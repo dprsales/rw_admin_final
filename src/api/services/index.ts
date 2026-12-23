@@ -362,7 +362,7 @@ export type LeadershipDashboard = {
   };
 };
 export const getLeadershipDashboard = async (params: DashboardFilters): Promise<LeadershipDashboard> =>
-  (await http.get('/leads/meta/dashboard', { params })).data;
+  (await http.get('/leads/meta/dashboard', { params, quiet: true })).data;
 
 export type TeamRow = {
   personId: string;
@@ -394,7 +394,7 @@ export type LeadershipTeam = {
   attention: Record<'unassigned' | 'overdue' | 'hotNoFollowUp' | 'untouched', AttentionList>;
 };
 export const getLeadershipTeam = async (params: DashboardFilters): Promise<LeadershipTeam> =>
-  (await http.get('/leads/meta/dashboard/team', { params })).data;
+  (await http.get('/leads/meta/dashboard/team', { params, quiet: true })).data;
 
 /** Super admin only: who did what on leads. Read only by design. */
 export type LeadChangeRow = {

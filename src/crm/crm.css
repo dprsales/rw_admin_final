@@ -1138,6 +1138,15 @@ body.crm-nav-lock {
   color: #ffc857;
 }
 
+.crm-ld-failed {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  font-size: 13px;
+}
+
 .crm-lead-back {
   display: inline-flex;
   align-items: center;
@@ -5390,8 +5399,8 @@ fieldset.crm-form:disabled {
 .crm-ld-num {
   display: inline-block;
   min-width: 1ch;
-  padding: 4px 6px;
-  margin: -4px -6px;
+  padding: 4px 8px;
+  margin: -4px -8px;
   border-radius: var(--crm-radius-sm);
   color: var(--crm-ink);
   font-weight: 700;
@@ -6429,3 +6438,20 @@ button.crm-act__note span {
 button.crm-act__note.is-open span { display: block; white-space: pre-line; }
 button.crm-act__note em { font-style: normal; font-weight: 600; font-size: 12px; color: var(--crm-gold); }
 @media (prefers-reduced-motion: reduce) { .crm-act__item { transition: none; } }
+
+/* Dashboard: easy to tap, and never hidden behind the top or bottom bar while tabbing. */
+.crm-ld .crm-dsh-card__link { min-height: 24px; }
+.crm-ld .crm-ld-sort { min-width: 24px; }
+a.crm-ld-num { min-width: 24px; box-sizing: border-box; }
+.crm-ld :is(a, button, [role="combobox"]) { scroll-margin: 72px 0; }
+.crm-ld :is(.crm-ld-rows__note, .crm-dsh-legend__pct) { white-space: nowrap; }
+
+@media (max-width: 480px) {
+  .crm-ld-filters > .crm-seg {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    width: 100%;
+  }
+  .crm-ld-filters > .crm-seg .crm-seg__btn { grid-column: span 2; padding: 0 6px; }
+  .crm-ld-filters > .crm-seg .crm-seg__btn:nth-child(n + 4) { grid-column: span 3; }
+}

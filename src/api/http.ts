@@ -7,6 +7,13 @@ const apiBase =
   (import.meta as any).env?.VITE_API_BASE_URL ||
   "https://api.rajivwilliams.com";
 
+declare module "axios" {
+  interface AxiosRequestConfig {
+    /** The page shows its own message when this request fails, so no pop-up. */
+    quiet?: boolean;
+  }
+}
+
 export const http = axios.create({
   baseURL: String(apiBase).replace(/\/$/, ""),
   headers: {
@@ -38,7 +45,7 @@ http.interceptors.response.use(
   },
   function (err) {
     if (err.message === "Network Error") {
-      toast.error("Network error. Check your connection and try again.");
+      if (!err.config?.quiet) toast.error("Network error. Check your connection and try again.");
     } else if (err.response && err.response.status === 401) {
       Cookies.remove("access_token");
       localStorage.clear();

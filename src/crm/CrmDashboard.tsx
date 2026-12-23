@@ -58,7 +58,13 @@ const WORKING_STAGES = [
 ].join(',');
 
 const fmt = (n: number) => n.toLocaleString('en-IN');
-const pct = (part: number, whole: number) => (whole > 0 ? Math.round((part / whole) * 100) : 0);
+/** Never rounds a few leads down to 0%, or nearly all of them up to 100%. */
+const pct = (part: number, whole: number) => {
+  if (part <= 0 || whole <= 0) return '0%';
+  if (part < whole && part / whole > 0.995) return '>99%';
+  if (part / whole < 0.005) return '<1%';
+  return `${Math.round((part / whole) * 100)}%`;
+};
 const plural = (n: number, one: string, many = `${one}s`) => `${fmt(n)} ${n === 1 ? one : many}`;
 const daysText = (n: number) => (n <= 0 ? 'today' : plural(n, 'day'));
 const todayYmd = () => new Date(Date.now() + 5.5 * 3600e3).toISOString().slice(0, 10);
@@ -279,9 +285,11 @@ const PerDay: React.FC<{
             </span>
             <span className="crm-dsh-trend__cmp is-flat">
               {on
-                ? `${pct(on.n, total)}% of these dates`
+                ? `${pct(on.n, total)} of these dates`
                 : view === 'leads'
-                  ? `About ${(total / Math.max(1, days.length)).toFixed(1)} a day`
+                  ? total && days.length > 1
+                    ? `About ${(total / days.length).toFixed(1)} a day`
+                    : null
                   : data.calls.firstCallAt
                     ? `Call logging began ${dayText(data.calls.firstCallAt.slice(0, 10))}`
                     : 'Nobody has logged a call yet'}
@@ -447,7 +455,7 @@ const Attention: React.FC<{ team?: LeadershipTeam; base: ListLink }> = ({ team, 
               <li key={x.leadId}>
                 <Link to={`/crm/leads/${x.leadId}`}>
                   <span className="crm-ld-people__main">
-                    <strong>{x.name || 'No name'}</strong>
+                    <strong title={x.name || undefined}>{x.name || 'No name'}</strong>
                     <span>
                       {[x.projectName || 'No project', x.ownerName || 'No owner'].join(' · ')}
                     </span>
@@ -532,7 +540,7 @@ const Ages: React.FC<{ data?: LeadershipDashboard; base: ListLink }> = ({ data, 
           </ol>
           <p className="crm-dsh-card__foot">
             {old
-              ? `${plural(old, 'open lead')} came in over 30 days ago (${pct(old, total)}%)`
+              ? `${plural(old, 'open lead')} came in over 30 days ago (${pct(old, total)})`
               : 'No open lead is older than 30 days'}
           </p>
         </>
@@ -640,7 +648,7 @@ const Sources: React.FC<{
                 />
               </span>
               <CrmNum n={x.n} label={x.label} to={{ ...inDates, src: x.key, sn: x.label }} />
-              <span className="crm-ld-rows__note">{pct(x.n, total)}%</span>
+              <span className="crm-ld-rows__note">{pct(x.n, total)}</span>
             </li>
           ))}
         </ol>
@@ -963,7 +971,7 @@ const Temperature: React.FC<{ data?: LeadershipDashboard; base: ListLink }> = ({
                   />
                   <span className="crm-dsh-legend__name">{t.label}</span>
                   <span className="crm-dsh-legend__value">{fmt(n)}</span>
-                  <span className="crm-dsh-legend__pct">{pct(n, total)}%</span>
+                  <span className="crm-dsh-legend__pct">{pct(n, total)}</span>
                 </>
               );
               return (
@@ -1068,6 +1076,14 @@ const LeadershipView: React.FC = () => {
   const reason = (failed as { response?: { data?: { message?: string } } } | null)?.response?.data
     ?.message;
 
+  const reload = () => {
+    numbers.refetch();
+    people.refetch();
+  };
+  // A part that failed with nothing to show is left out, so it never looks like it is still loading.
+  const showNumbers = Boolean(data) || (customReady && !numbers.isError);
+  const showPeople = Boolean(people.data) || (customReady && !people.isError);
+
   const [dates, setDates] = useState({ from: get('from'), to: get('to') });
   useEffect(() => {
     if (dates.from && dates.to && (dates.from !== get('from') || dates.to !== get('to'))) {
@@ -1129,10 +1145,7 @@ const LeadershipView: React.FC = () => {
             <button
               type="button"
               className="crm-dsh__icon-btn"
-              onClick={() => {
-                numbers.refetch();
-                people.refetch();
-              }}
+              onClick={reload}
               disabled={busy || !customReady}
               aria-label="Refresh numbers"
               title="Refresh"
@@ -1236,29 +1249,46 @@ const LeadershipView: React.FC = () => {
           <p className="crm-banner">Pick a start and end date, up to 92 days apart.</p>
         ) : null}
         {failed ? (
-          <p className="crm-banner crm-banner--warn" role="alert">
-            {(typeof reason === 'string' && reason) ||
-              'Could not load the numbers. Check your connection, then refresh.'}
-          </p>
+          <div className="crm-banner crm-banner--warn crm-ld-failed" role="alert">
+            <span>
+              {(typeof reason === 'string' && reason) ||
+                (data && people.data
+                  ? 'Could not update. These are the last numbers that loaded.'
+                  : data || people.data
+                    ? 'Some numbers could not load. Check your connection.'
+                    : 'Could not load the numbers. Check your connection.')}
+            </span>
+            <button type="button" className="crm-btn crm-btn--ghost" onClick={reload} disabled={busy}>
+              {busy ? 'Trying…' : 'Try again'}
+            </button>
+          </div>
         ) : null}
 
         <div className={`crm-ld-body${stale ? ' is-stale' : ''}`} aria-busy={busy}>
-          <Headline data={data} base={base} days={days} before={range.before} />
+          {showNumbers ? (
+            <Headline data={data} base={base} days={days} before={range.before} />
+          ) : null}
           <div className="crm-dsh__grid">
-            <PerDay data={data} base={base} />
-            <Attention team={people.data} base={base} />
-            <div className="crm-ld-col crm-ld-col--open">
-              <Ages data={data} base={base} />
-              <Temperature data={data} base={base} />
-            </div>
-            <CrmActivityFeed data={data} />
-            <Funnel data={data} inDates={inDates} />
-            <div className="crm-ld-col">
-              <Sources data={data} inDates={inDates} setFilter={setFilter} />
-              <Calls data={data} />
-            </div>
-            <Team team={people.data} base={base} days={days} setFilter={setFilter} />
-            <Projects data={data} inDates={inDates} setFilter={setFilter} />
+            {showNumbers ? <PerDay data={data} base={base} /> : null}
+            {showPeople ? <Attention team={people.data} base={base} /> : null}
+            {showNumbers ? (
+              <>
+                <div className="crm-ld-col crm-ld-col--open">
+                  <Ages data={data} base={base} />
+                  <Temperature data={data} base={base} />
+                </div>
+                <CrmActivityFeed data={data} />
+                <Funnel data={data} inDates={inDates} />
+                <div className="crm-ld-col">
+                  <Sources data={data} inDates={inDates} setFilter={setFilter} />
+                  <Calls data={data} />
+                </div>
+              </>
+            ) : null}
+            {showPeople ? (
+              <Team team={people.data} base={base} days={days} setFilter={setFilter} />
+            ) : null}
+            {showNumbers ? <Projects data={data} inDates={inDates} setFilter={setFilter} /> : null}
           </div>
         </div>
       </div>
