@@ -78,6 +78,7 @@ export interface Lead {
   lastTouchSource?: string;
   enquiries?: number;
   ownerId?: string;
+  ownerName?: string | null;
   temperature?: string;
   stage?: string;
   status?: string;

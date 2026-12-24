@@ -41,6 +41,8 @@ http.interceptors.request.use((config) => {
 
 http.interceptors.response.use(
   function (response) {
+    // Working on a lead with no owner makes you its owner (admin panel only; the API decides).
+    if (response.data?.autoAssigned) toast.info("This lead had no owner, so it is now assigned to you.");
     return response;
   },
   function (err) {

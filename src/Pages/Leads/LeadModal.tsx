@@ -296,10 +296,24 @@ const LeadModal: React.FC<LeadModalProps> = ({
     setLostReason(lead.lostReason || '');
     setNextAction(lead.nextAction || '');
     setNextFollowUpAt(toLocalInput(lead.nextFollowUpAt));
-    setOwnerId(lead.ownerId ? String(lead.ownerId) : '');
     setError('');
+    // Only when a saved value changes: a list refresh must not wipe what is being typed.
+  }, [open, lead._id, lead.stage, lead.temperature, lead.projectId, lead.projectName, lead.lostReason, lead.nextAction, lead.nextFollowUpAt]);
+
+  useEffect(() => {
+    if (!open) return;
+    setOwnerId(lead.ownerId ? String(lead.ownerId) : '');
     setAssignError('');
-  }, [open, lead]);
+  }, [open, lead._id, lead.ownerId]);
+
+  /** The API made this person the owner: show it here and in the list. */
+  const takeOwner = (saved: object) => {
+    const mine = (saved as { autoAssigned?: { ownerId: string } } | null)?.autoAssigned;
+    if (!mine) return;
+    setOwnerId(mine.ownerId);
+    queryClient.invalidateQueries({ queryKey: ['leads'] });
+    queryClient.invalidateQueries({ queryKey: ['lead-activities', lead._id] });
+  };
 
   const ownersQuery = useQuery({
     queryKey: ['assignable-lead-owners', 'admin'],
@@ -358,10 +372,10 @@ const LeadModal: React.FC<LeadModalProps> = ({
     setFileError('');
     setFileBusyId('report');
     try {
-      await uploadLeadDocument(String(lead._id), picked, {
+      takeOwner(await uploadLeadDocument(String(lead._id), picked, {
         slug: 'brand-audit-and-strategy',
         projectOrBuilder: String(lead.projectName || lead.company || lead.name || '').trim(),
-      });
+      }));
       toast.success('Brand Audit and Strategy saved on this lead');
       queryClient.invalidateQueries({ queryKey: ['lead-files', lead._id] });
       queryClient.invalidateQueries({ queryKey: ['lead-activities', lead._id] });
@@ -383,7 +397,7 @@ const LeadModal: React.FC<LeadModalProps> = ({
     setFileError('');
     setFileBusyId('upload');
     try {
-      await uploadLeadFile(String(lead._id), picked);
+      takeOwner(await uploadLeadFile(String(lead._id), picked));
       toast.success('Brochure saved on this lead');
       queryClient.invalidateQueries({ queryKey: ['lead-files', lead._id] });
       queryClient.invalidateQueries({ queryKey: ['lead-activities', lead._id] });
@@ -411,7 +425,7 @@ const LeadModal: React.FC<LeadModalProps> = ({
     setFileError('');
     setFileBusyId('link');
     try {
-      await addLeadLink(String(lead._id), { url: linkUrl.trim(), title: linkTitle.trim() || undefined });
+      takeOwner(await addLeadLink(String(lead._id), { url: linkUrl.trim(), title: linkTitle.trim() || undefined }));
       toast.success('Link saved on this lead');
       closeLink();
       queryClient.invalidateQueries({ queryKey: ['lead-files', lead._id] });
@@ -549,6 +563,7 @@ const LeadModal: React.FC<LeadModalProps> = ({
     setWaInfo('');
     try {
       const result = await sendLeadWhatsapp(leadId, waCampaign);
+      takeOwner(result);
       const message = result?.message || 'WhatsApp sent.';
       setWaInfo(message);
       toast.success(message);
@@ -620,6 +635,7 @@ const LeadModal: React.FC<LeadModalProps> = ({
 
     try {
       const data = await addLeadNote(String(lead._id), text);
+      takeOwner(data);
       const saved = data?.activity as LeadNoteActivity | undefined;
       if (!saved?._id || !String(saved.note || text).trim()) {
         throw new Error('Note save did not return a saved note');
@@ -966,7 +982,7 @@ const LeadModal: React.FC<LeadModalProps> = ({
                 {!canAssign && lead.ownerId && (
                   <Grid item xs={12}>
                     <Typography variant="body2" color="text.secondary">
-                      Owner: {String(lead.ownerId)}
+                      Owner: {lead.ownerName || 'Assigned'}
                     </Typography>
                   </Grid>
                 )}
