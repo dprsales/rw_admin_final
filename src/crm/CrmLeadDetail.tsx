@@ -15,7 +15,7 @@ import {
 } from './crmRoles';
 import { LeadChangeHistory } from './CrmChangeLog';
 import CrmEmpty from './CrmEmpty';
-import { formatCreatedAt, mapApiLeadToCrmRow, type CrmTemp } from './crmLeadRows';
+import { formatCreatedAt, formatCrmFollowUp, mapApiLeadToCrmRow, type CrmTemp } from './crmLeadRows';
 import { leadFormAnswers, leadVisitorMessage } from '../utils/leadAnswers';
 import {
   LeadTimelinePanel,
@@ -233,6 +233,9 @@ const CrmLeadDetail: React.FC = () => {
   const ownerLabel = api.ownedByMe
     ? 'You'
     : api.ownerName || (api.ownerId ? 'Assigned' : 'Unassigned');
+  const visit = formatCrmFollowUp(api.siteVisitAt);
+  // The date went by and nobody has marked the visit done.
+  const visitMissed = visit.due && api.stage === 'site_visit_planned';
   const followUnset = row.followUp === 'Not set';
   const stageTone = STAGE_TONE[row.stageKey] || 'grey';
   const created = formatCreatedAt(row.createdAt);
@@ -280,12 +283,20 @@ const CrmLeadDetail: React.FC = () => {
             >
               Follow-up · {row.followUpDue && !followUnset ? `Overdue · ${row.followUp}` : row.followUp}
             </span>
+            {visit.at ? (
+              <span
+                className={`crm-chip${visitMissed ? ' crm-chip--due' : ''}`}
+                title={visitMissed ? 'The visit date has passed. Mark it done or save a new date.' : new Date(visit.at).toLocaleString()}
+              >
+                Site visit · {visitMissed ? `Date passed · ${visit.label}` : visit.label}
+              </span>
+            ) : null}
             <span className="crm-chip" title={created ? `Created ${created}` : undefined}>
               Age · {ageLabel(row.ageDays)}
             </span>
           </div>
           {hasPhone && !doNotCall ? (
-            <p className="crm-lead-tip">After a call, save what happened in After the call. The stage moves on its own from New.</p>
+            <p className="crm-lead-tip">After a call, save what happened in After the call. The stage follows the outcome.</p>
           ) : null}
         </div>
 

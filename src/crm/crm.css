@@ -5246,6 +5246,18 @@ fieldset.crm-form:disabled {
   color: var(--crm-gold);
 }
 
+.crm-call-next {
+  flex: 1 0 100%;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--crm-muted);
+}
+
+.crm-call-next strong {
+  font-weight: 600;
+  color: var(--crm-ink);
+}
+
 .crm-call-card__foot {
   display: flex;
   flex-wrap: wrap;

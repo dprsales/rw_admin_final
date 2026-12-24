@@ -19,6 +19,7 @@ const FIELD: Record<string, string> = {
   projectId: 'Project link',
   projectName: 'Project',
   nextFollowUpAt: 'Follow-up',
+  siteVisitAt: 'Site visit',
   nextAction: 'Next action',
   lostReason: 'Lost reason',
   budget: 'Budget',
@@ -83,7 +84,7 @@ export function fieldText(field: string) {
 export function valueText(field: string, value: unknown): string {
   if (value === null || value === undefined || value === '') return 'empty';
   if (typeof value === 'boolean') return value ? 'Yes' : 'No';
-  if (field === 'nextFollowUpAt') {
+  if (field === 'nextFollowUpAt' || field === 'siteVisitAt') {
     return new Date(String(value)).toLocaleString('en-IN', {
       day: 'numeric',
       month: 'short',

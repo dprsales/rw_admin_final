@@ -9,6 +9,7 @@ import TextField from '@mui/material/TextField';
 import { ThemeProvider } from '@mui/material/styles';
 import { deskMui } from './crmMuiTheme';
 import CrmSelect from './CrmSelect';
+import { stageAfterCall } from './callStage';
 import { linkHost } from '../Components/Inputs/linkText';
 import {
   addLeadLink,
@@ -26,6 +27,7 @@ import {
   type LeadFileRow,
 } from '../api/services';
 import {
+  isMarketingLead,
   LOST_REASON_OPTIONS,
   STAGE_LABEL,
   STAGE_OPTIONS,
@@ -48,6 +50,8 @@ export type LeadWorkFields = {
   stage?: string;
   temperature?: string;
   nextFollowUpAt?: string;
+  siteVisitAt?: string;
+  formTrack?: string;
   lostReason?: string;
   budget?: string;
   configuration?: string;
@@ -75,6 +79,9 @@ type Activity = {
   toStage?: string;
   /** Day 39: type=call */
   callOutcome?: string;
+  /** Day 45: visit agreed on the call, and the date it replaced. */
+  siteVisitAt?: string;
+  previousSiteVisitAt?: string;
   authorName?: string;
   authorEmail?: string;
   mentionNames?: string[];
@@ -103,7 +110,17 @@ function whenLabel(value?: string): string {
   });
 }
 
-/** ISO from the API to the value a datetime-local input wants (local time). */
+/** "Sat, 26 Dec, 11:00 am", for a visit the team has to turn up to. */
+function visitLabel(value: string): string {
+  return new Date(value).toLocaleString('en-IN', {
+    weekday: 'short',
+    day: 'numeric',
+    month: 'short',
+    hour: 'numeric',
+    minute: '2-digit',
+  });
+}
+
 /** Day 39: call outcomes, in the order a salesperson thinks of them. */
 export const CALL_OUTCOMES: { value: LogCallBody['outcome']; label: string }[] = [
   { value: 'connected', label: 'Connected' },
@@ -119,13 +136,15 @@ const CALL_OUTCOME_LABEL: Record<string, string> = Object.fromEntries(
 
 /**
  * Day 39: after a call, one save: what happened, temperature, next follow-up, note.
- * The server moves New to Attempted contact or Connected; it never moves a lead back or closes it.
+ * Day 45: the stage follows the outcome, a visit date sets Site visit scheduled, and the card says
+ * so before saving. It never moves a lead back or closes it.
  */
 export function CallOutcomeCard({ lead }: { lead: LeadWorkFields }) {
   const invalidate = useInvalidateLead(lead._id);
   const [outcome, setOutcome] = useState<LogCallBody['outcome'] | ''>('');
   const [temperature, setTemperature] = useState(lead.temperature || '');
   const [followUp, setFollowUp] = useState('');
+  const [visit, setVisit] = useState('');
   const [note, setNote] = useState('');
   const [status, setStatus] = useState<{ ok: boolean; text: string } | null>(null);
 
@@ -134,12 +153,24 @@ export function CallOutcomeCard({ lead }: { lead: LeadWorkFields }) {
   }, [lead.temperature]);
 
   const needsDate = outcome === 'call_back';
+  const canVisit = outcome === 'connected' && lead.stage !== 'lost' && !isMarketingLead(lead);
+  const visitAt = canVisit ? visit : '';
+  // The phone picker saves midnight when only the day is tapped.
+  const visitNoTime = Boolean(visitAt) && new Date(visitAt).getHours() === 0 && new Date(visitAt).getMinutes() === 0;
+  const visitPassed = Boolean(visitAt) && new Date(visitAt).getTime() <= Date.now();
+  const nextStage = outcome ? stageAfterCall(lead.stage, outcome, Boolean(visitAt), lead.formTrack) : '';
+  const stageNow = STAGE_LABEL[lead.stage || ''] || 'Not set';
+  const replaces =
+    visitAt && lead.siteVisitAt && new Date(lead.siteVisitAt).getTime() !== new Date(visitAt).getTime()
+      ? lead.siteVisitAt
+      : '';
   const save = useMutation({
     mutationFn: () =>
       logLeadCall(lead._id, {
         outcome: outcome as LogCallBody['outcome'],
         ...(temperature && temperature !== lead.temperature ? { temperature } : {}),
         ...(followUp ? { nextFollowUpAt: new Date(followUp).toISOString() } : {}),
+        ...(visitAt ? { siteVisitAt: new Date(visitAt).toISOString() } : {}),
         ...(note.trim() ? { note: note.trim() } : {}),
       }),
     onSuccess: (res) => {
@@ -151,13 +182,22 @@ export function CallOutcomeCard({ lead }: { lead: LeadWorkFields }) {
       });
       setOutcome('');
       setFollowUp('');
+      setVisit('');
       setNote('');
       invalidate();
     },
     onError: (error) => setStatus({ ok: false, text: apiError(error, 'Could not save the call.') }),
   });
 
-  const missing = !outcome ? 'Pick what happened on the call.' : needsDate && !followUp ? 'Pick when to call back.' : '';
+  const missing = !outcome
+    ? 'Pick what happened on the call.'
+    : needsDate && !followUp
+      ? 'Pick when to call back.'
+      : visitNoTime
+        ? 'Pick the time of the site visit too.'
+        : visitPassed
+          ? 'Pick a site visit time that is still to come.'
+          : '';
 
   return (
     <section className="crm-panel crm-call-card">
@@ -195,6 +235,21 @@ export function CallOutcomeCard({ lead }: { lead: LeadWorkFields }) {
             ]}
           />
         </div>
+        {canVisit ? (
+          <div className="crm-form__field crm-form__field--wide">
+            <span>Site visit (if a date was agreed)</span>
+            <DateField
+              mode="datetime"
+              tone="crm"
+              value={visit}
+              onChange={(next) => {
+                setStatus(null);
+                setVisit(next);
+              }}
+              disablePast
+            />
+          </div>
+        ) : null}
         <div className="crm-form__field crm-form__field--wide">
           <span>{needsDate ? 'Call back on' : 'Next follow-up (optional)'}</span>
           <DateField mode="datetime" tone="crm" value={followUp} onChange={setFollowUp} />
@@ -211,6 +266,20 @@ export function CallOutcomeCard({ lead }: { lead: LeadWorkFields }) {
         </label>
       </div>
       <div className="crm-call-card__foot">
+        {outcome && !missing ? (
+          <p className="crm-call-next" aria-live="polite">
+            {nextStage !== (lead.stage || '') ? (
+              <>
+                Stage moves from {stageNow} to <strong>{STAGE_LABEL[nextStage] || nextStage}</strong>.
+              </>
+            ) : (
+              <>
+                Stage stays <strong>{stageNow}</strong>.
+              </>
+            )}
+            {replaces ? ` The visit on ${visitLabel(replaces)} is replaced.` : ''}
+          </p>
+        ) : null}
         <button
           type="button"
           className="crm-btn"
@@ -755,7 +824,17 @@ export function LeadTimelinePanel({ leadId, readOnly = false }: { leadId: string
           id: a._id,
           at: a.createdAt || '',
           title: `Call by ${who}: ${outcome}${moved}`,
-          detail: a.note,
+          detail:
+            [
+              a.siteVisitAt
+                ? `Site visit on ${visitLabel(a.siteVisitAt)}${
+                    a.previousSiteVisitAt ? ` (was ${visitLabel(a.previousSiteVisitAt)})` : ''
+                  }`
+                : '',
+              a.note,
+            ]
+              .filter(Boolean)
+              .join('\n') || undefined,
           where: deskLabel(a.desk, a.deskTab),
           kind: 'call',
         });

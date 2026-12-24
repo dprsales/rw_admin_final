@@ -561,6 +561,8 @@ export type LogCallBody = {
   outcome: 'connected' | 'no_answer' | 'busy' | 'wrong_number' | 'call_back' | 'not_interested';
   temperature?: string;
   nextFollowUpAt?: string;
+  /** Day 45: agreed site visit, only with outcome connected. */
+  siteVisitAt?: string;
   note?: string;
 };
 export const logLeadCall = async (leadId: string, body: LogCallBody) => {
