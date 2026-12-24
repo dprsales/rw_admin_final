@@ -962,7 +962,7 @@ export const getApplicationResumeLink = async (applicationId: string): Promise<{
 
 // Resume bank (Careers)
 export type ResumeStatus = 'new' | 'called' | 'shortlisted' | 'interviewed' | 'hired' | 'not_a_fit';
-export type ResumeSource = 'drive' | 'gmail' | 'website' | 'manual';
+export type ResumeSource = 'drive' | 'gmail' | 'website' | 'naukri' | 'manual';
 export type ResumeFileLabel = 'resume' | 'other' | 'check' | 'sensitive';
 
 export interface ResumeBankRow {

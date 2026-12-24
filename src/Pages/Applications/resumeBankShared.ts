@@ -22,6 +22,7 @@ export const RESUME_SOURCE_LABELS: Record<ResumeSource, string> = {
   drive: 'Drive import',
   gmail: 'Gmail',
   website: 'Website',
+  naukri: 'Naukri',
   manual: 'Added by hand',
 };
 
