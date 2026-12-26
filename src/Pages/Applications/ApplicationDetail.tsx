@@ -14,6 +14,7 @@ import {
   ArrowBack,
   DeleteOutline,
   Download,
+  EditOutlined,
   MailOutline,
   OpenInNew,
   PhoneOutlined,
@@ -38,10 +39,12 @@ import { WriteOnly } from '../../utils/menuWrite';
 import { printApplication } from './printApplication';
 import { openSignedLink } from '../../utils/openSignedLink';
 import ResumeHiringPanel from './ResumeHiringPanel';
+import ApplicationEditDialog from './ApplicationEditDialog';
 import CandidateEmailDialog from './CandidateEmailDialog';
 import {
   Application,
   CHARACTER_PROMPTS,
+  EDIT_FIELD_LABELS,
   TRAIT_KEYS,
   applicationErrorMessage,
   formatApplicationDate,
@@ -57,6 +60,7 @@ const ApplicationDetail: React.FC = () => {
   const queryClient = useQueryClient();
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [emailOpen, setEmailOpen] = useState(false);
+  const [editOpen, setEditOpen] = useState(false);
   const [downloading, setDownloading] = useState(false);
 
   const { data: application, isPending, error } = useQuery<Application, Error>({
@@ -170,6 +174,16 @@ const ApplicationDetail: React.FC = () => {
             >
               Print
             </Button>
+            <WriteOnly>
+              <Button
+                variant="outlined"
+                startIcon={<EditOutlined />}
+                onClick={() => setEditOpen(true)}
+                sx={{ minHeight: 44 }}
+              >
+                Edit
+              </Button>
+            </WriteOnly>
             {application.hasResume && (
               <Button
                 variant="contained"
@@ -339,6 +353,25 @@ const ApplicationDetail: React.FC = () => {
 
         <Stack spacing={2}>
           <ResumeHiringPanel applicationId={application._id} />
+          {application.editHistory?.length ? (
+            <Section title="Corrections">
+              <Stack spacing={2} divider={<Divider />}>
+                {[...application.editHistory].reverse().map((edit) => (
+                  <Box key={`${edit.at}-${edit.by}`}>
+                    <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mb: 0.75, wordBreak: 'break-word' }}>
+                      {new Date(edit.at).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })} by {edit.by}
+                    </Typography>
+                    {Object.entries(edit.changes || {}).map(([name, change]) => (
+                      <Typography key={name} variant="body2" sx={{ wordBreak: 'break-word', lineHeight: 1.6 }}>
+                        {EDIT_FIELD_LABELS[name as keyof typeof EDIT_FIELD_LABELS] || name}: <b>{String(change.to || 'blank')}</b>
+                        <Box component="span" sx={{ color: 'text.secondary' }}>, was {String(change.from || 'blank')}</Box>
+                      </Typography>
+                    ))}
+                  </Box>
+                ))}
+              </Stack>
+            </Section>
+          ) : null}
           {application.emails?.length ? (
             <Section title="Emails sent">
               <Stack spacing={2} divider={<Divider />}>
@@ -476,6 +509,8 @@ const ApplicationDetail: React.FC = () => {
           </WriteOnly>
         </Stack>
       </Box>
+
+      <ApplicationEditDialog open={editOpen} application={application} onClose={() => setEditOpen(false)} />
 
       <CandidateEmailDialog
         open={emailOpen}

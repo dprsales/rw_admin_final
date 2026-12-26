@@ -37,6 +37,8 @@ export interface Application {
   hiring?: { status: import('../../api/services').ResumeStatus; personId: string; notes: number } | null;
   /** Emails HR sent from admin. Only on the detail page. */
   emails?: { _id: string; to: string; subject: string; body: string; sentBy?: string; sentAt: string }[];
+  /** Corrections HR made after the application came in. Only on the detail page. */
+  editHistory?: { at: string; by: string; changes: Record<string, { from: unknown; to: unknown }> }[];
   createdAt: string;
 
   qImpact?: string;
@@ -62,6 +64,35 @@ export interface Application {
   hexacoOverall?: string;
   hexacoAnswers?: string;
 }
+
+/** What HR may correct, with the names shown on screen. The API ignores anything else. */
+export const EDIT_FIELD_LABELS = {
+  jobTitle: 'Role applied for',
+  name: 'Name',
+  number: 'Phone',
+  email: 'Email',
+  currentLocation: 'Current location',
+  linkedinUrl: 'LinkedIn',
+  portfolioUrl: 'Portfolio',
+  experience: 'Experience',
+  experienceLevel: 'Experience level',
+  relevantExperience: 'Sales or real estate experience',
+  currentCtc: 'Current CTC',
+  expectedCtc: 'Expected CTC',
+  noticePeriod: 'Notice period',
+  relocation: 'Open to relocate',
+  workMode: 'Preferred work mode',
+  applicationSource: 'Application source',
+  applicationSourceOther: 'Source details',
+  referredBy: 'Referred by',
+  ref1Name: 'Reference 1 name',
+  ref1Number: 'Reference 1 phone',
+  ref1Relationship: 'Reference 1 relationship',
+  ref2Name: 'Reference 2 name',
+  ref2Number: 'Reference 2 phone',
+  ref2Relationship: 'Reference 2 relationship',
+} as const;
+export type ApplicationEditField = keyof typeof EDIT_FIELD_LABELS;
 
 /** Short-answer prompts, in the order the applicant saw them. */
 export const CHARACTER_PROMPTS: { field: keyof Application; label: string }[] = [

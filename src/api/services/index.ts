@@ -940,6 +940,12 @@ export const getApplicationDetails = (applicationId: string) => {
   return http.get(`/applications/${applicationId}`);
 };
 
+/** HR correction: send only the fields that changed. Returns the updated application. */
+export const updateApplication = async (applicationId: string, changes: Record<string, string>) => {
+  const response = await http.patch(`/applications/${encodeURIComponent(applicationId)}`, changes);
+  return response.data;
+};
+
 /** Sends to the address on the application and returns the updated application. */
 export const sendApplicationEmail = async (applicationId: string, input: { subject: string; body: string }) => {
   const response = await http.post(`/applications/${encodeURIComponent(applicationId)}/emails`, input);

@@ -123,7 +123,8 @@ const PageHeader: React.FC<PageHeaderProps> = ({
         alignItems={{ xs: 'flex-start', sm: 'center' }}
         gap={1.5}
       >
-        <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 1.25, minWidth: 0 }}>
+        {/* The title gives way first, down to a readable width; after that the buttons wrap. */}
+        <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 1.25, minWidth: { xs: 0, sm: 200 }, flexShrink: 999 }}>
           <Box sx={{ width: 4, height: 34, borderRadius: 2, bgcolor: tokens.gold, mt: 0.3, flexShrink: 0 }} />
           <Box sx={{ minWidth: 0 }}>
             <Typography
@@ -152,7 +153,7 @@ const PageHeader: React.FC<PageHeaderProps> = ({
             alignItems="center"
             flexWrap="wrap"
             useFlexGap
-            sx={{ flexShrink: 0 }}
+            justifyContent={{ sm: 'flex-end' }}
           >
             {actions}
           </Stack>
