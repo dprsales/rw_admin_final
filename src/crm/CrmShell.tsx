@@ -26,7 +26,7 @@ import {
   type CrmNavKey,
   isLeadershipUserType,
 } from './crmRoles';
-import { CRM_SCREEN_ROUTE, crmAccessMap, crmKeyForPath, crmVisibleKeys, isSuperAdmin } from './crmAccess';
+import { CRM_SCREEN_ROUTE, crmAccessMap, crmKeyForPath, crmVisibleKeys, currentCrmSeat, isSuperAdmin } from './crmAccess';
 import './crm.css';
 
 const NAV_BY_KEY: Record<
@@ -303,19 +303,19 @@ const CrmShell: React.FC = () => {
           </button>
           <p className="crm-nav__label">Workspace</p>
           {renderNavLinks('side')}
-          {isSuperAdmin() ? (
+          {isSuperAdmin() || currentCrmSeat() === 'crm_admin' ? (
             <Link
               to="/crm/change-log"
               className={`crm-nav__link${navActive(location.pathname, '/crm/change-log') ? ' is-on' : ''}`}
               aria-current={navActive(location.pathname, '/crm/change-log') ? 'page' : undefined}
-              title="Change log"
+              title={isSuperAdmin() ? 'Change log' : 'Lead transfers'}
             >
               <span className="crm-nav__icon" aria-hidden="true">
                 <HistoryRoundedIcon fontSize="small" />
               </span>
               <span className="crm-nav__copy">
-                <span className="crm-nav__title">Change log</span>
-                <span className="crm-nav__hint">Super admin</span>
+                <span className="crm-nav__title">{isSuperAdmin() ? 'Change log' : 'Lead transfers'}</span>
+                <span className="crm-nav__hint">{isSuperAdmin() ? 'Super admin' : 'Who moved which lead'}</span>
               </span>
             </Link>
           ) : null}

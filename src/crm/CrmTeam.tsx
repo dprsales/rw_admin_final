@@ -143,8 +143,8 @@ const CrmTeam: React.FC = () => {
                 <Link
                   to={
                     person.isMe
-                      ? '/crm/leads?o=me'
-                      : `/crm/leads?o=${encodeURIComponent(person._id)}`
+                      ? '/crm/leads?o=me&open=1'
+                      : `/crm/leads?o=${encodeURIComponent(person._id)}&open=1`
                   }
                   className="crm-team-row"
                 >

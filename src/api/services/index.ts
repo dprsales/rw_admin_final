@@ -255,6 +255,8 @@ export const setWhatsappControls = async (patch: {
 };
 
 export type AssignableOwner = {
+  /** Projects this person is kept to. Empty = any project. */
+  projects?: { _id: string; title: string }[];
   _id: string;
   name: string;
   email: string;
@@ -724,6 +726,12 @@ export type TransferPartner = {
 };
 
 /** Partner transfer on Add Lead: our channel partners (people), names only. */
+/** Projects the signed-in person is kept to. Empty = any project. */
+export const getMyProjects = async () => {
+  const response = await http.get('/leads/meta/my-projects');
+  return (response.data?.projects || []) as { _id: string; title: string }[];
+};
+
 export const getTransferPartners = async () => {
   const response = await http.get('/leads/meta/transfer-partners');
   return (response.data?.partners || []) as TransferPartner[];

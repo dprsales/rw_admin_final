@@ -1,12 +1,15 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import Cookies from 'js-cookie';
-import ProjectPicker, { type PickedProject } from '../Components/Inputs/ProjectPicker';
+import ProjectPicker, { useMyProjects, type PickedProject } from '../Components/Inputs/ProjectPicker';
 import DateField from '../Components/Inputs/DateField';
 import { deskLabel } from '../utils/deskTag';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import Autocomplete from '@mui/material/Autocomplete';
+import Autocomplete, { createFilterOptions } from '@mui/material/Autocomplete';
 import TextField from '@mui/material/TextField';
 import { ThemeProvider } from '@mui/material/styles';
+import { useNavigate } from 'react-router-dom';
+import { toast } from 'react-toastify';
+import { currentCrmSeat } from './crmAccess';
 import { deskMui } from './crmMuiTheme';
 import CrmSelect from './CrmSelect';
 import { CALL_OUTCOMES, stageAfterCall } from './callStage';
@@ -467,7 +470,9 @@ function ownerLabel(o: AssignOption): string {
   return o.isMe ? `${name} (you)` : name;
 }
 
-/** Day 35: manager, team lead or CRM Admin picks an owner, or takes the lead themselves. */
+const matchOwner = createFilterOptions<AssignOption>({ stringify: (o) => `${ownerLabel(o)} ${o.email}` });
+
+/** Hand the lead to someone on its project. A salesperson only sees this on their own leads. */
 export function AssignOwnerCard({
   leadId,
   ownerName,
@@ -478,6 +483,8 @@ export function AssignOwnerCard({
   readOnly?: boolean;
 }) {
   const invalidate = useInvalidateLead(leadId);
+  const queryClient = useQueryClient();
+  const navigate = useNavigate();
   const options = useQuery({
     queryKey: ['leads', 'assign-options', leadId],
     queryFn: () => getAssignOptions(leadId),
@@ -486,36 +493,44 @@ export function AssignOwnerCard({
   });
   const [picked, setPicked] = useState<AssignOption | null>(null);
   const [msg, setMsg] = useState('');
-  const owners = options.data?.owners || [];
-  const current = owners.find((o) => o.isOwner) || null;
+  const owners = (options.data?.owners || []).filter((o) => !o.isOwner);
   const me = owners.find((o) => o.isMe) || null;
-  useEffect(() => setPicked(current), [current?._id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const assign = useMutation({
     mutationFn: (ownerId: string) => assignLeadOwner(leadId, ownerId),
-    onSuccess: () => {
-      setMsg('Owner saved. It is on the timeline.');
+    onSuccess: (data, ownerId) => {
+      const to = owners.find((o) => o._id === ownerId);
+      // Handed over and no longer theirs to open: back to their own list.
+      if (data?.stillOpen === false) {
+        toast.success(`Lead transferred to ${to ? ownerLabel(to) : 'your teammate'}`);
+        void queryClient.invalidateQueries({ queryKey: ['leads'], refetchType: 'none' });
+        void queryClient.invalidateQueries({ queryKey: ['crm', 'leads'] });
+        navigate('/crm/leads');
+        return;
+      }
+      setMsg('Transferred. It is on the timeline.');
+      setPicked(null);
       invalidate();
       void options.refetch();
     },
-    onError: (error) => setMsg(apiError(error, 'Could not assign. Try again.')),
+    onError: (error) => setMsg(apiError(error, 'Could not transfer. Try again.')),
   });
 
   if (readOnly || options.isLoading || !options.data?.canAssign) return null;
 
-  const changed = Boolean(picked) && picked!._id !== current?._id;
   const project = options.data.projectName;
 
   return (
     <section className="crm-panel">
-      <div className="crm-panel__head">Owner</div>
+      <div className="crm-panel__head">Transfer lead</div>
       <p className="crm-lead-copy">
-        Now: <strong>{ownerName}</strong>.{' '}
+        Owner now: <strong>{ownerName}</strong>.{' '}
         {project ? `Showing people on ${project}.` : 'No project on this lead, so everyone on the desk shows.'}
+        {currentCrmSeat() === 'salesperson' ? ' Once you transfer it, the lead leaves your list.' : ''}
       </p>
       <div className="crm-form">
         <div className="crm-form__field crm-form__field--wide">
-          <span>Assign to</span>
+          <span>Transfer to</span>
           <ThemeProvider theme={deskMui}>
             <Autocomplete
               size="small"
@@ -526,6 +541,7 @@ export function AssignOwnerCard({
                 setPicked(next);
               }}
               getOptionLabel={ownerLabel}
+              filterOptions={matchOwner}
               isOptionEqualToValue={(a, b) => a._id === b._id}
               renderOption={(props, o) => (
                 <li {...props} key={o._id}>
@@ -546,12 +562,12 @@ export function AssignOwnerCard({
         <button
           type="button"
           className="crm-btn crm-btn--sm"
-          disabled={!changed || assign.isPending}
+          disabled={!picked || assign.isPending}
           onClick={() => picked && assign.mutate(picked._id)}
         >
-          {assign.isPending ? 'Saving…' : 'Assign'}
+          {assign.isPending ? 'Transferring…' : 'Transfer'}
         </button>
-        {me && !me.isOwner ? (
+        {me ? (
           <button
             type="button"
             className="crm-btn crm-btn--sm crm-btn--ghost"
@@ -584,6 +600,7 @@ export function WorkingFieldsCard({ lead, readOnly = false }: { lead: LeadWorkFi
     }),
     [lead],
   );
+  const myProjects = useMyProjects(!readOnly);
   const [project, setProject] = useState<PickedProject | null>(null);
   useEffect(() => {
     setProject(lead.projectId ? { _id: String(lead.projectId), title: lead.projectName || 'Project' } : null);
@@ -691,6 +708,7 @@ export function WorkingFieldsCard({ lead, readOnly = false }: { lead: LeadWorkFi
             }}
             disabled={readOnly}
             canAdd={canAddSalesProject()}
+            only={myProjects.data}
             helperText={
               lead.projectName && !lead.projectId
                 ? `Typed earlier: ${lead.projectName}. Pick it from the list to link it.`

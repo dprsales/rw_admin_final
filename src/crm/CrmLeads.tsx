@@ -317,13 +317,14 @@ const CrmLeads: React.FC = () => {
 
       <div className="crm-leads-toolbar">
         <div className="crm-seg" role="group" aria-label="Filter leads">
-          {FILTERS.map((item) => (
+          {/* A salesperson's list is already only their own, so "My leads" would repeat "All". */}
+          {FILTERS.filter((item) => !ownOnly || item.key !== 'mine').map((item) => (
             <button
               key={item.key}
               type="button"
               className={`crm-seg__btn${filter === item.key ? ' is-on' : ''}`}
+              aria-pressed={filter === item.key}
               onClick={() => setFilterKey(item.key)}
-              disabled={firstLoad}
             >
               {item.label}
             </button>
@@ -335,7 +336,6 @@ const CrmLeads: React.FC = () => {
             <CrmSelect
               ariaLabel="Show one person's leads"
               value={person}
-              disabled={firstLoad}
               onChange={setPerson}
               options={[
                 { value: '', label: 'Everyone I can see' },
@@ -363,7 +363,6 @@ const CrmLeads: React.FC = () => {
             placeholder="Search phone or name"
             inputMode="search"
             autoComplete="off"
-            disabled={loading && !query}
           />
         </label>
       </div>
@@ -629,6 +628,11 @@ const CrmLeads: React.FC = () => {
         onClose={() => setAddOpen(false)}
         onCreated={(leadId) => navigate(`/crm/leads/${leadId}`)}
         ownerScope="crm"
+        startProject={
+          searchParams.get('pid')
+            ? { _id: searchParams.get('pid') as string, title: searchParams.get('pn') || 'Project' }
+            : null
+        }
       />
     </div>
   );

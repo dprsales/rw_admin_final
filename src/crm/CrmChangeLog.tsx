@@ -3,7 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { getLeadChanges, type LeadChangeRow } from '../api/services';
 import DateField from '../Components/Inputs/DateField';
-import { isSuperAdmin } from './crmAccess';
+import { currentCrmSeat, isSuperAdmin } from './crmAccess';
 import { fieldText, OUTCOME, valueText } from './changeText';
 import CrmEmpty from './CrmEmpty';
 import CrmSelect from './CrmSelect';
@@ -143,23 +143,34 @@ const Pager: React.FC<{ page: number; pages: number; busy: boolean; go: (n: numb
     </div>
   ) : null;
 
-/** The same history on one lead's page, for super admin. Loads only when opened. */
+/** Super admin sees every change, CRM Admin and leaders see transfers. The server decides the same. */
+function logView(): 'all' | 'transfers' | null {
+  if (isSuperAdmin()) return 'all';
+  return currentCrmSeat() === 'crm_admin' ? 'transfers' : null;
+}
+
+/** The same history on one lead's page. Loads only when opened. */
 export const LeadChangeHistory: React.FC<{ leadId: string }> = ({ leadId }) => {
+  const view = logView();
   const [open, setOpen] = useState(false);
   const [page, setPage] = useState(1);
   const log = useQuery({
     queryKey: ['lead-changes', { leadId, page }],
     queryFn: () => getLeadChanges({ leadId, page }),
-    enabled: open && isSuperAdmin(),
+    enabled: open && Boolean(view),
     placeholderData: keepPreviousData,
   });
-  if (!isSuperAdmin()) return null;
+  if (!view) return null;
   return (
     <section className="crm-dsh-card crm-log-card" aria-labelledby="lead-changes">
       <header className="crm-dsh-card__head">
         <div>
-          <h2 id="lead-changes">Change history</h2>
-          <p>Who changed what on this lead. Only super admin sees this. Super admin changes are not listed.</p>
+          <h2 id="lead-changes">{view === 'all' ? 'Change history' : 'Transfer history'}</h2>
+          <p>
+            {view === 'all'
+              ? 'Who changed what on this lead. Only super admin sees this. Super admin changes are not listed.'
+              : 'Who moved this lead, from whom and to whom. Super admin transfers are not listed.'}
+          </p>
         </div>
         <button
           type="button"
@@ -177,7 +188,7 @@ export const LeadChangeHistory: React.FC<{ leadId: string }> = ({ leadId }) => {
       ) : !log.data ? (
         <div className="crm-skel crm-ld-skel" role="status" aria-label="Loading" />
       ) : log.data.rows.length === 0 ? (
-        <p className="crm-dsh-empty">No change recorded since the log was switched on.</p>
+        <p className="crm-dsh-empty">{view === 'all' ? 'No change' : 'No transfer'} recorded since the log was switched on.</p>
       ) : (
         <>
           <ChangeRows rows={log.data.rows} onLead />
@@ -188,9 +199,10 @@ export const LeadChangeHistory: React.FC<{ leadId: string }> = ({ leadId }) => {
   );
 };
 
-/** Super admin only (the server refuses everyone else). Nothing here can be edited or deleted. */
+/** Nothing here can be edited or deleted. The server refuses anyone below CRM Admin. */
 const CrmChangeLog: React.FC = () => {
-  const allowed = isSuperAdmin();
+  const view = logView();
+  const allowed = Boolean(view);
   const [params, setParams] = useSearchParams();
   const get = (k: string) => params.get(k) || '';
   const set = (patch: Record<string, string>) => {
@@ -228,7 +240,7 @@ const CrmChangeLog: React.FC = () => {
     return (
       <div className="crm-page">
         <CrmEmpty
-          title="Only super admin can open the change log"
+          title="Only a super admin or CRM Admin can open the change log"
           hint="Ask a super admin if you need to know who changed a lead."
           actionTo="/crm/leads"
           actionLabel="Back to leads"
@@ -241,9 +253,11 @@ const CrmChangeLog: React.FC = () => {
     <div className="crm-page crm-page--wide crm-dsh">
       <header className="crm-dsh__head">
         <div className="crm-dsh__intro">
-          <h1 className="crm-title">Change log</h1>
+          <h1 className="crm-title">{view === 'all' ? 'Change log' : 'Lead transfers'}</h1>
           <p className="crm-sub">
-            Who did what on every lead, newest first. Nobody can edit or delete these lines. Super admin changes are not listed.
+            {view === 'all'
+              ? 'Who did what on every lead, newest first. Nobody can edit or delete these lines. Super admin changes are not listed.'
+              : 'Who moved each lead, from whom and to whom, newest first. Nobody can edit or delete these lines. Super admin transfers are not listed.'}
           </p>
         </div>
       </header>
@@ -267,12 +281,14 @@ const CrmChangeLog: React.FC = () => {
             ...(log.data?.people || []).map((p) => ({ value: p._id, label: p.name })),
           ]}
         />
+        {view === 'all' ? (
         <CrmSelect
           ariaLabel="Type of change"
           value={get('kind')}
           onChange={(kind) => set({ kind })}
           options={[
             { value: '', label: 'Every change' },
+            { value: 'transfer', label: 'Leads transferred' },
             { value: 'lead_changed', label: 'Lead details changed' },
             { value: 'lead_added', label: 'Leads added' },
             { value: 'deleted', label: 'Anything deleted' },
@@ -282,6 +298,7 @@ const CrmChangeLog: React.FC = () => {
             { value: 'file_added', label: 'Files added' },
           ]}
         />
+        ) : null}
         <DateField
           tone="crm"
           size="small"

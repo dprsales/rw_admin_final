@@ -6527,3 +6527,10 @@ a.crm-ld-num { min-width: 24px; box-sizing: border-box; }
 .crm-levels__rows b { font-weight: 500; color: var(--crm-muted); }
 .crm-levels__rows span { color: var(--crm-ink); }
 .crm-dialog .MuiFormHelperText-root, .crm-access__editor .MuiFormHelperText-root { margin-left: 0; margin-right: 0; }
+
+/* Email with the company ending filled in until an @ is typed */
+.crm-email { position: relative; display: flex; align-items: center; min-width: 0; }
+.crm-form__field .crm-email input { min-width: 0; }
+.crm-form__field .crm-email input:not(:last-child) { padding-right: 150px; }
+.crm-form__field .crm-email .crm-email__end { position: absolute; right: 11px; font-size: 13px; color: var(--crm-muted); pointer-events: none; }
+.lead-email-add { padding: 4px 2px; border: 0; background: none; font: inherit; color: inherit; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }

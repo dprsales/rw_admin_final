@@ -83,11 +83,13 @@ function labelStage(stage?: string): { key: string; label: string } {
 export function formatCrmFollowUp(value?: string): {
   label: string;
   due: boolean;
+  /** The day itself has passed. Later today is still "due today", as on the server. */
+  pastDay: boolean;
   at: string | null;
 } {
-  if (!value) return { label: 'Not set', due: false, at: null };
+  if (!value) return { label: 'Not set', due: false, pastDay: false, at: null };
   const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return { label: 'Not set', due: false, at: null };
+  if (Number.isNaN(date.getTime())) return { label: 'Not set', due: false, pastDay: false, at: null };
 
   const now = new Date();
   const dayDiff = Math.round(
@@ -108,7 +110,7 @@ export function formatCrmFollowUp(value?: string): {
   else if (dayDiff === -1) dayLabel = 'Yesterday';
 
   const due = date.getTime() < now.getTime();
-  return { label: `${dayLabel} ${time}`, due, at: date.toISOString() };
+  return { label: `${dayLabel} ${time}`, due, pastDay: dayDiff < 0, at: date.toISOString() };
 }
 
 export function ageDaysFrom(createdAt?: string): number {
@@ -154,7 +156,8 @@ export function mapApiLeadToCrmRow(lead: ApiLead): CrmLeadRow | null {
     stageKey: stage.key,
     source: lead.sourceLabel || labelSource(lead.crmSource, lead.source),
     followUp: follow.label,
-    followUpDue: follow.due,
+    // A won or lost lead is never overdue.
+    followUpDue: follow.pastDay && stage.key !== 'won_booked' && stage.key !== 'lost',
     followUpAt: follow.at,
     ageDays: ageDaysFrom(lead.createdAt),
     createdAt,

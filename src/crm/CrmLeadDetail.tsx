@@ -15,6 +15,7 @@ import {
 } from './crmRoles';
 import { LeadChangeHistory } from './CrmChangeLog';
 import CrmEmpty from './CrmEmpty';
+import LeadEmail, { realEmail } from '../Components/Inputs/LeadEmail';
 import { formatCreatedAt, formatCrmFollowUp, mapApiLeadToCrmRow, type CrmTemp } from './crmLeadRows';
 import { leadFormAnswers, leadVisitorMessage } from '../utils/leadAnswers';
 import {
@@ -92,15 +93,6 @@ function ageLabel(days: number) {
   if (days <= 0) return 'Today';
   if (days === 1) return '1 day';
   return `${days} days`;
-}
-
-/** Import / sheet rows get a placeholder email; never show it as real. */
-function realEmail(email?: string): string {
-  const value = String(email || '').trim();
-  if (!value) return '';
-  if (/@no-email\.invalid$/i.test(value)) return '';
-  if (/^(import|sheet|desk)\+/i.test(value)) return '';
-  return value;
 }
 
 function TempPill({ temperature, label }: { temperature: CrmTemp | null; label: string }) {
@@ -229,7 +221,6 @@ const CrmLeadDetail: React.FC = () => {
     );
   }
 
-  const email = realEmail(api.email);
   const ownerLabel = api.ownedByMe
     ? 'You'
     : api.ownerName || (api.ownerId ? 'Assigned' : 'Unassigned');
@@ -245,6 +236,8 @@ const CrmLeadDetail: React.FC = () => {
   const doNotCall = Boolean(api.doNotCall);
   // Leads screen set to Read only in People and access: view the lead, no saving.
   const canSave = crmCanWrite('leads');
+  // A wrong email is corrected by a super admin or CRM Admin only. The server checks the same.
+  const canFixEmail = canSave && crmRole === 'crm_admin';
 
   return (
     <div className="crm-page crm-page--wide crm-lead-v2">
@@ -261,10 +254,10 @@ const CrmLeadDetail: React.FC = () => {
             ) : (
               <span>{row.phone || 'No phone'}</span>
             )}
-            {email ? (
+            {realEmail(api.email) || canFixEmail ? (
               <>
                 <span aria-hidden="true"> · </span>
-                <a href={`mailto:${email}`}>{email}</a>
+                <LeadEmail leadId={leadId} phone={row.phone} email={api.email} canEdit={canFixEmail} />
               </>
             ) : null}
             <span aria-hidden="true"> · </span>

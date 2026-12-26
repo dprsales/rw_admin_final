@@ -95,6 +95,7 @@ export function valueText(field: string, value: unknown): string {
     });
   }
   const text = String(value);
+  if (field === 'email' && /@no-email\.invalid$/i.test(text)) return 'empty';
   if (field === 'status' && RESUME[text]) return RESUME[text];
   if (field === 'stage') return STAGE_LABEL[text] || text;
   if (field === 'temperature') return TEMPERATURE_LABEL[text] || text;

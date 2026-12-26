@@ -64,6 +64,7 @@ import ConfirmDialog from '../../Components/ConfirmDialog';
 import { useTableSort, SortableHeadCell } from '../../Components/TableSort';
 import { tokens } from '../../Theme/tokens';
 import JobRoleField from '../../Components/Inputs/JobRoleField';
+import { COMPANY_DOMAIN, fullEmail } from '../../utils/companyEmail';
 import { CrmLevelField, LoginAccessField } from '../../Components/Inputs/UserAccessFields';
 import UserManageModal from './UserManageModal';
 import { useCanWrite, WriteOnly } from '../../utils/menuWrite';
@@ -163,7 +164,7 @@ const USER_SORT = {
 
 const isValidForm = (form: typeof EMPTY_FORM) =>
   form.name.trim().length > 0 &&
-  /^\S+@\S+\.\S+$/.test(form.email.trim()) &&
+  /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(fullEmail(form.email)) &&
   PHONE_PATTERN.test(form.phone.trim()) &&
   form.password.length >= 6;
 
@@ -263,7 +264,7 @@ const Users: React.FC = () => {
       userimage?: string;
     } = {
       name: form.name.trim(),
-      email: form.email.trim(),
+      email: fullEmail(form.email),
       phone: form.phone.trim(),
       password: form.password,
       usertype: form.usertype,
@@ -304,7 +305,7 @@ const Users: React.FC = () => {
     });
 
   const nameInvalid = form.name.length > 0 && form.name.trim().length === 0;
-  const emailInvalid = form.email.length > 0 && !/^\S+@\S+\.\S+$/.test(form.email.trim());
+  const emailInvalid = form.email.length > 0 && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(fullEmail(form.email));
 
   const users = data ?? EMPTY_USERS;
 
@@ -653,14 +654,20 @@ const Users: React.FC = () => {
             />
             <TextField
               label="Email"
-              type="email"
+              inputProps={{ inputMode: 'email', autoCapitalize: 'none', autoComplete: 'off' }}
+              InputProps={{
+                endAdornment: form.email.includes('@') ? null : (
+                  <InputAdornment position="end">{COMPANY_DOMAIN}</InputAdornment>
+                ),
+              }}
+              InputLabelProps={{ shrink: true }}
               value={form.email}
               onChange={(e) => updateField('email', e.target.value)}
               required
               fullWidth
               size="small"
               error={emailInvalid}
-              helperText={emailInvalid ? 'Enter a valid email address' : undefined}
+              helperText={emailInvalid ? 'Enter a valid email address' : 'Type @ to use another address'}
               sx={{ '& .MuiOutlinedInput-root': { borderRadius: 2 } }}
             />
             <TextField

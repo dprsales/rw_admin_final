@@ -10,6 +10,7 @@ import JobRoleField from '../Components/Inputs/JobRoleField';
 import { accessSummary } from './CrmAccessGuide';
 import { CRM_SCREEN_ROUTE, optionalScreens } from './crmAccess';
 import { deskMui } from './crmMuiTheme';
+import { COMPANY_DOMAIN, fullEmail } from '../utils/companyEmail';
 import { ROLE_LABELS, type UserRole } from '../utils/roles';
 import { CRM_ROLE_LABELS, CRM_ROLES, type CrmNavKey, type CrmRole } from './crmRoles';
 import {
@@ -262,7 +263,7 @@ export const AddPersonDialog: React.FC<{
 
   const problems = {
     name: form.name.trim().length < 2 ? 'Enter the full name' : '',
-    email: /^\S+@\S+\.\S+$/.test(form.email.trim()) ? '' : 'Enter a valid email',
+    email: /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(fullEmail(form.email)) ? '' : 'Enter a valid email',
     phone: /^[6-9]\d{9}$/.test(form.phone) ? '' : 'Enter a 10 digit mobile number',
     password: form.password.length < 8 ? 'At least 8 characters. Or press Generate.' : '',
   };
@@ -272,7 +273,7 @@ export const AddPersonDialog: React.FC<{
     mutationFn: () =>
       createCrmPerson({
         name: form.name.trim(),
-        email: form.email.trim(),
+        email: fullEmail(form.email),
         phone: form.phone,
         password: form.password,
         crmRole: role,
@@ -293,7 +294,7 @@ export const AddPersonDialog: React.FC<{
       <DeskDialog title="Login ready" onClose={onClose}>
         <SignInDetails
           message={add.data.message}
-          email={form.email.trim().toLowerCase()}
+          email={fullEmail(form.email)}
           password={form.password}
           onClose={onClose}
         />
@@ -339,7 +340,27 @@ export const AddPersonDialog: React.FC<{
       >
         <div className="crm-form">
           {field('name', 'Full name', { autoFocus: true, maxLength: 80, autoComplete: 'off' }, true)}
-          {field('email', 'Email', { type: 'email', autoComplete: 'off' })}
+          <label className="crm-form__field">
+            <span>Email</span>
+            <span className="crm-email">
+              <input
+                type="text"
+                inputMode="email"
+                autoCapitalize="none"
+                autoComplete="off"
+                placeholder="name"
+                value={form.email}
+                onChange={(e) => set('email')(e.target.value)}
+                aria-invalid={tried && Boolean(problems.email)}
+              />
+              {form.email.includes('@') ? null : <span className="crm-email__end">{COMPANY_DOMAIN}</span>}
+            </span>
+            {tried && problems.email ? (
+              <em className="crm-dialog__err">{problems.email}</em>
+            ) : (
+              <em className="crm-dialog__note">Type @ to use another address.</em>
+            )}
+          </label>
           {field('phone', 'Mobile', { type: 'tel', inputMode: 'numeric', autoComplete: 'off', placeholder: '10 digits' })}
           <PasswordField value={form.password} onChange={set('password')} />
           {tried && problems.password ? (

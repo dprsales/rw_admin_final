@@ -23,7 +23,7 @@ const MINE: GetLeadsParams = { ownerId: 'me' };
 const BUCKETS: Record<'overdue' | 'today' | 'hot' | 'fresh', GetLeadsParams> = {
   overdue: { ...MINE, followUp: 'overdue' },
   today: { ...MINE, followUp: 'today' },
-  hot: { ...MINE, temperature: 'hot' },
+  hot: { ...MINE, temperature: 'hot', open: '1' },
   fresh: { ...MINE, stage: 'new_lead,attempted_contact' },
 };
 
@@ -233,7 +233,7 @@ const CrmHome: React.FC = () => {
             key: 'hot',
             label: 'Hot',
             hint: 'Ready to move',
-            to: '/crm/leads?f=hot&o=me',
+            to: '/crm/leads?f=hot&o=me&open=1',
             tone: '',
             b: buckets.hot,
           },
@@ -274,7 +274,7 @@ const CrmHome: React.FC = () => {
           title="Hot leads"
           bucket={buckets.hot}
           loading={loading}
-          seeAll="/crm/leads?f=hot&o=me"
+          seeAll="/crm/leads?f=hot&o=me&open=1"
           tone="hot"
           emptyHint="No hot leads assigned to you right now."
         />

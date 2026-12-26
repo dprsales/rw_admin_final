@@ -34,7 +34,7 @@ import {
   TEMPERATURE_OPTIONS,
   stageDeskLabel,
 } from './Leads';
-import ProjectPicker, { type PickedProject } from '../../Components/Inputs/ProjectPicker';
+import ProjectPicker, { useMyProjects, type PickedProject } from '../../Components/Inputs/ProjectPicker';
 
 const CRM_SOURCE_OPTIONS = [
   'manual',
@@ -64,6 +64,8 @@ type AddLeadDialogProps = {
   formTrack?: 'branding' | 'social_media' | 'happening_hyderabad';
   /** Sales CRM desk passes 'crm' (desk owner list). Admin screens list every active person. */
   ownerScope?: 'admin' | 'crm';
+  /** Project the list is already narrowed to: picked for them. */
+  startProject?: PickedProject | null;
 };
 
 function isManagerSeat(): boolean {
@@ -88,7 +90,7 @@ function ownerDisplay(owner: AssignableOwner): string {
 
 const MANUAL_SOURCE: LeadSourceOption = { key: 'manual', label: 'Manual', builtIn: true };
 
-const AddLeadDialog: React.FC<AddLeadDialogProps> = ({ open, onClose, onCreated, formTrack, ownerScope = 'admin' }) => {
+const AddLeadDialog: React.FC<AddLeadDialogProps> = ({ open, onClose, onCreated, formTrack, ownerScope = 'admin', startProject = null }) => {
   const serviceName = formTrack ? FORM_TRACK_LABEL[formTrack] || '' : '';
   const stageChoices = formTrack ? MARKETING_STAGE_OPTIONS : STAGE_OPTIONS;
   const queryClient = useQueryClient();
@@ -126,6 +128,23 @@ const AddLeadDialog: React.FC<AddLeadDialogProps> = ({ open, onClose, onCreated,
   const owners: AssignableOwner[] = ownersQuery.data || [];
   const selectedOwner = owners.find((o) => o._id === ownerId) || null;
 
+  // The project is filled in when there is only one it can be: the list's own project, the
+  // person's only project, or the only project of whoever the lead is assigned to. A project
+  // picked or cleared by hand is never changed.
+  const mine = useMyProjects(open && !formTrack);
+  const myProjects = mine.data || [];
+  const [projectTouched, setProjectTouched] = useState(false);
+  const ownerProjects = selectedOwner?.projects || [];
+  const choices = ownerProjects.length ? ownerProjects : myProjects;
+  const inChoices = (p: PickedProject | null) => Boolean(p) && (!choices.length || choices.some((c) => c._id === p!._id));
+  const suggested = inChoices(startProject) ? startProject : choices.length === 1 ? choices[0] : null;
+  const suggestedId = suggested?._id || '';
+  useEffect(() => {
+    if (open && !projectTouched) setProject(suggested);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, projectTouched, suggestedId]);
+  const wrongProject = Boolean(project) && !inChoices(project);
+
   // The API labels partner leads "Partner · name" when no campaign is given.
   const pageSource = useMemo(() => campaign.trim() || undefined, [campaign]);
 
@@ -134,7 +153,7 @@ const AddLeadDialog: React.FC<AddLeadDialogProps> = ({ open, onClose, onCreated,
     setName('');
     setEmail('');
     setPhoneNumber('');
-    setProject(null);
+    setProjectTouched(false);
     setSource(MANUAL_SOURCE);
     setSourceInput('Manual');
     setPartnerId('');
@@ -223,7 +242,7 @@ const AddLeadDialog: React.FC<AddLeadDialogProps> = ({ open, onClose, onCreated,
   const emailOk =
     !email.trim() || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
   const canSubmit =
-    name.trim().length >= 2 && emailOk && phoneOk && !createMutation.isPending;
+    name.trim().length >= 2 && emailOk && phoneOk && !wrongProject && !createMutation.isPending;
 
   return (
     <Dialog open={open} onClose={onClose} fullWidth maxWidth="sm">
@@ -293,7 +312,16 @@ const AddLeadDialog: React.FC<AddLeadDialogProps> = ({ open, onClose, onCreated,
               <ProjectPicker
                 label="Project (optional)"
                 value={project}
-                onChange={setProject}
+                onChange={(next) => {
+                  setProjectTouched(true);
+                  setProject(next);
+                }}
+                only={choices}
+                helperText={
+                  wrongProject
+                    ? 'The person picked below is not on this project. Pick one of theirs.'
+                    : undefined
+                }
                 canAdd={canAddSalesProject()}
               />
             </Grid>

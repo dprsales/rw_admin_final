@@ -15,6 +15,7 @@ import { ThemeProvider } from '@mui/material/styles';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   createSalesProject,
+  getMyProjects,
   searchSalesProjects,
   type SalesProject,
 } from '../../api/services';
@@ -34,7 +35,26 @@ type Props = {
   /** `crm` = dark desk look; `admin` = office app look. */
   tone?: 'admin' | 'crm';
   size?: 'small' | 'medium';
+  /** Offer only these (a person kept to some projects). Empty or missing = search every project. */
+  only?: PickedProject[];
 };
+
+const asOption = (p: PickedProject): SalesProject => ({
+  _id: p._id,
+  title: p.title,
+  location: p.location || '',
+  slug: '',
+  developer: '',
+  propertyType: '',
+  showOnSite: true,
+  salesActive: true,
+  salesOnly: false,
+});
+
+/** The signed-in person's own projects, for `only`. */
+export function useMyProjects(enabled = true) {
+  return useQuery({ queryKey: ['my-projects'], queryFn: getMyProjects, enabled, staleTime: 60 * 1000 });
+}
 
 function useDebounced<T>(value: T, ms: number): T {
   const [out, setOut] = useState(value);
@@ -65,35 +85,30 @@ const ProjectPicker: React.FC<Props> = ({
   canAdd = false,
   tone = 'admin',
   size = 'small',
+  only,
 }) => {
+  const limited = Boolean(only?.length);
   const [input, setInput] = useState('');
   const [open, setOpen] = useState(false);
   const [addOpen, setAddOpen] = useState(false);
-  const term = useDebounced(input.trim(), 250);
+  // The box shows the chosen project's name; that is not a search, so opening it lists everything.
+  const typed = input.trim() === (value?.title || '').trim() ? '' : input.trim();
+  const term = useDebounced(typed, 250);
 
   const search = useQuery({
     queryKey: ['sales-projects', 'options', term],
     queryFn: () => searchSalesProjects(term, 20),
-    enabled: open && !disabled,
+    enabled: open && !disabled && !limited,
     staleTime: 60 * 1000,
   });
 
-  const options = useMemo<SalesProject[]>(() => search.data || [], [search.data]);
+  const options = useMemo<SalesProject[]>(() => {
+    if (!only?.length) return search.data || [];
+    return only.filter((p) => p.title.toLowerCase().includes(typed.toLowerCase())).map(asOption);
+  }, [only, typed, search.data]);
   const selected = useMemo<SalesProject | null>(() => {
     if (!value) return null;
-    return (
-      options.find((p) => p._id === value._id) || {
-        _id: value._id,
-        title: value.title,
-        location: value.location || '',
-        slug: '',
-        developer: '',
-        propertyType: '',
-        showOnSite: true,
-        salesActive: true,
-        salesOnly: false,
-      }
-    );
+    return options.find((p) => p._id === value._id) || asOption(value);
   }, [options, value]);
 
   const startAdd = () => {
@@ -106,7 +121,7 @@ const ProjectPicker: React.FC<Props> = ({
   ) : (
     <Stack spacing={1} alignItems="flex-start">
       <span>{term ? `No project matches "${term}"` : 'Type to search projects'}</span>
-      {canAdd && term ? (
+      {canAdd && term && !limited ? (
         <Button size="small" variant="outlined" onMouseDown={(e) => e.preventDefault()} onClick={startAdd}>
           Add "{term}" as a sales project
         </Button>
@@ -127,10 +142,7 @@ const ProjectPicker: React.FC<Props> = ({
         onChange(next ? { _id: next._id, title: next.title, location: next.location } : null)
       }
       inputValue={input}
-      onInputChange={(_e, next, reason) => {
-        if (reason !== 'reset') setInput(next);
-        else setInput('');
-      }}
+      onInputChange={(_e, next) => setInput(next)}
       // The server already filtered by the typed text.
       filterOptions={(x) => x}
       getOptionLabel={(p) => p.title}
@@ -144,7 +156,7 @@ const ProjectPicker: React.FC<Props> = ({
       slotProps={{ popper: { placement: 'bottom-start', style: { minWidth: 260 } } }}
       renderOption={(props, p) => {
         const { key, ...rest } = props as React.HTMLAttributes<HTMLLIElement> & { key: string };
-        const sub = [p.location, p.developer].filter(Boolean).join(' · ');
+        const sub = limited ? 'Your project' : [p.location, p.developer].filter(Boolean).join(' · ');
         return (
           <li key={key} {...rest}>
             <Box sx={{ minWidth: 0 }}>
@@ -163,7 +175,7 @@ const ProjectPicker: React.FC<Props> = ({
         <TextField
           {...params}
           label={tone === 'admin' ? label : undefined}
-          placeholder="Search project, area or developer"
+          placeholder={limited ? 'Choose your project' : 'Search project, area or developer'}
           helperText={helperText}
         />
       )}

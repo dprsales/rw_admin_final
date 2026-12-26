@@ -64,6 +64,8 @@ import {
 import { tokens } from '../../Theme/tokens';
 import { useCanWrite } from '../../utils/menuWrite';
 import ProjectPicker, { type PickedProject } from '../../Components/Inputs/ProjectPicker';
+import LeadEmail, { realEmail } from '../../Components/Inputs/LeadEmail';
+import { currentCrmSeat } from '../../crm/crmAccess';
 import DateField from '../../Components/Inputs/DateField';
 
 /** Admin, leadership and marketing may add a sales-only project from the picker. */
@@ -795,8 +797,7 @@ const LeadModal: React.FC<LeadModalProps> = ({
                 {lead.name}
               </Typography>
               <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
-                {lead.email}
-                {lead.phoneNumber ? ` · ${lead.phoneNumber}` : ''}
+                {[realEmail(lead.email), lead.phoneNumber].filter(Boolean).join(' · ')}
               </Typography>
             </Box>
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexShrink: 0 }}>
@@ -1595,7 +1596,7 @@ const LeadModal: React.FC<LeadModalProps> = ({
             <FieldRow label="Name">{lead.name}</FieldRow>
             <Divider />
             <FieldRow label="Email">
-              <Link href={`mailto:${lead.email}`} underline="hover">{lead.email}</Link>
+              <LeadEmail leadId={lead._id} phone={lead.phoneNumber} email={lead.email} canEdit={canWrite && currentCrmSeat() === 'crm_admin'} />
             </FieldRow>
             <Divider />
             <FieldRow label="Phone">
