@@ -43,6 +43,7 @@ import {
   type LeadFilterValues,
 } from './LeadFilters';
 import { HeatChip, SourceChip, StageChip } from './leadChips';
+import { realEmail } from '../../Components/Inputs/LeadEmail';
 
 type OwnerFilterOption = {
   value: string;
@@ -532,6 +533,7 @@ function buildLeadsCsv(
 ): string {
   const headers = [
     'Name',
+    'Company',
     'Phone',
     'Email',
     'Source',
@@ -548,8 +550,9 @@ function buildLeadsCsv(
   const lines = rows.map((lead) =>
     [
       lead.name,
+      lead.company || '',
       lead.phoneNumber,
-      lead.email,
+      realEmail(lead.email),
       lead.sourceLabel
         ? lead.sourceLabel
         : lead.crmSource
@@ -1296,7 +1299,7 @@ const AllLeads: React.FC = () => {
         </Box>
         )}
 
-        <Table stickyHeader sx={{ minWidth: 1680 }}>
+        <Table stickyHeader sx={{ minWidth: 1880 }}>
           <TableHead>
             <TableRow>
               <TableCell
@@ -1314,6 +1317,7 @@ const AllLeads: React.FC = () => {
               {[
                 'S.No',
                 'Name',
+                'Company',
                 'Phone',
                 'Email',
                 'Source',
@@ -1348,7 +1352,7 @@ const AllLeads: React.FC = () => {
           <TableBody>
             {paginatedRows.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={17}>
+                <TableCell colSpan={18}>
                   <EmptyState
                     title="No leads found"
                     description={
@@ -1384,21 +1388,21 @@ const AllLeads: React.FC = () => {
                     {(currentPage - 1) * rowsPerPage + index + 1}
                   </Typography>
                 </TableCell>
-                <TableCell sx={{ padding: '8px 12px', minWidth: 140 }}>
-                  <Typography variant="body2" sx={{ fontWeight: 600, fontSize: 13 }}>
+                <TableCell sx={{ padding: '8px 12px' }}>
+                  <Typography variant="body2" noWrap title={lead.name} sx={{ fontWeight: 600, fontSize: 13, maxWidth: 220 }}>
                     {lead.name || '-'}
                   </Typography>
-                  {lead.company && (
-                    <Typography variant="caption" color="text.secondary" display="block">
-                      {lead.company}
-                    </Typography>
-                  )}
+                </TableCell>
+                <TableCell sx={{ padding: '8px 12px' }}>
+                  <Typography variant="caption" noWrap title={lead.company} display="block" sx={{ maxWidth: 240 }}>
+                    {lead.company || '-'}
+                  </Typography>
                 </TableCell>
                 <TableCell sx={{ padding: '8px 12px', whiteSpace: 'nowrap' }}>
                   <Typography variant="caption">{lead.phoneNumber || '-'}</Typography>
                 </TableCell>
                 <TableCell sx={{ padding: '8px 12px', minWidth: 160 }}>
-                  <Typography variant="caption">{lead.email || '-'}</Typography>
+                  <Typography variant="caption">{realEmail(lead.email) || '-'}</Typography>
                 </TableCell>
                 <TableCell sx={{ padding: '8px 12px', minWidth: 120 }}>
                   <SourceChip lead={lead} />
