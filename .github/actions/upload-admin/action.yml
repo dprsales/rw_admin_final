@@ -1,0 +1,52 @@
+name: Upload admin to Hostinger
+description: Sends the finished build over one connection, with retries. Says done=true when it is live.
+inputs:
+  ssh-key:
+    required: true
+outputs:
+  done:
+    value: ${{ steps.send.outputs.done }}
+runs:
+  using: composite
+  steps:
+    - uses: actions/download-artifact@v5
+      with:
+        name: admin-build
+        path: .
+    - id: send
+      shell: bash
+      env:
+        HOSTINGER_SSH_KEY: ${{ inputs.ssh-key }}
+      run: |
+        mkdir -p ~/.ssh
+        # Strip Windows line endings and end with a new line, or OpenSSH rejects the key.
+        printf '%s\n' "$HOSTINGER_SSH_KEY" | tr -d '\r' > ~/.ssh/deploy-key
+        chmod 600 ~/.ssh/deploy-key
+        ssh-keygen -y -f ~/.ssh/deploy-key > /dev/null && echo "Key format OK"
+
+        # Unpack beside the live site, then copy: new files first, index.html last, so nobody
+        # gets a page that points to files not there yet. Older files stay for open tabs.
+        REMOTE='set -e
+          new="$HOME/admin-upload-new"
+          rm -rf "$new" && mkdir -p "$new" "'"$REMOTE_DIR"'"
+          tar -xzf - -C "$new"
+          test -s "$new/index.html"
+          find "$new" -type d -exec chmod 755 {} +
+          find "$new" -type f -exec chmod 644 {} +
+          mv "$new/index.html" "$new.html"
+          cp -a "$new/." "'"$REMOTE_DIR"'/"
+          mv -f "$new.html" "'"$REMOTE_DIR"'/index.html"
+          rm -rf "$new"
+          echo "Admin is live"'
+
+        for try in 1 2 3; do
+          echo "Try $try of 3"
+          if ssh -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new \
+              -o ConnectTimeout=20 -o ServerAliveInterval=15 -o ServerAliveCountMax=4 \
+              -i ~/.ssh/deploy-key -p "$SSH_PORT" "$SSH_USER@$SSH_HOST" "$REMOTE" < admin-build.tgz; then
+            echo "done=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          sleep $((try * 5))
+        done
+        echo "::warning::Hostinger did not answer this computer. The next upload job tries from another one."

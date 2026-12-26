@@ -17,65 +17,75 @@ env:
   SSH_USER: u168180064
   REMOTE_DIR: /home/u168180064/domains/rajivwilliams.com/public_html/admin
 
+# Hostinger sometimes does not answer a particular GitHub computer. Trying again from the same one
+# rarely helps; a new job gets a new computer with a new address. So: build once, then up to
+# three upload jobs, each starting only if the one before could not get through.
 jobs:
-  deploy:
+  build:
     runs-on: ubuntu-latest
-
     steps:
-      - name: Checkout code
-        uses: actions/checkout@v6
-
-      - name: Set up Node.js
-        uses: actions/setup-node@v6
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
         with:
           node-version: '22'
           cache: npm
-
       - name: Install dependencies
         run: npm ci
-
       - name: Build the project
         run: npm run build
+      - name: Pack the build
+        # "." keeps hidden files such as .htaccess.
+        run: test -s dist/index.html && tar -czf admin-build.tgz -C dist .
+      - uses: actions/upload-artifact@v5
+        with:
+          name: admin-build
+          path: admin-build.tgz
+          retention-days: 3
 
-      - name: Set up SSH key
-        run: |
-          mkdir -p ~/.ssh
-          # Strip Windows CRLFs and guarantee a trailing newline — OpenSSH rejects
-          # the key with "error in libcrypto" otherwise.
-          printf '%s\n' "$HOSTINGER_SSH_KEY" | tr -d '\r' > ~/.ssh/deploy-key
-          chmod 600 ~/.ssh/deploy-key
-          ssh-keygen -y -f ~/.ssh/deploy-key > /dev/null && echo "Key format OK"
-          # Hostinger shared SSH often drops GitHub runners on the first scan.
-          # Do not fail the job here — Verify SSH below is the real check.
-          touch ~/.ssh/known_hosts
-          chmod 600 ~/.ssh/known_hosts
-          for i in 1 2 3 4 5; do
-            echo "ssh-keyscan attempt $i"
-            if ssh-keyscan -T 30 -p "$SSH_PORT" "$SSH_HOST" >> ~/.ssh/known_hosts 2>/tmp/keyscan.err; then
-              echo "Host key saved"
-              break
-            fi
-            cat /tmp/keyscan.err || true
-            sleep 8
-          done
-        env:
-          HOSTINGER_SSH_KEY: ${{ secrets.HOSTINGER_SSH_KEY }}
+  upload-1:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    continue-on-error: true
+    outputs:
+      done: ${{ steps.up.outputs.done }}
+    steps:
+      - uses: actions/checkout@v6
+      - id: up
+        uses: ./.github/actions/upload-admin
+        with:
+          ssh-key: ${{ secrets.HOSTINGER_SSH_KEY }}
 
-      - name: Verify SSH connection
-        run: |
-          ssh -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new -o ConnectTimeout=30 \
-            -i ~/.ssh/deploy-key -p "$SSH_PORT" "$SSH_USER@$SSH_HOST" 'echo "SSH connection works"'
+  upload-2:
+    needs: [build, upload-1]
+    if: ${{ !cancelled() && needs.build.result == 'success' && needs.upload-1.outputs.done != 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    continue-on-error: true
+    outputs:
+      done: ${{ steps.up.outputs.done }}
+    steps:
+      - uses: actions/checkout@v6
+      - id: up
+        uses: ./.github/actions/upload-admin
+        with:
+          ssh-key: ${{ secrets.HOSTINGER_SSH_KEY }}
 
-      - name: Upload build to Hostinger
+  upload-3:
+    needs: [build, upload-1, upload-2]
+    if: ${{ !cancelled() && needs.build.result == 'success' && needs.upload-1.outputs.done != 'true' && needs.upload-2.outputs.done != 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      done: ${{ steps.up.outputs.done }}
+    steps:
+      - uses: actions/checkout@v6
+      - id: up
+        uses: ./.github/actions/upload-admin
+        with:
+          ssh-key: ${{ secrets.HOSTINGER_SSH_KEY }}
+      - name: Say so if it is not live
+        if: steps.up.outputs.done != 'true'
         run: |
-          ssh -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new -o ConnectTimeout=30 \
-            -i ~/.ssh/deploy-key -p "$SSH_PORT" "$SSH_USER@$SSH_HOST" "mkdir -p $REMOTE_DIR"
-          # dist/. includes .htaccess; dist/* would skip that hidden file.
-          scp -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new -o ConnectTimeout=30 \
-            -i ~/.ssh/deploy-key -P "$SSH_PORT" -r dist/. "$SSH_USER@$SSH_HOST:$REMOTE_DIR/"
-
-      - name: Fix file permissions
-        run: |
-          ssh -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new -o ConnectTimeout=30 \
-            -i ~/.ssh/deploy-key -p "$SSH_PORT" "$SSH_USER@$SSH_HOST" \
-            "cd $REMOTE_DIR && find . -type d -exec chmod 755 {} \; && find . -type f -exec chmod 644 {} \;"
+          echo "::error::Hostinger did not answer three different computers. The live admin is unchanged. Run this again later."
+          exit 1

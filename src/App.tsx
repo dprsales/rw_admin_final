@@ -7,6 +7,7 @@ import { theme } from "./Theme";
 import { tokens } from "./Theme/tokens";
 import { Box, CircularProgress, CssBaseline, ThemeProvider } from "@mui/material";
 import { ToastContainer } from "react-toastify";
+import { isServerAway } from "./api/serverAway";
 import 'react-toastify/dist/ReactToastify.css';
 
 function App() {
@@ -14,6 +15,8 @@ function App() {
     defaultOptions: {
       queries: {
         refetchOnWindowFocus: false,
+        // http.ts already waited and tried again while the server was away.
+        retry: (count, error) => !isServerAway(error) && count < 3,
       },
     },
   });
