@@ -22,7 +22,7 @@ export type LeadFieldChange = {
 
 const lower = (text: string) => text.charAt(0).toLowerCase() + text.slice(1);
 
-function changeLine(c: LeadFieldChange['changes'][number]): string {
+export function changeLine(c: LeadFieldChange['changes'][number]): string {
   const to = valueText(c.field, c.to);
   if (c.from === null || c.from === undefined || c.from === '') return `${fieldText(c.field)} set to ${to}`;
   if (c.to === null || c.to === undefined || c.to === '') return `${fieldText(c.field)} cleared (was ${valueText(c.field, c.from)})`;

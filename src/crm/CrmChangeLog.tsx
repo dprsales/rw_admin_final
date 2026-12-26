@@ -70,6 +70,9 @@ const ChangeRows: React.FC<{ rows: LeadChangeRow[]; onLead?: boolean }> = ({ row
                   </time>
                   <span className={`crm-log-who${row.personId ? '' : ' is-system'}`}>
                     {row.personName}
+                    {row.panel ? (
+                      <small className={`crm-log-panel is-${row.panel}`}>{row.panel === 'crm' ? 'Sales CRM' : 'Admin'}</small>
+                    ) : null}
                   </span>
                   <div className="crm-log-what">
                     <p>

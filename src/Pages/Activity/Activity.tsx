@@ -6,7 +6,7 @@ import { useSearchParams } from 'react-router-dom';
 import { getActivityLog } from '../../api/services';
 import DateField from '../../Components/Inputs/DateField';
 import { tokens } from '../../Theme/tokens';
-import ActivityList from './ActivityList';
+import ActivityList, { PanelBadge } from './ActivityList';
 import { AreaToggle } from './ActivityPanel';
 
 const KINDS = [
@@ -40,6 +40,7 @@ const Activity: React.FC = () => {
   const filters = {
     area: get('area') || undefined,
     person: get('person') || undefined,
+    panel: get('panel') || undefined,
     kind: get('kind') || undefined,
     from: get('from') || undefined,
     to: get('to') || undefined,
@@ -53,7 +54,7 @@ const Activity: React.FC = () => {
     refetchInterval: 60_000,
     retry: 1,
   });
-  const filtered = ['area', 'person', 'kind', 'from', 'to', 'q'].some((k) => get(k));
+  const filtered = ['area', 'person', 'panel', 'kind', 'from', 'to', 'q'].some((k) => get(k));
   const people = log.data?.people || [];
   const data = log.data;
 
@@ -63,7 +64,7 @@ const Activity: React.FC = () => {
         Activity
       </Typography>
       <Typography sx={{ fontSize: 13, color: tokens.textMuted, mt: 0.5, mb: 2 }}>
-        Who did what in leads, careers and marketing. Nobody can edit or delete these lines. Super admin changes are not listed.
+        Who did what in leads, careers and marketing. Nobody can edit or delete these lines.
       </Typography>
 
       <Box sx={{ mb: 1.5 }}>
@@ -72,9 +73,10 @@ const Activity: React.FC = () => {
       <Box
         sx={{
           display: 'grid',
-          gap: 1.25,
+          columnGap: 1.25,
+          rowGap: 1.75,
           alignItems: 'center',
-          gridTemplateColumns: { xs: 'repeat(2, minmax(0, 1fr))', md: 'repeat(3, minmax(0, 1fr))', xl: 'minmax(180px, 1.5fr) repeat(4, minmax(0, 1fr)) auto' },
+          gridTemplateColumns: { xs: 'repeat(2, minmax(0, 1fr))', md: 'repeat(3, minmax(0, 1fr))', xl: 'minmax(180px, 1.5fr) repeat(5, minmax(0, 1fr)) auto' },
           mb: 2,
         }}
       >
@@ -93,6 +95,11 @@ const Activity: React.FC = () => {
           <MenuItem value="system">System (forms, ads)</MenuItem>
           {people.map((p) => <MenuItem key={p._id} value={p._id}>{p.name}</MenuItem>)}
         </TextField>
+        <TextField select size="small" label="Done in" value={['crm', 'admin'].includes(get('panel')) ? get('panel') : ''} onChange={(e) => set({ panel: e.target.value })} InputLabelProps={{ shrink: true }} SelectProps={{ displayEmpty: true }}>
+          <MenuItem value="">Anywhere</MenuItem>
+          <MenuItem value="crm">Sales CRM</MenuItem>
+          <MenuItem value="admin">Admin</MenuItem>
+        </TextField>
         <TextField select size="small" label="Type" value={get('kind')} onChange={(e) => set({ kind: e.target.value })} InputLabelProps={{ shrink: true }} SelectProps={{ displayEmpty: true }}>
           {KINDS.map((k) => <MenuItem key={k.value} value={k.value}>{k.label}</MenuItem>)}
         </TextField>
@@ -105,11 +112,26 @@ const Activity: React.FC = () => {
             setTyped('');
             setParams(new URLSearchParams(), { replace: true });
           }}
-          sx={{ textTransform: 'none', gridColumn: { xs: '1 / -1', md: 'auto' } }}
+          sx={{ textTransform: 'none' }}
         >
           Reset
         </Button>
       </Box>
+
+      <Stack
+        direction="row"
+        flexWrap="wrap"
+        useFlexGap
+        columnGap={2.5}
+        rowGap={0.75}
+        role="note"
+        aria-label="What the badges mean"
+        sx={{ mb: 1.5, fontSize: 12.5, lineHeight: 1.5, color: tokens.textMuted, '& > div': { display: 'flex', alignItems: 'baseline', gap: 0.75 } }}
+      >
+        <div><PanelBadge panel="crm" /> Done in the Sales CRM</div>
+        <div><PanelBadge panel="admin" /> Done in this admin panel</div>
+        <div>No badge: came in by itself, or is an older entry</div>
+      </Stack>
 
       {log.isError ? <Alert severity="error" sx={{ mb: 2 }}>Could not load the activity. Check your connection and try again.</Alert> : null}
 

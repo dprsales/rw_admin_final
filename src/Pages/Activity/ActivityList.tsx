@@ -31,6 +31,28 @@ const TONE: Partial<Record<ActivityRow['kind'], string>> = {
   deleted: '#ff8a80',
   note_deleted: '#ff8a80',
 };
+/** Where the person did it. Same words as the two sign-in choices. */
+const PANEL = {
+  crm: { label: 'Sales CRM', tone: tokens.goldHover },
+  admin: { label: 'Admin', tone: '#7ba6f5' },
+};
+export const PanelBadge: React.FC<{ panel: keyof typeof PANEL }> = ({ panel }) => (
+  <Box
+    component="span"
+    sx={{
+      px: 0.85,
+      borderRadius: '6px',
+      fontSize: 11.5,
+      fontWeight: 650,
+      lineHeight: '19px',
+      whiteSpace: 'nowrap',
+      color: PANEL[panel].tone,
+      bgcolor: alpha(PANEL[panel].tone, 0.14),
+    }}
+  >
+    {PANEL[panel].label}
+  </Box>
+);
 export const AREA_LABEL = { leads: 'Leads', careers: 'Careers', marketing: 'Marketing' };
 const RECORD = {
   lead: 'lead',
@@ -204,6 +226,7 @@ const ActivityList: React.FC<{ rows: ActivityRow[]; compact?: boolean }> = ({ ro
                 <Sentence row={row} />
               </Typography>
               <Stack direction="row" flexWrap="wrap" useFlexGap alignItems="center" columnGap={1} rowGap={0.25} sx={{ fontSize: 12, color: tokens.textMuted, mt: 0.25 }}>
+                {row.panel ? <PanelBadge panel={row.panel} /> : null}
                 <span>{AREA_LABEL[row.area]}</span>
                 <Box component="time" dateTime={row.at} sx={{ display: compact ? 'inline' : { md: 'none' } }}>
                   {clock(row.at)}

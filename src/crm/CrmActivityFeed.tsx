@@ -2,7 +2,10 @@ import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import ArrowForwardRoundedIcon from '@mui/icons-material/ArrowForwardRounded';
 import CallRoundedIcon from '@mui/icons-material/CallRounded';
+import AttachFileRoundedIcon from '@mui/icons-material/AttachFileRounded';
 import EditNoteRoundedIcon from '@mui/icons-material/EditNoteRounded';
+import DeleteOutlineRoundedIcon from '@mui/icons-material/DeleteOutlineRounded';
+import TuneRoundedIcon from '@mui/icons-material/TuneRounded';
 import PersonAddAlt1RoundedIcon from '@mui/icons-material/PersonAddAlt1Rounded';
 import PersonOffRoundedIcon from '@mui/icons-material/PersonOffRounded';
 import SyncAltRoundedIcon from '@mui/icons-material/SyncAltRounded';
@@ -11,9 +14,11 @@ import type { LeadershipDashboard } from '../api/services';
 import { STAGE_LABEL } from '../Pages/Leads/Leads';
 import { leadSourceLabel } from './crmLeadRows';
 import { CALL_OUTCOMES } from './callStage';
+import { fieldText } from './changeText';
+import { changeLine } from './leadTimeline';
 
 type Item = LeadershipDashboard['activity'][number];
-/** One line on screen. A note saved with a stage move or call sits inside that line. */
+/** One line on screen. A note or detail saved with a stage move or call sits inside that line. */
 type Entry = Item & { also: Item[] };
 
 const ICON = {
@@ -23,6 +28,10 @@ const ICON = {
   stage: SyncAltRoundedIcon,
   owner: PersonAddAlt1RoundedIcon,
   unowned: PersonOffRoundedIcon,
+  detail: TuneRoundedIcon,
+  file: AttachFileRoundedIcon,
+  note_edited: EditNoteRoundedIcon,
+  note_deleted: DeleteOutlineRoundedIcon,
 };
 const VIEWS = [
   { key: 'all', label: 'All' },
@@ -31,11 +40,25 @@ const VIEWS = [
 ] as const;
 const FIRST = 7;
 const NEAR = 10 * 60_000;
+/** What a note can sit under. */
+const ACTION = ['call', 'stage', 'owner', 'unowned'];
 
 function joinEntries(items: Item[]): Entry[] {
   const out: Entry[] = [];
   items.forEach((x) => {
     const last = out[out.length - 1];
+    const same = last && last.kind !== 'new' && last.leadId === x.leadId && last.who === x.who && last.count === 1;
+    // One save writes the action and the details it changed at the same moment.
+    const saved = same && x.count === 1 && Math.abs(Date.parse(last.at) - Date.parse(x.at)) < 5000;
+    if (saved && x.kind === 'detail' && ['call', 'stage', 'note'].includes(last.kind)) {
+      last.also.push(x);
+      return;
+    }
+    if (saved && last.kind === 'detail' && ['call', 'stage', 'note'].includes(x.kind)) {
+      const { also, ...detail } = last;
+      out[out.length - 1] = { ...x, at: last.at, also: [...also, detail] };
+      return;
+    }
     const joins =
       last &&
       last.kind !== 'new' &&
@@ -45,16 +68,20 @@ function joinEntries(items: Item[]): Entry[] {
       last.leadId === x.leadId &&
       last.who === x.who &&
       Date.parse(last.at) - Date.parse(x.at) < NEAR &&
-      (last.kind === 'note') !== (x.kind === 'note') &&
-      !last.also.length;
+      ((last.kind === 'note' && ACTION.includes(x.kind)) || (x.kind === 'note' && ACTION.includes(last.kind))) &&
+      !last.also.some((n) => n.kind === 'note');
     if (!joins) out.push({ ...x, also: [] });
     // The action leads the line; its note sits under it.
-    else if (last.kind === 'note') out[out.length - 1] = { ...x, at: last.at, also: [last] };
+    else if (last.kind === 'note') {
+      const { also, ...note } = last;
+      out[out.length - 1] = { ...x, at: last.at, also: [note, ...also] };
+    }
     else last.also.push(x);
   });
   return out;
 }
 
+const lowerFirst = (text: string) => text.charAt(0).toLowerCase() + text.slice(1);
 const dayKey = (at: string | number) =>
   new Date(at).toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
 function dayName(at: string) {
@@ -96,7 +123,7 @@ const Note: React.FC<{ text: string }> = ({ text }) => {
   );
 };
 
-/** What happened last across the leads: arrivals, calls, stage moves, notes and assignments. */
+/** What happened last across the leads, whether it was done in the CRM or the admin. */
 const CrmActivityFeed: React.FC<{ data?: LeadershipDashboard }> = ({ data }) => {
   const [view, setView] = useState<(typeof VIEWS)[number]['key']>('all');
   const [all, setAll] = useState(false);
@@ -116,7 +143,7 @@ const CrmActivityFeed: React.FC<{ data?: LeadershipDashboard }> = ({ data }) => 
       );
     switch (x.kind) {
       case 'new':
-        return <>{lead} came in</>;
+        return x.who ? <>{who} added {lead}</> : <>{lead} came in</>;
       case 'call':
         return <>{who} called {lead}</>;
       case 'stage':
@@ -125,6 +152,18 @@ const CrmActivityFeed: React.FC<{ data?: LeadershipDashboard }> = ({ data }) => 
         return <>{who} assigned {lead}</>;
       case 'unowned':
         return <>{who} took the owner off {lead}</>;
+      case 'detail':
+        return x.changes?.length === 1 ? (
+          <>{who} updated {lowerFirst(fieldText(x.changes[0].field))} on {lead}</>
+        ) : (
+          <>{who} updated {x.changes?.length} details on {lead}</>
+        );
+      case 'file':
+        return <>{who} added a file to {lead}</>;
+      case 'note_edited':
+        return <>{who} edited a note on {lead}</>;
+      case 'note_deleted':
+        return <>{who} deleted a note on {lead}</>;
       default:
         return <>{who} wrote a note on {lead}</>;
     }
@@ -175,6 +214,7 @@ const CrmActivityFeed: React.FC<{ data?: LeadershipDashboard }> = ({ data }) => 
             const label = tag(x);
             const day = dayName(x.at);
             const notes = [x, ...x.also].map((n) => n.note).filter(Boolean);
+            const details = [x, ...x.also].flatMap((n) => n.changes || []);
             return (
               <React.Fragment key={`${x.kind}-${x.leadId}-${x.at}`}>
                 {!i || dayName(shown[i - 1].at) !== day ? (
@@ -199,6 +239,13 @@ const CrmActivityFeed: React.FC<{ data?: LeadershipDashboard }> = ({ data }) => 
                         {clock(x.at)}
                       </time>
                     </p>
+                    {details.length ? (
+                      <ul className="crm-act__details">
+                        {details.map((c, n) => (
+                          <li key={`${c.field}-${n}`}>{changeLine(c)}</li>
+                        ))}
+                      </ul>
+                    ) : null}
                     {notes.map((n) => (
                       <Note key={n} text={n} />
                     ))}

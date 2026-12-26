@@ -334,13 +334,14 @@ export type LeadershipDashboard = {
   ages: { key: string; fromDay: string | null; toDay: string; n: number }[];
   activity: {
     at: string;
-    kind: 'new' | 'call' | 'note' | 'stage' | 'owner' | 'unowned';
+    kind: 'new' | 'call' | 'note' | 'stage' | 'owner' | 'unowned' | 'detail' | 'file' | 'note_edited' | 'note_deleted';
     leadId: string;
     leadName: string;
     who: string;
     value: string;
     note: string;
     count: number;
+    changes?: { field: string; from: unknown; to: unknown }[];
   }[];
   sources: (DashboardSource & { n: number })[];
   projects: {
@@ -409,6 +410,8 @@ export type LeadChangeRow = {
   personId: string | null;
   personName: string;
   personRole: string;
+  /** Where they did it. Empty for the system and for lines before this was recorded. */
+  panel?: 'crm' | 'admin' | null;
   changes: { field: string; from: unknown; to: unknown }[];
   text: string;
 };
@@ -442,11 +445,14 @@ export type ActivityRow = {
   phone: string;
   personId: string | null;
   personName: string;
+  /** Where they did it. Empty for the system and for lines before this was recorded. */
+  panel?: 'crm' | 'admin' | null;
   changes: { field: string; from: unknown; to: unknown; hidden?: boolean }[];
   text: string;
 };
 export type ActivityFilters = {
   area?: string;
+  panel?: string;
   person?: string;
   kind?: string;
   from?: string;
