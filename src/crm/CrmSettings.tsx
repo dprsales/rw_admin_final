@@ -1,13 +1,13 @@
 import React, { useState } from 'react';
 import { Navigate, useSearchParams } from 'react-router-dom';
-import { CRM_ROLE_LABELS, CRM_ROLES, crmHomeRoute } from './crmRoles';
+import { crmHomeRoute } from './crmRoles';
 import { crmAccessMap, currentCrmSeat, isSuperAdmin } from './crmAccess';
 import CrmDeskPeople from './CrmDeskPeople';
-import { SEAT_SEES } from './CrmPeopleDialogs';
+import { AccessGuide } from './CrmAccessGuide';
 
 const NAV = [
   { id: 'people', label: 'People', hint: 'Job role, access, manager and projects for each person' },
-  { id: 'seats', label: 'Access levels', hint: 'What each level can see and do' },
+  { id: 'seats', label: 'Access levels', hint: 'What each level gets by default, and the job roles that start there' },
   { id: 'lost', label: 'Lost reasons', hint: 'The list sales pick from when a lead is lost' },
 ] as const;
 
@@ -47,7 +47,7 @@ const CrmSettings: React.FC = () => {
       <header className="crm-dsh__head crm-settings-top">
         <div className="crm-dsh__intro">
           <h1 className="crm-title">Settings</h1>
-          <p className="crm-sub">Who works on the sales desk, and which leads they can open.</p>
+          <p className="crm-sub">Everyone who can open the CRM, and which leads they see.</p>
         </div>
         {canAdd ? (
           <button type="button" className="crm-btn" onClick={openAdd}>
@@ -87,14 +87,7 @@ const CrmSettings: React.FC = () => {
           ) : null}
 
           {section === 'seats' ? (
-            <dl className="crm-seats">
-              {CRM_ROLES.map((role) => (
-                <div key={role}>
-                  <dt>{CRM_ROLE_LABELS[role]}</dt>
-                  <dd>{SEAT_SEES[role]}</dd>
-                </div>
-              ))}
-            </dl>
+            <AccessGuide />
           ) : null}
 
           {section === 'lost' ? (

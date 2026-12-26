@@ -6517,3 +6517,13 @@ a.crm-ld-num { min-width: 24px; box-sizing: border-box; }
 .crm-team-list li.has-access { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px; border-top: 1px solid var(--crm-line); }
 .crm-team-list li.has-access:first-child { border-top: 0; }
 .crm-team-list li.has-access .crm-team-row { border-top: 0; }
+.crm-access__people .crm-access__group { margin: 0; padding: 14px 12px 6px; font-size: 12px; font-weight: 600; color: var(--crm-muted); }
+
+/* What the choices add up to */
+.crm-root p.crm-means { margin: 0; padding: 10px 12px; border-radius: var(--crm-radius); background: var(--crm-gold-soft); font-size: 13px; line-height: 1.5; color: var(--crm-ink); }
+
+.crm-levels__rows { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.crm-levels__rows li { display: grid; grid-template-columns: 76px minmax(0, 1fr); gap: 12px; line-height: 1.5; }
+.crm-levels__rows b { font-weight: 500; color: var(--crm-muted); }
+.crm-levels__rows span { color: var(--crm-ink); }
+.crm-dialog .MuiFormHelperText-root, .crm-access__editor .MuiFormHelperText-root { margin-left: 0; margin-right: 0; }

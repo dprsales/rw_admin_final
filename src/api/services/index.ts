@@ -483,6 +483,8 @@ export type CrmDeskPerson = {
   usertype: string;
   /** Job title, such as Sales Manager. Empty when not set. */
   jobRole?: string;
+  /** False: their login cannot open the CRM. */
+  crmLogin?: boolean;
   /** CRM screens picked for this person; null = every screen of their access level. */
   screens?: string[] | null;
   /** False: can look at leads but not change them. */

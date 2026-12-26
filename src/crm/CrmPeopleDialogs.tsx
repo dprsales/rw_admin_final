@@ -7,8 +7,10 @@ import { ThemeProvider } from '@mui/material/styles';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import CrmSelect from './CrmSelect';
 import JobRoleField from '../Components/Inputs/JobRoleField';
+import { accessSummary } from './CrmAccessGuide';
 import { CRM_SCREEN_ROUTE, optionalScreens } from './crmAccess';
 import { deskMui } from './crmMuiTheme';
+import { ROLE_LABELS, type UserRole } from '../utils/roles';
 import { CRM_ROLE_LABELS, CRM_ROLES, type CrmNavKey, type CrmRole } from './crmRoles';
 import {
   createCrmPerson,
@@ -17,14 +19,6 @@ import {
   type CrmDeskPerson,
   type CrmDeskProject,
 } from '../api/services';
-
-/** What each seat opens, in the words a person choosing a seat needs. */
-export const SEAT_SEES: Record<CrmRole, string> = {
-  salesperson: 'Only the leads assigned to them. Never a colleague’s.',
-  sales_manager: 'Their own leads and the leads of people who report to them. Can assign inside that team.',
-  sales_team_lead: 'Every salesperson’s leads on their projects, and unassigned ones. Can assign to anyone.',
-  crm_admin: 'Every lead on their projects, plus Settings to manage people and projects.',
-};
 
 const SCREEN_TEXT: Partial<Record<CrmNavKey, { name: string; what: string }>> = {
   dashboard: { name: 'Dashboard', what: 'Numbers for the leads they can see' },
@@ -88,9 +82,20 @@ export const AccessFields: React.FC<{
 };
 
 export const projectHint = (count: number) =>
-  count
-    ? `Leads, dashboard and pipeline show only ${count === 1 ? 'this project' : `these ${count} projects`}, plus leads with no project yet.`
-    : 'Leave empty for every project.';
+  count ? 'Leads, pipeline and dashboard all stay inside these.' : 'Leave empty for every project.';
+
+/** "Reports to" choices: leadership first, then sales managers and leads, each with their role. */
+export const bossOptions = (managers: CrmDeskPerson[]) => {
+  const office = (p: CrmDeskPerson) => p.usertype !== 'sales' && p.usertype !== 'marketing';
+  const role = (p: CrmDeskPerson) =>
+    p.jobRole || (office(p) ? ROLE_LABELS[p.usertype as UserRole] : CRM_ROLE_LABELS[p.crmRole as CrmRole]) || '';
+  return [
+    { value: '', label: 'Nobody' },
+    ...[...managers]
+      .sort((a, b) => Number(office(b)) - Number(office(a)) || (a.name || a.email).localeCompare(b.name || b.email))
+      .map((p) => ({ value: p._id, label: [p.name || p.email, role(p)].filter(Boolean).join(' · ') })),
+  ];
+};
 
 export const SEAT_OPTIONS = CRM_ROLES.map((r) => ({ value: r, label: CRM_ROLE_LABELS[r] }));
 
@@ -346,6 +351,7 @@ export const AddPersonDialog: React.FC<{
               <JobRoleField
                 salesOnly
                 labelledBy="add-job"
+                helperText="Their title. It fills in the access level for you."
                 value={jobRole}
                 onPick={(next) => {
                   setJobRole(next?.title || '');
@@ -369,18 +375,22 @@ export const AddPersonDialog: React.FC<{
               labelledBy="add-boss"
               value={boss}
               onChange={setBoss}
-              options={[
-                { value: '', label: 'Nobody' },
-                ...managers.map((m) => ({ value: m._id, label: m.name || m.email })),
-              ]}
+              options={bossOptions(managers)}
             />
           </div>
-          <p className="crm-dialog__note crm-form__field--wide">{SEAT_SEES[role]}</p>
           <div className="crm-form__field crm-form__field--wide">
             <span id="add-projects">Projects (optional)</span>
             <ProjectsField labelledBy="add-projects" projects={projects} value={picked} onChange={setPicked} />
             <em className="crm-dialog__note">{projectHint(picked.length)}</em>
           </div>
+          <p className="crm-means crm-form__field--wide" role="status">
+            {accessSummary({
+              role,
+              canEdit,
+              projects: picked.map((p) => p.name),
+              boss: managers.find((m) => m._id === boss)?.name || '',
+            })}
+          </p>
           <div className="crm-form__field--wide">
             <AccessFields
               role={role}

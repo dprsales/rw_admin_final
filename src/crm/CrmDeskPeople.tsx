@@ -1,7 +1,10 @@
 import React, { useEffect, useState } from 'react';
 import { ThemeProvider } from '@mui/material/styles';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Link } from 'react-router-dom';
 import CrmSelect from './CrmSelect';
+import { accessSummary } from './CrmAccessGuide';
+import { ROLE_LABELS, type UserRole } from '../utils/roles';
 import JobRoleField from '../Components/Inputs/JobRoleField';
 import { deskMui } from './crmMuiTheme';
 import { CRM_ROLE_LABELS, isCrmLeadership, type CrmRole } from './crmRoles';
@@ -10,12 +13,12 @@ import {
   AccessFields,
   AddPersonDialog,
   allScreens,
+  bossOptions,
   apiMessage,
   PasswordDialog,
   projectHint,
   ProjectsField,
   SEAT_OPTIONS,
-  SEAT_SEES,
   StopAccessDialog,
 } from './CrmPeopleDialogs';
 import {
@@ -27,6 +30,44 @@ import {
 } from '../api/services';
 
 const seatLabel = (role: string) => CRM_ROLE_LABELS[role as CrmRole] || role;
+const onSalesDesk = (p: CrmDeskPerson) => p.usertype === 'sales' || p.usertype === 'marketing';
+const roleText = (p: CrmDeskPerson) =>
+  p.jobRole || (onSalesDesk(p) ? seatLabel(p.crmRole) : ROLE_LABELS[p.usertype as UserRole] || p.usertype);
+const projectText = (p: CrmDeskPerson) =>
+  !onSalesDesk(p) || !p.crmProjectIds.length
+    ? 'Any project'
+    : `${p.crmProjectIds.length} project${p.crmProjectIds.length === 1 ? '' : 's'}`;
+
+/** Someone whose CRM access comes from their office login. Shown here, changed in admin Users. */
+const OfficePerson: React.FC<{ person: CrmDeskPerson }> = ({ person }) => {
+  const leader = isCrmLeadership(person.crmRole);
+  return (
+    <div className="crm-access__editor">
+      <header className="crm-access__who">
+        <h3>{person.name || person.email}</h3>
+        <p>{[person.email, person.phone].filter(Boolean).join(' · ')}</p>
+        <p>
+          {roleText(person)} · {person.openLeads.toLocaleString('en-IN')} open {person.openLeads === 1 ? 'lead' : 'leads'}
+        </p>
+      </header>
+      <p className="crm-means">
+        {leader
+          ? `${person.canEdit === false ? 'They can see every lead on every project.' : 'They see and work every lead on every project, and can assign them.'} This comes with their office role, so project picks do not limit it.`
+          : 'They were given the CRM from the admin panel. Their screens are picked there, one by one.'}
+      </p>
+      {isSuperAdmin() ? (
+        <div>
+          <Link to="/users" className="crm-btn crm-btn--ghost">
+            Change in admin Users
+          </Link>
+        </div>
+      ) : (
+        <p className="crm-access__hint">Only a super admin can change this.</p>
+      )}
+    </div>
+  );
+};
+
 const sameIds = (a: string[], b: string[]) => a.length === b.length && a.every((id) => b.includes(id));
 
 const Editor: React.FC<{
@@ -104,7 +145,7 @@ const Editor: React.FC<{
         <h3>{name}</h3>
         <p>{[person.email, person.phone].filter(Boolean).join(' · ')}</p>
         <p>
-          {person.active ? 'Can sign in' : 'Sign-in stopped'}
+          {!person.active ? 'Sign-in stopped' : person.crmLogin === false ? 'CRM login is off' : 'Can sign in'}
           {' · '}
           {person.openLeads.toLocaleString('en-IN')} open {person.openLeads === 1 ? 'lead' : 'leads'}
         </p>
@@ -144,15 +185,10 @@ const Editor: React.FC<{
             value={bosses.some((m) => m._id === boss) ? boss : ''}
             disabled={locked}
             onChange={setBoss}
-            options={[
-              { value: '', label: 'Nobody' },
-              ...bosses.map((m) => ({ value: m._id, label: m.name || m.email })),
-            ]}
+            options={bossOptions(bosses)}
           />
         </div>
       </div>
-      <p className="crm-access__hint">{SEAT_SEES[role as CrmRole]}</p>
-
       <div className="crm-access__field">
         <span id={`projects-${person._id}`}>Projects they may work</span>
         <ProjectsField
@@ -166,6 +202,16 @@ const Editor: React.FC<{
           {projectHint(picked.length)}
         </em>
       </div>
+
+      <p className="crm-means">
+        {accessSummary({
+          role: role as CrmRole,
+          marketing: person.usertype === 'marketing',
+          canEdit,
+          projects: picked.map((p) => p.name),
+          boss: bosses.find((m) => m._id === boss)?.name || '',
+        })}
+      </p>
 
       {superAdmin ? (
         <AccessFields
@@ -248,12 +294,13 @@ const CrmDeskPeople: React.FC<{
 
   const all = desk.data?.people || [];
   const projects = desk.data?.projects || [];
-  const staff = all.filter((p) => p.usertype === 'sales' || p.usertype === 'marketing');
+  // Everyone who can open the CRM, plus the whole sales desk even when their login is off.
+  const staff = all.filter((p) => onSalesDesk(p) || p.crmLogin !== false);
   const managers = all.filter((p) => p.active && isCrmLeadership(p.crmRole));
   const needle = query.trim().toLowerCase();
   const shown = staff
-    .filter((p) => !needle || `${p.name} ${p.email} ${p.phone} ${p.jobRole || ''} ${seatLabel(p.crmRole)}`.toLowerCase().includes(needle))
-    .sort((a, b) => Number(b.active) - Number(a.active) || (a.name || a.email).localeCompare(b.name || b.email));
+    .filter((p) => !needle || `${p.name} ${p.email} ${p.phone} ${roleText(p)} ${seatLabel(p.crmRole)}`.toLowerCase().includes(needle))
+    .sort((a, b) => Number(onSalesDesk(b)) - Number(onSalesDesk(a)) || Number(b.active) - Number(a.active) || (a.name || a.email).localeCompare(b.name || b.email));
   const selected = shown.find((p) => p._id === selectedId) || shown[0];
 
   useEffect(() => {
@@ -270,12 +317,12 @@ const CrmDeskPeople: React.FC<{
         </p>
       ) : !staff.length ? (
         <p className="crm-access__empty">
-          No salespeople yet.{isSuperAdmin() ? ' Press Add person to make the first login.' : ''}
+          Nobody has CRM access yet.{isSuperAdmin() ? ' Press Add person to make the first login.' : ''}
         </p>
       ) : (
         <>
         {startWith && !staff.some((p) => p._id === startWith) ? (
-          <p className="crm-access__empty">That person has an office login. Change their access in People and access on the admin panel.</p>
+          <p className="crm-access__empty">That person cannot open the CRM. Give them CRM access in admin Users.</p>
         ) : null}
         <div className="crm-access">
           <div className="crm-access__list">
@@ -290,8 +337,11 @@ const CrmDeskPeople: React.FC<{
               />
             </label>
             <ul className="crm-access__people">
-              {shown.map((p) => (
+              {shown.map((p, i) => (
                 <li key={p._id}>
+                  {i === 0 || onSalesDesk(p) !== onSalesDesk(shown[i - 1]) ? (
+                    <h3 className="crm-access__group">{onSalesDesk(p) ? 'Sales and marketing' : 'Leadership and office'}</h3>
+                  ) : null}
                   <button
                     type="button"
                     aria-pressed={p._id === selected?._id}
@@ -300,11 +350,9 @@ const CrmDeskPeople: React.FC<{
                   >
                     <strong>{p.name || p.email}</strong>
                     <span>
-                      {p.active ? p.jobRole || seatLabel(p.crmRole) : 'Sign-in stopped'}
+                      {!p.active ? 'Sign-in stopped' : p.crmLogin === false ? 'CRM login is off' : roleText(p)}
                       {' · '}
-                      {p.crmProjectIds.length
-                        ? `${p.crmProjectIds.length} project${p.crmProjectIds.length === 1 ? '' : 's'}`
-                        : 'Any project'}
+                      {projectText(p)}
                     </span>
                   </button>
                 </li>
@@ -312,7 +360,9 @@ const CrmDeskPeople: React.FC<{
             </ul>
             {!shown.length ? <p className="crm-access__empty">Nobody matches “{query}”.</p> : null}
           </div>
-          {selected ? (
+          {selected && !onSalesDesk(selected) ? (
+            <OfficePerson key={selected._id} person={selected} />
+          ) : selected ? (
             <Editor
               key={selected._id}
               person={selected}
