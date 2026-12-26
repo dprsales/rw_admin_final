@@ -26,6 +26,7 @@ import {
 } from '@mui/material';
 import { Visibility, VisibilityOff } from '@mui/icons-material';
 import { useMutation } from '@tanstack/react-query';
+import { Link } from 'react-router-dom';
 import { toast } from 'react-toastify';
 import {
   resetUserPassword,
@@ -50,6 +51,8 @@ import {
   type UserDepartment,
   type UserRole,
 } from '../../utils/roles';
+import JobRoleField from '../../Components/Inputs/JobRoleField';
+import { CrmLevelField, LoginAccessField } from '../../Components/Inputs/UserAccessFields';
 import { tokens } from '../../Theme/tokens';
 import { useCanWrite } from '../../utils/menuWrite';
 
@@ -62,6 +65,8 @@ export type ManageUser = {
   email?: string;
   phone?: string;
   usertype: UserRole;
+  jobRole?: string | null;
+  crmRole?: string | null;
   department?: string | null;
   menuAccess?: string[] | null;
   menuWriteAccess?: string[] | null;
@@ -100,6 +105,8 @@ const UserManageModal: React.FC<UserManageModalProps> = ({
   const [displayName, setDisplayName] = useState('');
   const [phone, setPhone] = useState('');
   const [usertype, setUsertype] = useState<UserRole>('customer');
+  const [jobRole, setJobRole] = useState('');
+  const [crmRole, setCrmRole] = useState('salesperson');
   const [department, setDepartment] = useState('');
   const [desks, setDesks] = useState<DeskAccess[]>([]);
   const [marketingHead, setMarketingHead] = useState(false);
@@ -118,6 +125,8 @@ const UserManageModal: React.FC<UserManageModalProps> = ({
     setDisplayName(user.name || '');
     setPhone(user.phone || '');
     setUsertype(user.usertype);
+    setJobRole(user.jobRole || '');
+    setCrmRole(user.crmRole || 'salesperson');
     setDepartment(user.department || defaultDepartmentForRole(user.usertype) || '');
     const hasCustom = Array.isArray(user.menuAccess);
     const openMenus = hasCustom
@@ -158,6 +167,8 @@ const UserManageModal: React.FC<UserManageModalProps> = ({
         name: nextName,
         phone: phoneDigits,
         usertype: usertype !== user.usertype ? usertype : undefined,
+        ...(jobRole !== (user.jobRole || '') ? { jobRole } : {}),
+        ...(usertype === 'sales' && crmRole !== (user.crmRole || 'salesperson') ? { crmRole } : {}),
         department: department || undefined,
         deskAccess: desks,
         marketingHead: usertype === 'marketing' ? marketingHead : false,
@@ -211,6 +222,18 @@ const UserManageModal: React.FC<UserManageModalProps> = ({
     onError: (error: any) =>
       toast.error(error?.response?.data?.message ?? 'Could not update sign-in'),
   });
+
+  const changeUsertype = (next: UserRole) => {
+    if (next === usertype) return;
+    setUsertype(next);
+    setDepartment(defaultDepartmentForRole(next) || department);
+    if (!useCustomMenus) {
+      const openMenus = [...(roleDefaultRoutes(next) ?? [])];
+      setMenus(openMenus);
+      setWriteMenus(defaultWriteRoutesForRole(next, openMenus));
+    }
+    setDesks(defaultDeskAccessForRole(next));
+  };
 
   const toggleDesk = (desk: DeskAccess) => {
     setDesks((current) =>
@@ -455,35 +478,30 @@ const UserManageModal: React.FC<UserManageModalProps> = ({
 
           <Box>
             <Typography variant="subtitle2" sx={{ fontWeight: 700, mb: 1 }}>
-              Seat and department
+              Role and access
             </Typography>
             <Grid container spacing={2}>
+              <Grid item xs={12}>
+                <JobRoleField
+                  label="Job role"
+                  value={jobRole}
+                  disabled={!canWrite}
+                  helperText="Picking a role fills in the access below. You can change it."
+                  onPick={(next) => {
+                    setJobRole(next?.title || '');
+                    if (!next || isSelf || !allowedRoles.includes(next.usertype)) return;
+                    changeUsertype(next.usertype);
+                    if (next.crmRole) setCrmRole(next.crmRole);
+                  }}
+                />
+              </Grid>
               <Grid item xs={12} sm={6}>
-                <FormControl size="small" fullWidth disabled={isSelf}>
-                  <InputLabel id="manage-role">Role (seat)</InputLabel>
-                  <Select
-                    labelId="manage-role"
-                    label="Role (seat)"
-                    value={usertype}
-                    onChange={(e) => {
-                      const next = e.target.value as UserRole;
-                      setUsertype(next);
-                      setDepartment(defaultDepartmentForRole(next) || department);
-                      if (!useCustomMenus) {
-                        const open = [...(roleDefaultRoutes(next) ?? [])];
-                        setMenus(open);
-                        setWriteMenus(defaultWriteRoutesForRole(next, open));
-                      }
-                      setDesks(defaultDeskAccessForRole(next));
-                    }}
-                  >
-                    {allowedRoles.map((role) => (
-                      <MenuItem key={role} value={role}>
-                        {ROLE_LABELS[role]}
-                      </MenuItem>
-                    ))}
-                  </Select>
-                </FormControl>
+                <LoginAccessField
+                  value={usertype}
+                  options={allowedRoles}
+                  disabled={isSelf || !canWrite}
+                  onChange={changeUsertype}
+                />
               </Grid>
               <Grid item xs={12} sm={6}>
                 <FormControl size="small" fullWidth>
@@ -502,6 +520,23 @@ const UserManageModal: React.FC<UserManageModalProps> = ({
                   </Select>
                 </FormControl>
               </Grid>
+              {usertype === 'sales' ? (
+                <Grid item xs={12}>
+                  <CrmLevelField
+                    value={crmRole}
+                    onChange={setCrmRole}
+                    helperText={
+                      <>
+                        Projects and manager are set in{' '}
+                        <Link to={`/crm/settings?person=${user._id}`} style={{ color: 'inherit' }}>
+                          CRM Settings
+                        </Link>
+                        .
+                      </>
+                    }
+                  />
+                </Grid>
+              ) : null}
             </Grid>
           </Box>
 

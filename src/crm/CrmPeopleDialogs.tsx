@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useId, useState } from 'react';
 import Autocomplete from '@mui/material/Autocomplete';
 import Chip from '@mui/material/Chip';
 import Dialog from '@mui/material/Dialog';
@@ -6,8 +6,10 @@ import TextField from '@mui/material/TextField';
 import { ThemeProvider } from '@mui/material/styles';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import CrmSelect from './CrmSelect';
+import JobRoleField from '../Components/Inputs/JobRoleField';
+import { CRM_SCREEN_ROUTE, optionalScreens } from './crmAccess';
 import { deskMui } from './crmMuiTheme';
-import { CRM_ROLE_LABELS, CRM_ROLES, type CrmRole } from './crmRoles';
+import { CRM_ROLE_LABELS, CRM_ROLES, type CrmNavKey, type CrmRole } from './crmRoles';
 import {
   createCrmPerson,
   resetUserPassword,
@@ -19,10 +21,76 @@ import {
 /** What each seat opens, in the words a person choosing a seat needs. */
 export const SEAT_SEES: Record<CrmRole, string> = {
   salesperson: 'Only the leads assigned to them. Never a colleague’s.',
-  sales_manager: 'Their own leads and the leads of people who report to them.',
-  sales_team_lead: 'Every salesperson’s leads on their projects, and the dashboard.',
-  crm_admin: 'The whole sales desk, plus seats and projects in Settings.',
+  sales_manager: 'Their own leads and the leads of people who report to them. Can assign inside that team.',
+  sales_team_lead: 'Every salesperson’s leads on their projects, and unassigned ones. Can assign to anyone.',
+  crm_admin: 'Every lead on their projects, plus Settings to manage people and projects.',
 };
+
+const SCREEN_TEXT: Partial<Record<CrmNavKey, { name: string; what: string }>> = {
+  dashboard: { name: 'Dashboard', what: 'Numbers for the leads they can see' },
+  pipeline: { name: 'Pipeline', what: 'Leads by stage' },
+  team: { name: 'Team', what: 'Their people and workload' },
+  projects: { name: 'Projects', what: 'Leads by project' },
+  settings: { name: 'Settings', what: 'Manage people, access and projects' },
+};
+
+/** Every optional screen of an access level, as the routes the server saves. */
+export const allScreens = (role: CrmRole) => optionalScreens(role).map((k) => CRM_SCREEN_ROUTE[k]);
+
+/** View or edit, and which screens they open. Can only narrow the access level, never widen it. */
+export const AccessFields: React.FC<{
+  role: CrmRole;
+  screens: string[];
+  canEdit: boolean;
+  onScreens: (next: string[]) => void;
+  onCanEdit: (next: boolean) => void;
+  disabled?: boolean;
+}> = ({ role, screens, canEdit, onScreens, onCanEdit, disabled }) => {
+  const id = useId();
+  return (
+    <fieldset className="crm-grant" disabled={disabled}>
+      <legend>What they can do</legend>
+      <div className="crm-grant__mode">
+        {[
+          { on: true, name: 'View and edit', what: 'Log calls, add notes, move stages' },
+          { on: false, name: 'View only', what: 'Read leads, change nothing' },
+        ].map((m) => (
+          <label key={m.name} className={canEdit === m.on ? 'is-on' : undefined}>
+            <input type="radio" name={`${id}-mode`} checked={canEdit === m.on} onChange={() => onCanEdit(m.on)} />
+            <span>
+              <strong>{m.name}</strong>
+              <small>{m.what}</small>
+            </span>
+          </label>
+        ))}
+      </div>
+      <p className="crm-grant__sub">Screens they open. My Day and Leads are always on.</p>
+      <div className="crm-grant__screens">
+        {optionalScreens(role).map((key) => {
+          const route = CRM_SCREEN_ROUTE[key];
+          return (
+            <label key={key}>
+              <input
+                type="checkbox"
+                checked={screens.includes(route)}
+                onChange={(e) => onScreens(e.target.checked ? [...screens, route] : screens.filter((s) => s !== route))}
+              />
+              <span>
+                <strong>{SCREEN_TEXT[key]?.name}</strong>
+                <small>{SCREEN_TEXT[key]?.what}</small>
+              </span>
+            </label>
+          );
+        })}
+      </div>
+    </fieldset>
+  );
+};
+
+export const projectHint = (count: number) =>
+  count
+    ? `Leads, dashboard and pipeline show only ${count === 1 ? 'this project' : `these ${count} projects`}, plus leads with no project yet.`
+    : 'Leave empty for every project.';
 
 export const SEAT_OPTIONS = CRM_ROLES.map((r) => ({ value: r, label: CRM_ROLE_LABELS[r] }));
 
@@ -165,7 +233,7 @@ export const ProjectsField: React.FC<{
   </ThemeProvider>
 );
 
-/** Super admin: a new salesperson login. Seat starts as Salesperson; projects are optional. */
+/** Super admin: a new salesperson login. The job role fills in the access; both can be changed. */
 export const AddPersonDialog: React.FC<{
   managers: CrmDeskPerson[];
   projects: CrmDeskProject[];
@@ -176,6 +244,13 @@ export const AddPersonDialog: React.FC<{
   const [form, setForm] = useState({ name: '', email: '', phone: '', password: '' });
   const [role, setRole] = useState<CrmRole>('salesperson');
   const [boss, setBoss] = useState('');
+  const [jobRole, setJobRole] = useState('');
+  const [screens, setScreens] = useState(() => allScreens('salesperson'));
+  const [canEdit, setCanEdit] = useState(true);
+  const pickRole = (next: CrmRole) => {
+    setRole(next);
+    setScreens(allScreens(next));
+  };
   const [picked, setPicked] = useState<CrmDeskProject[]>([]);
   const [tried, setTried] = useState(false);
   const set = (key: keyof typeof form) => (value: string) => setForm((f) => ({ ...f, [key]: value }));
@@ -198,6 +273,9 @@ export const AddPersonDialog: React.FC<{
         crmRole: role,
         ...(boss ? { reportsToUserId: boss } : {}),
         crmProjectIds: picked.map((p) => p._id),
+        ...(jobRole ? { jobRole } : {}),
+        screens,
+        canEdit,
       }),
     onSuccess: (res) => {
       void queryClient.invalidateQueries({ queryKey: ['crm-desk'] });
@@ -262,12 +340,26 @@ export const AddPersonDialog: React.FC<{
           {tried && problems.password ? (
             <em className="crm-dialog__err crm-form__field--wide">{problems.password}</em>
           ) : null}
+          <div className="crm-form__field crm-form__field--wide">
+            <span id="add-job">Job role</span>
+            <ThemeProvider theme={deskMui}>
+              <JobRoleField
+                salesOnly
+                labelledBy="add-job"
+                value={jobRole}
+                onPick={(next) => {
+                  setJobRole(next?.title || '');
+                  if (next?.crmRole) pickRole(next.crmRole);
+                }}
+              />
+            </ThemeProvider>
+          </div>
           <div className="crm-form__field">
-            <span id="add-seat">Seat</span>
+            <span id="add-seat">Access level</span>
             <CrmSelect
               labelledBy="add-seat"
               value={role}
-              onChange={(v) => setRole(v as CrmRole)}
+              onChange={(v) => pickRole(v as CrmRole)}
               options={SEAT_OPTIONS}
             />
           </div>
@@ -287,6 +379,16 @@ export const AddPersonDialog: React.FC<{
           <div className="crm-form__field crm-form__field--wide">
             <span id="add-projects">Projects (optional)</span>
             <ProjectsField labelledBy="add-projects" projects={projects} value={picked} onChange={setPicked} />
+            <em className="crm-dialog__note">{projectHint(picked.length)}</em>
+          </div>
+          <div className="crm-form__field--wide">
+            <AccessFields
+              role={role}
+              screens={screens}
+              canEdit={canEdit}
+              onScreens={setScreens}
+              onCanEdit={setCanEdit}
+            />
           </div>
         </div>
         {add.isError ? (

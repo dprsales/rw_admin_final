@@ -25,7 +25,7 @@ import { deskMui } from './crmMuiTheme';
 import { ageDaysFrom, leadSourceLabel } from './crmLeadRows';
 import CrmActivityFeed from './CrmActivityFeed';
 import CrmNum from './CrmNum';
-import { CALL_OUTCOMES } from './CrmLeadWork';
+import { CALL_OUTCOMES } from './callStage';
 import { dayText, leadListLink, type ListLink } from './crmListLink';
 
 const RANGES = [

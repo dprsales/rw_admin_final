@@ -9,7 +9,8 @@ import TextField from '@mui/material/TextField';
 import { ThemeProvider } from '@mui/material/styles';
 import { deskMui } from './crmMuiTheme';
 import CrmSelect from './CrmSelect';
-import { stageAfterCall } from './callStage';
+import { CALL_OUTCOMES, stageAfterCall } from './callStage';
+import { arrivalRow, changeLines, changeRow, noteTitle, type LeadArrival, type LeadFieldChange } from './leadTimeline';
 import { linkHost } from '../Components/Inputs/linkText';
 import {
   addLeadLink,
@@ -82,6 +83,7 @@ type Activity = {
   /** Day 45: visit agreed on the call, and the date it replaced. */
   siteVisitAt?: string;
   previousSiteVisitAt?: string;
+  createdBy?: string;
   authorName?: string;
   authorEmail?: string;
   mentionNames?: string[];
@@ -121,15 +123,6 @@ function visitLabel(value: string): string {
   });
 }
 
-/** Day 39: call outcomes, in the order a salesperson thinks of them. */
-export const CALL_OUTCOMES: { value: LogCallBody['outcome']; label: string }[] = [
-  { value: 'connected', label: 'Connected' },
-  { value: 'no_answer', label: 'No answer' },
-  { value: 'busy', label: 'Busy' },
-  { value: 'call_back', label: 'Call back later' },
-  { value: 'wrong_number', label: 'Wrong number' },
-  { value: 'not_interested', label: 'Not interested' },
-];
 const CALL_OUTCOME_LABEL: Record<string, string> = Object.fromEntries(
   CALL_OUTCOMES.map((o) => [o.value, o.label]),
 );
@@ -749,7 +742,7 @@ type TimelineRow = {
   href?: string;
   /** M4: "Marketing desk · Sales Mandate" when the entry knows its desk. */
   where?: string;
-  kind: 'note' | 'stage' | 'file' | 'call';
+  kind: 'note' | 'stage' | 'file' | 'call' | 'change' | 'arrived';
 };
 
 function fileTitle(file: LeadFileRow): string {
@@ -796,7 +789,12 @@ export function LeadTimelinePanel({ leadId, readOnly = false }: { leadId: string
 
   const activitiesQuery = useQuery({
     queryKey: ['leads', 'activities', leadId],
-    queryFn: () => getLeadActivities(leadId) as Promise<{ activities?: Activity[] }>,
+    queryFn: () =>
+      getLeadActivities(leadId) as Promise<{
+        activities?: Activity[];
+        arrived?: LeadArrival | null;
+        changes?: LeadFieldChange[];
+      }>,
     enabled: Boolean(leadId),
   });
   const filesQuery = useQuery({
@@ -854,14 +852,27 @@ export function LeadTimelinePanel({ leadId, readOnly = false }: { leadId: string
         out.push({
           id: a._id,
           at: a.createdAt || '',
-          title: `Note by ${who}`,
-          detail: a.note,
+          ...noteTitle(a.note, who),
           mentions: a.mentionNames,
           where: deskLabel(a.desk, a.deskTab),
           kind: 'note',
         });
       }
     }
+    for (const c of activitiesQuery.data?.changes || []) {
+      // One save, one line: a temperature or follow-up set with a call or stage move sits inside it.
+      const same = (activitiesQuery.data?.activities || []).find(
+        (a) =>
+          (a.type === 'call' || a.type === 'stage_change') &&
+          c.personId &&
+          String(a.createdBy || '') === c.personId &&
+          Math.abs(new Date(a.createdAt || '').getTime() - new Date(c.at).getTime()) < 5000,
+      );
+      const row = same && out.find((r) => r.id === same._id);
+      if (row) row.detail = [...changeLines(c), row.detail].filter(Boolean).join('\n');
+      else out.push(changeRow(c));
+    }
+    if (activitiesQuery.data?.arrived) out.push(arrivalRow(activitiesQuery.data.arrived));
     for (const f of filesQuery.data?.files || []) {
       out.push({
         id: `file-${f._id}`,

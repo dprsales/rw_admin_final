@@ -1,4 +1,15 @@
+import type { LogCallBody } from '../api/services';
 import { isMarketingLead } from '../Pages/Leads/Leads';
+
+/** Day 39: call outcomes, in the order a salesperson thinks of them. */
+export const CALL_OUTCOMES: { value: LogCallBody['outcome']; label: string }[] = [
+  { value: 'connected', label: 'Connected' },
+  { value: 'no_answer', label: 'No answer' },
+  { value: 'busy', label: 'Busy' },
+  { value: 'call_back', label: 'Call back later' },
+  { value: 'wrong_number', label: 'Wrong number' },
+  { value: 'not_interested', label: 'Not interested' },
+];
 
 /**
  * Day 45: the stage a call will leave the lead at, shown before saving. The server decides;

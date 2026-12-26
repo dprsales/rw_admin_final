@@ -1,12 +1,18 @@
 import React, { useEffect, useState } from 'react';
+import { ThemeProvider } from '@mui/material/styles';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import CrmSelect from './CrmSelect';
+import JobRoleField from '../Components/Inputs/JobRoleField';
+import { deskMui } from './crmMuiTheme';
 import { CRM_ROLE_LABELS, isCrmLeadership, type CrmRole } from './crmRoles';
 import { isSuperAdmin } from './crmAccess';
 import {
+  AccessFields,
   AddPersonDialog,
+  allScreens,
   apiMessage,
   PasswordDialog,
+  projectHint,
   ProjectsField,
   SEAT_OPTIONS,
   SEAT_SEES,
@@ -34,6 +40,19 @@ const Editor: React.FC<{
   const superAdmin = isSuperAdmin();
   const [role, setRole] = useState(person.crmRole || 'salesperson');
   const [boss, setBoss] = useState(person.reportsToUserId || '');
+  const [jobRole, setJobRole] = useState(person.jobRole || '');
+  const savedScreens = person.screens
+    ? allScreens((person.crmRole || 'salesperson') as CrmRole).filter((s) => person.screens!.includes(s))
+    : allScreens((person.crmRole || 'salesperson') as CrmRole);
+  const [screens, setScreens] = useState(savedScreens);
+  const [canEdit, setCanEdit] = useState(person.canEdit !== false);
+  const pickRole = (next: string) => {
+    setRole(next);
+    setScreens(allScreens(next as CrmRole));
+  };
+  const accessChanged =
+    superAdmin &&
+    (role !== (person.crmRole || 'salesperson') || canEdit !== (person.canEdit !== false) || !sameIds(screens, savedScreens));
   const [picked, setPicked] = useState(projects.filter((p) => person.crmProjectIds.includes(p._id)));
   const [dialog, setDialog] = useState<'password' | 'stop' | ''>('');
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
@@ -46,9 +65,14 @@ const Editor: React.FC<{
         crmRole: role,
         reportsToUserId: boss || null,
         crmProjectIds: picked.map((p) => p._id),
+        ...(superAdmin && jobRole !== (person.jobRole || '') ? { jobRole } : {}),
+        ...(accessChanged ? { screens, canEdit } : {}),
       }),
     onSuccess: () => {
-      setMessage({ ok: true, text: 'Saved' });
+      setMessage({
+        ok: true,
+        text: accessChanged ? 'Saved. They see new screens after signing in again.' : 'Saved',
+      });
       refresh();
     },
     onError: (e) => setMessage({ ok: false, text: apiMessage(e, 'Could not save. Try again.') }),
@@ -63,6 +87,8 @@ const Editor: React.FC<{
   });
 
   const changed =
+    accessChanged ||
+    jobRole !== (person.jobRole || '') ||
     role !== (person.crmRole || 'salesperson') ||
     boss !== (person.reportsToUserId || '') ||
     !sameIds(
@@ -84,14 +110,30 @@ const Editor: React.FC<{
         </p>
       </header>
 
+      <div className="crm-access__field">
+        <span id={`job-${person._id}`}>Job role</span>
+        <ThemeProvider theme={deskMui}>
+          <JobRoleField
+            salesOnly={person.usertype === 'sales'}
+            labelledBy={`job-${person._id}`}
+            value={jobRole}
+            disabled={locked || !superAdmin}
+            onPick={(next) => {
+              setJobRole(next?.title || '');
+              if (next?.crmRole) pickRole(next.crmRole);
+            }}
+          />
+        </ThemeProvider>
+      </div>
+
       <div className="crm-access__pair">
         <div className="crm-access__field">
-          <span id={`seat-${person._id}`}>Seat</span>
+          <span id={`seat-${person._id}`}>Access level</span>
           <CrmSelect
             labelledBy={`seat-${person._id}`}
             value={role}
             disabled={locked}
-            onChange={setRole}
+            onChange={pickRole}
             options={SEAT_OPTIONS}
           />
         </div>
@@ -121,11 +163,20 @@ const Editor: React.FC<{
           disabled={locked}
         />
         <em className="crm-access__hint">
-          {picked.length
-            ? `Leads on ${picked.length === 1 ? 'this project' : `these ${picked.length} projects`}, and leads with no project yet.`
-            : 'Leave empty for leads on any project.'}
+          {projectHint(picked.length)}
         </em>
       </div>
+
+      {superAdmin ? (
+        <AccessFields
+          role={role as CrmRole}
+          screens={screens}
+          canEdit={canEdit}
+          onScreens={setScreens}
+          onCanEdit={setCanEdit}
+          disabled={locked}
+        />
+      ) : null}
 
       <div className="crm-access__save">
         {readOnly ? (
@@ -140,7 +191,7 @@ const Editor: React.FC<{
             {save.isPending ? 'Saving…' : 'Save'}
           </button>
         )}
-        {message && !(message.text === 'Saved' && changed) ? (
+        {message && !(message.text.startsWith('Saved') && changed) ? (
           <span className={message.ok ? 'crm-access__ok' : 'crm-access__err'} role="status">
             {message.text}
           </span>
@@ -183,15 +234,17 @@ const Editor: React.FC<{
   );
 };
 
-/** People on the sales desk: who they are, their seat, manager, projects and sign-in. */
+/** People on the sales desk: who they are, their job role, access, manager, projects and sign-in. */
 const CrmDeskPeople: React.FC<{
   readOnly: boolean;
   adding: boolean;
   onAddClose: () => void;
-}> = ({ readOnly, adding, onAddClose }) => {
+  /** Open on this person, from Team or admin Users. */
+  startWith?: string;
+}> = ({ readOnly, adding, onAddClose, startWith }) => {
   const desk = useQuery({ queryKey: ['crm-desk'], queryFn: getCrmDesk });
   const [query, setQuery] = useState('');
-  const [selectedId, setSelectedId] = useState('');
+  const [selectedId, setSelectedId] = useState(startWith || '');
 
   const all = desk.data?.people || [];
   const projects = desk.data?.projects || [];
@@ -199,7 +252,7 @@ const CrmDeskPeople: React.FC<{
   const managers = all.filter((p) => p.active && isCrmLeadership(p.crmRole));
   const needle = query.trim().toLowerCase();
   const shown = staff
-    .filter((p) => !needle || `${p.name} ${p.email} ${p.phone} ${seatLabel(p.crmRole)}`.toLowerCase().includes(needle))
+    .filter((p) => !needle || `${p.name} ${p.email} ${p.phone} ${p.jobRole || ''} ${seatLabel(p.crmRole)}`.toLowerCase().includes(needle))
     .sort((a, b) => Number(b.active) - Number(a.active) || (a.name || a.email).localeCompare(b.name || b.email));
   const selected = shown.find((p) => p._id === selectedId) || shown[0];
 
@@ -220,6 +273,10 @@ const CrmDeskPeople: React.FC<{
           No salespeople yet.{isSuperAdmin() ? ' Press Add person to make the first login.' : ''}
         </p>
       ) : (
+        <>
+        {startWith && !staff.some((p) => p._id === startWith) ? (
+          <p className="crm-access__empty">That person has an office login. Change their access in People and access on the admin panel.</p>
+        ) : null}
         <div className="crm-access">
           <div className="crm-access__list">
             <label className="crm-access__search">
@@ -243,7 +300,7 @@ const CrmDeskPeople: React.FC<{
                   >
                     <strong>{p.name || p.email}</strong>
                     <span>
-                      {p.active ? seatLabel(p.crmRole) : 'Sign-in stopped'}
+                      {p.active ? p.jobRole || seatLabel(p.crmRole) : 'Sign-in stopped'}
                       {' · '}
                       {p.crmProjectIds.length
                         ? `${p.crmProjectIds.length} project${p.crmProjectIds.length === 1 ? '' : 's'}`
@@ -266,6 +323,7 @@ const CrmDeskPeople: React.FC<{
             />
           ) : null}
         </div>
+        </>
       )}
       {adding && desk.data ? (
         <AddPersonDialog

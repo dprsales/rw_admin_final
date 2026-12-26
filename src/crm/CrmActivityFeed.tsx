@@ -10,7 +10,7 @@ import CallReceivedRoundedIcon from '@mui/icons-material/CallReceivedRounded';
 import type { LeadershipDashboard } from '../api/services';
 import { STAGE_LABEL } from '../Pages/Leads/Leads';
 import { leadSourceLabel } from './crmLeadRows';
-import { CALL_OUTCOMES } from './CrmLeadWork';
+import { CALL_OUTCOMES } from './callStage';
 
 type Item = LeadershipDashboard['activity'][number];
 /** One line on screen. A note saved with a stage move or call sits inside that line. */

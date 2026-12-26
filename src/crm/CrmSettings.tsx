@@ -6,8 +6,8 @@ import CrmDeskPeople from './CrmDeskPeople';
 import { SEAT_SEES } from './CrmPeopleDialogs';
 
 const NAV = [
-  { id: 'people', label: 'People', hint: 'Logins, seats, managers and projects' },
-  { id: 'seats', label: 'What each seat sees', hint: 'Pick the right seat for a person' },
+  { id: 'people', label: 'People', hint: 'Job role, access, manager and projects for each person' },
+  { id: 'seats', label: 'Access levels', hint: 'What each level can see and do' },
   { id: 'lost', label: 'Lost reasons', hint: 'The list sales pick from when a lead is lost' },
 ] as const;
 
@@ -81,6 +81,7 @@ const CrmSettings: React.FC = () => {
             <CrmDeskPeople
               readOnly={!access.write}
               adding={adding}
+              startWith={params.get('person') || undefined}
               onAddClose={() => setParams({}, { replace: true })}
             />
           ) : null}

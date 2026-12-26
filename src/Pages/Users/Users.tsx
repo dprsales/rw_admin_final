@@ -63,6 +63,8 @@ import EmptyState from '../../Components/EmptyState';
 import ConfirmDialog from '../../Components/ConfirmDialog';
 import { useTableSort, SortableHeadCell } from '../../Components/TableSort';
 import { tokens } from '../../Theme/tokens';
+import JobRoleField from '../../Components/Inputs/JobRoleField';
+import { CrmLevelField, LoginAccessField } from '../../Components/Inputs/UserAccessFields';
 import UserManageModal from './UserManageModal';
 import { useCanWrite, WriteOnly } from '../../utils/menuWrite';
 
@@ -72,6 +74,8 @@ export interface AdminUser {
   email?: string;
   phone?: string;
   usertype: UserRole;
+  jobRole?: string | null;
+  crmRole?: string | null;
   department?: string | null;
   menuAccess?: string[] | null;
   menuWriteAccess?: string[] | null;
@@ -124,6 +128,8 @@ const EMPTY_FORM = {
   phone: '',
   password: '',
   usertype: 'customer' as UserRole,
+  jobRole: '',
+  crmRole: 'salesperson',
   department: '' as string,
   userimage: '',
 };
@@ -150,7 +156,7 @@ const hasAccess = (user: AdminUser) => user.accessEnabled !== false;
 const USER_SORT = {
   name: (row: AdminUser) => row.name,
   email: (row: AdminUser) => row.email,
-  role: (row: AdminUser) => row.usertype,
+  role: (row: AdminUser) => row.jobRole || row.usertype,
   department: (row: AdminUser) => row.department || '',
   status: (row: AdminUser) => (hasAccess(row) ? 'Can sign in' : 'Access removed'),
 };
@@ -183,7 +189,8 @@ const Users: React.FC = () => {
   // Drives which roles this account may assign. The backend re-checks this on every
   // request, so a stale cookie only ever widens the menu, never the permissions.
   const actorRole = Cookies.get('user_type');
-  const allowedRoles = useMemo(() => assignableRoles(actorRole), [actorRole]);
+  // A new login is never a super admin: the server only grants that to an existing account.
+  const allowedRoles = useMemo<UserRole[]>(() => assignableRoles(actorRole).filter((r) => r !== 'super_admin'), [actorRole]);
 
   const { data, isPending, error } = useQuery<AdminUser[], Error>({
     queryKey: ['users'],
@@ -250,6 +257,8 @@ const Users: React.FC = () => {
       phone: string;
       password: string;
       usertype: UserRole;
+      jobRole?: string;
+      crmRole?: string;
       department?: string;
       userimage?: string;
     } = {
@@ -258,6 +267,8 @@ const Users: React.FC = () => {
       phone: form.phone.trim(),
       password: form.password,
       usertype: form.usertype,
+      ...(form.jobRole ? { jobRole: form.jobRole } : {}),
+      ...(form.usertype === 'sales' ? { crmRole: form.crmRole } : {}),
       ...(form.department ? { department: form.department } : {}),
     };
     // Omit the key entirely rather than sending an empty string. @IsOptional() only
@@ -270,7 +281,7 @@ const Users: React.FC = () => {
   };
 
   const openCreate = () => {
-    const usertype = allowedRoles[0] ?? 'customer';
+    const usertype: UserRole = 'employee';
     setForm({
       ...EMPTY_FORM,
       usertype,
@@ -311,7 +322,7 @@ const Users: React.FC = () => {
         return false;
       }
       if (!query) return true;
-      return [user.name, user.email, user.phone, user.usertype, user.department].some((value) =>
+      return [user.name, user.email, user.phone, user.usertype, user.jobRole, user.department].some((value) =>
         value?.toLowerCase().includes(query),
       );
     });
@@ -550,6 +561,11 @@ const Users: React.FC = () => {
                           label={ROLE_LABELS[user.usertype] ?? user.usertype}
                           color={ROLE_COLORS[user.usertype] ?? 'default'}
                         />
+                        {user.jobRole ? (
+                          <Typography variant="caption" color="text.secondary" display="block" sx={{ mt: 0.5 }}>
+                            {user.jobRole}
+                          </Typography>
+                        ) : null}
                       </TableCell>
                       <TableCell>
                         <Typography variant="body2">
@@ -706,26 +722,37 @@ const Users: React.FC = () => {
                 }}
               />
             </Box>
-            <FormControl size="small" fullWidth>
-              <InputLabel id="create-role-label">Role (seat)</InputLabel>
-              <Select
-                labelId="create-role-label"
-                label="Role (seat)"
-                value={form.usertype}
-                onChange={(e) => updateField('usertype', e.target.value)}
-                renderValue={(value) => ROLE_LABELS[value as UserRole] ?? value}
-                sx={{ borderRadius: 2 }}
-              >
-                {allowedRoles.map((role) => (
-                  <MenuItem key={role} value={role}>
-                    {ROLE_LABELS[role]}
-                  </MenuItem>
-                ))}
-              </Select>
-              <Typography variant="caption" color="text.secondary" sx={{ mt: 0.5 }}>
-                Role sets API rights and default menus. Open Manage on the row to set desks and screens.
-              </Typography>
-            </FormControl>
+            <JobRoleField
+              label="Job role"
+              value={form.jobRole}
+              helperText="Picking a role fills in the access below. You can change it."
+              onPick={(next) =>
+                setForm((prev) => {
+                  if (!next) return { ...prev, jobRole: '' };
+                  const usertype = allowedRoles.includes(next.usertype) ? next.usertype : prev.usertype;
+                  return {
+                    ...prev,
+                    jobRole: next.title,
+                    usertype,
+                    crmRole: next.crmRole || 'salesperson',
+                    department: defaultDepartmentForRole(usertype) || prev.department,
+                  };
+                })
+              }
+            />
+            <LoginAccessField
+              value={form.usertype}
+              options={allowedRoles}
+              onChange={(next) => updateField('usertype', next)}
+              helperText="Sets what they can open. For read only or single screens, open Manage on their row."
+            />
+            {form.usertype === 'sales' ? (
+              <CrmLevelField
+                value={form.crmRole}
+                onChange={(next) => updateField('crmRole', next)}
+                helperText="Projects and manager are set in CRM Settings after you add them."
+              />
+            ) : null}
             <FormControl size="small" fullWidth>
               <InputLabel id="create-dept-label">Department</InputLabel>
               <Select
@@ -733,7 +760,6 @@ const Users: React.FC = () => {
                 label="Department"
                 value={form.department}
                 onChange={(e) => updateField('department', e.target.value)}
-                sx={{ borderRadius: 2 }}
               >
                 {USER_DEPARTMENTS.map((value) => (
                   <MenuItem key={value} value={value}>

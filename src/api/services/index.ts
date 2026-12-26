@@ -481,6 +481,12 @@ export type CrmDeskPerson = {
   active: boolean;
   openLeads: number;
   usertype: string;
+  /** Job title, such as Sales Manager. Empty when not set. */
+  jobRole?: string;
+  /** CRM screens picked for this person; null = every screen of their access level. */
+  screens?: string[] | null;
+  /** False: can look at leads but not change them. */
+  canEdit?: boolean;
   crmRole: string;
   reportsToUserId: string;
   crmProjectIds: string[];
@@ -500,6 +506,9 @@ export const createCrmPerson = async (data: {
   crmRole: string;
   reportsToUserId?: string;
   crmProjectIds: string[];
+  jobRole?: string;
+  screens?: string[];
+  canEdit?: boolean;
 }): Promise<{ _id: string; message: string }> => {
   const response = await http.post('/leads/meta/crm-people', data);
   return response.data;
@@ -531,6 +540,9 @@ export const updateCrmDeskPerson = async (
     crmRole?: string;
     reportsToUserId?: string | null;
     crmProjectIds?: string[];
+    jobRole?: string;
+    screens?: string[];
+    canEdit?: boolean;
   },
 ) => {
   const response = await http.patch(`/leads/meta/crm-desk/${encodeURIComponent(userId)}`, patch);
@@ -1155,6 +1167,8 @@ export const updateUserAccessProfile = (
     department?: string;
     deskAccess?: string[];
     marketingHead?: boolean;
+    jobRole?: string;
+    crmRole?: string;
     menuAccess?: string[];
     menuWriteAccess?: string[];
     useRoleDefaults?: boolean;
@@ -1404,6 +1418,8 @@ export const createUser = (data: {
   phone: string;
   password: string;
   usertype: string;
+  jobRole?: string;
+  crmRole?: string;
   department?: string;
   userimage?: string;
 }) => {

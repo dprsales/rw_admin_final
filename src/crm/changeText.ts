@@ -5,7 +5,7 @@ import {
   TEMPERATURE_LABEL,
 } from '../Pages/Leads/Leads';
 import { RESUME_STATUS_LABELS } from '../Pages/Applications/resumeBankShared';
-import { CALL_OUTCOMES } from './CrmLeadWork';
+import { CALL_OUTCOMES } from './callStage';
 
 /** Plain words for logged fields and values, shared by the CRM change log and the admin activity log. */
 const FIELD: Record<string, string> = {

@@ -95,6 +95,10 @@ export function crmVisibleKeys(map: CrmAccessMap = crmAccessMap()): CrmNavKey[] 
   return ORDER.filter((k) => map[k].read);
 }
 
+/** Screens a super admin can switch off for one person. My Day and Leads always stay on. */
+export const optionalScreens = (role: CrmRole): CrmNavKey[] =>
+  crmNavKeysForRole(role).filter((k) => k !== 'my_day' && k !== 'leads');
+
 /** Which CRM screen a desk path belongs to (lead page counts as Leads). */
 export function crmKeyForPath(pathname: string): CrmNavKey | null {
   const path = pathname.replace(/\/+$/, '') || '/crm';

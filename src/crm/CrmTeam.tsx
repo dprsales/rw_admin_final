@@ -83,6 +83,7 @@ const CrmTeam: React.FC = () => {
     return <Navigate to="/crm" replace />;
   }
 
+  const canOpenAccess = crmAccessMap().settings.read;
   const lineText =
     crmRole === 'sales_manager'
       ? 'You and the people who report to you.'
@@ -98,7 +99,7 @@ const CrmTeam: React.FC = () => {
         {crmAccessMap().settings.read ? (
           <div className="crm-dsh__actions">
             <Link to="/crm/settings" className="crm-btn crm-btn--ghost">
-              Seats and projects
+              Access and projects
             </Link>
             {isSuperAdmin() ? (
               <Link to="/crm/settings?add=1" className="crm-btn">
@@ -138,7 +139,7 @@ const CrmTeam: React.FC = () => {
         ) : (
           <ul className="crm-team-list">
             {people.map((person) => (
-              <li key={person._id}>
+              <li key={person._id} className={canOpenAccess ? 'has-access' : undefined}>
                 <Link
                   to={
                     person.isMe
@@ -159,6 +160,15 @@ const CrmTeam: React.FC = () => {
                     Their leads <ChevronRightRoundedIcon fontSize="inherit" />
                   </span>
                 </Link>
+                {canOpenAccess ? (
+                  <Link
+                    to={`/crm/settings?person=${encodeURIComponent(person._id)}`}
+                    className="crm-btn crm-btn--ghost"
+                    aria-label={`Access for ${person.name}`}
+                  >
+                    Access
+                  </Link>
+                ) : null}
               </li>
             ))}
           </ul>
