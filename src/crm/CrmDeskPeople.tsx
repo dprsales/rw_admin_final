@@ -15,7 +15,7 @@ import {
   allScreens,
   bossOptions,
   apiMessage,
-  PasswordDialog,
+  EmailDialog, PasswordDialog,
   projectHint,
   ProjectsField,
   SEAT_OPTIONS,
@@ -95,7 +95,7 @@ const Editor: React.FC<{
     superAdmin &&
     (role !== (person.crmRole || 'salesperson') || canEdit !== (person.canEdit !== false) || !sameIds(screens, savedScreens));
   const [picked, setPicked] = useState(projects.filter((p) => person.crmProjectIds.includes(p._id)));
-  const [dialog, setDialog] = useState<'password' | 'stop' | ''>('');
+  const [dialog, setDialog] = useState<'email' | 'password' | 'stop' | ''>('');
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
   const name = person.name || person.email;
 
@@ -248,9 +248,12 @@ const Editor: React.FC<{
         <div className="crm-access__signin">
           <div>
             <strong>Sign-in</strong>
-            <p>{person.active ? 'Reset a forgotten password, or stop access when someone leaves.' : 'They cannot open the CRM or admin panel.'}</p>
+            <p>{person.active ? 'Correct a wrong email, reset a forgotten password, or stop access when someone leaves.' : 'They cannot open the CRM or admin panel.'}</p>
           </div>
           <div className="crm-access__signin-btns">
+            <button type="button" className="crm-btn crm-btn--ghost" onClick={() => setDialog('email')}>
+              Change email
+            </button>
             <button type="button" className="crm-btn crm-btn--ghost" onClick={() => setDialog('password')}>
               New password
             </button>
@@ -267,6 +270,13 @@ const Editor: React.FC<{
         </div>
       ) : null}
 
+      {dialog === 'email' ? (
+        <EmailDialog
+          person={person}
+          onClose={() => setDialog('')}
+          onDone={(text) => setMessage({ ok: true, text })}
+        />
+      ) : null}
       {dialog === 'password' ? <PasswordDialog person={person} onClose={() => setDialog('')} /> : null}
       {dialog === 'stop' ? (
         <StopAccessDialog

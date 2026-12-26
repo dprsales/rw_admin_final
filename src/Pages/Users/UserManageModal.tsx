@@ -29,6 +29,7 @@ import { useMutation } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { toast } from 'react-toastify';
 import {
+  changeUserEmail,
   resetUserPassword,
   setUserAccess,
   updateUserAccessProfile,
@@ -54,6 +55,7 @@ import {
 import JobRoleField from '../../Components/Inputs/JobRoleField';
 import { CrmLevelField, LoginAccessField } from '../../Components/Inputs/UserAccessFields';
 import { tokens } from '../../Theme/tokens';
+import { COMPANY_DOMAIN, fullEmail } from '../../utils/companyEmail';
 import { useCanWrite } from '../../utils/menuWrite';
 
 const ADMIN_ROUTES_LIST = [...ADMIN_MENU_ROUTES];
@@ -104,6 +106,7 @@ const UserManageModal: React.FC<UserManageModalProps> = ({
 
   const [displayName, setDisplayName] = useState('');
   const [phone, setPhone] = useState('');
+  const [email, setEmail] = useState('');
   const [usertype, setUsertype] = useState<UserRole>('customer');
   const [jobRole, setJobRole] = useState('');
   const [crmRole, setCrmRole] = useState('salesperson');
@@ -117,6 +120,10 @@ const UserManageModal: React.FC<UserManageModalProps> = ({
   const [showPassword, setShowPassword] = useState(false);
   const roleDefaults = useMemo(() => roleDefaultRoutes(usertype), [usertype]);
   const phoneDigits = phone.replace(/\D/g, '').slice(-10);
+  const canEditEmail = canWrite && !isSelf && actorRole === 'super_admin';
+  const nextEmail = fullEmail(email);
+  const emailInvalid = !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(nextEmail);
+  const emailChanged = canEditEmail && Boolean(user) && nextEmail !== String(user?.email || '').toLowerCase();
   const phoneInvalid = phone.length > 0 && !/^[6-9][0-9]{9}$/.test(phoneDigits);
   const nameInvalid = displayName.trim().length > 0 && displayName.trim().length < 2;
 
@@ -124,6 +131,7 @@ const UserManageModal: React.FC<UserManageModalProps> = ({
     if (!open || !user) return;
     setDisplayName(user.name || '');
     setPhone(user.phone || '');
+    setEmail(user.email || '');
     setUsertype(user.usertype);
     setJobRole(user.jobRole || '');
     setCrmRole(user.crmRole || 'salesperson');
@@ -163,6 +171,8 @@ const UserManageModal: React.FC<UserManageModalProps> = ({
       if (!/^[6-9][0-9]{9}$/.test(phoneDigits)) {
         throw new Error('Enter a valid 10-digit Indian mobile number');
       }
+      // First, so a taken email stops the save before anything else changes.
+      if (emailChanged) await changeUserEmail(user._id, nextEmail);
       return updateUserAccessProfile(user._id, {
         name: nextName,
         phone: phoneDigits,
@@ -458,15 +468,36 @@ const UserManageModal: React.FC<UserManageModalProps> = ({
                   helperText={
                     phoneInvalid
                       ? '10-digit Indian mobile (starts with 6-9)'
-                      : 'Login email stays the same'
+                      : undefined
                   }
                   inputProps={{ inputMode: 'tel', maxLength: 14 }}
                 />
               </Grid>
               <Grid item xs={12}>
-                <Typography variant="body2" color="text.secondary">
-                  Email: {user.email}
-                </Typography>
+                <TextField
+                  label="Email (they sign in with this)"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  disabled={!canEditEmail}
+                  error={emailInvalid}
+                  helperText={
+                    emailInvalid
+                      ? 'Enter a valid email address'
+                      : isSelf && canWrite
+                        ? 'Ask another super admin to change your own email'
+                        : emailChanged
+                          ? 'They sign in again with the new email. The password stays the same.'
+                          : undefined
+                  }
+                  fullWidth
+                  size="small"
+                  inputProps={{ inputMode: 'email', autoCapitalize: 'none', autoComplete: 'off' }}
+                  InputProps={{
+                    endAdornment: email.includes('@') ? null : (
+                      <InputAdornment position="end">{COMPANY_DOMAIN}</InputAdornment>
+                    ),
+                  }}
+                />
               </Grid>
             </Grid>
           </Box>
@@ -806,6 +837,7 @@ const UserManageModal: React.FC<UserManageModalProps> = ({
               !desks.length ||
               nameInvalid ||
               phoneInvalid ||
+              (emailChanged && emailInvalid) ||
               displayName.trim().length < 2 ||
               !/^[6-9][0-9]{9}$/.test(phoneDigits) ||
               (useCustomMenus && menus.length === 0)

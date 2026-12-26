@@ -1188,6 +1188,10 @@ export const updateUserAccessProfile = (
   return http.patch(`/users/${userId}/access-profile`, data);
 };
 
+/** Super admin: correct the email someone signs in with. */
+export const changeUserEmail = async (userId: string, email: string) =>
+  (await http.patch(`/users/${userId}/email`, { email })).data as { message: string; email: string };
+
 export const resetUserPassword = (userId: string, password: string) => {
   return http.patch(`/users/${userId}/password`, { password });
 };

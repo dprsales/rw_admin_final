@@ -15,6 +15,7 @@ import { ROLE_LABELS, type UserRole } from '../utils/roles';
 import { CRM_ROLE_LABELS, CRM_ROLES, type CrmNavKey, type CrmRole } from './crmRoles';
 import {
   createCrmPerson,
+  changeUserEmail,
   resetUserPassword,
   setCrmPersonAccess,
   type CrmDeskPerson,
@@ -239,6 +240,86 @@ export const ProjectsField: React.FC<{
   </ThemeProvider>
 );
 
+/** The company ending is filled in until an @ is typed. */
+const CompanyEmailInput: React.FC<{
+  value: string;
+  onChange: (value: string) => void;
+  invalid?: boolean;
+  autoFocus?: boolean;
+}> = ({ value, onChange, invalid, autoFocus }) => (
+  <span className="crm-email">
+    <input
+      type="text"
+      inputMode="email"
+      autoCapitalize="none"
+      autoComplete="off"
+      placeholder="name"
+      autoFocus={autoFocus}
+      value={value}
+      onChange={(e) => onChange(e.target.value)}
+      aria-invalid={invalid}
+    />
+    {value.includes('@') ? null : <span className="crm-email__end">{COMPANY_DOMAIN}</span>}
+  </span>
+);
+
+/** Super admin: correct the email someone signs in with. */
+export const EmailDialog: React.FC<{
+  person: CrmDeskPerson;
+  onClose: () => void;
+  onDone: (text: string) => void;
+}> = ({ person, onClose, onDone }) => {
+  const queryClient = useQueryClient();
+  const [typed, setTyped] = useState(person.email);
+  const next = fullEmail(typed);
+  const valid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(next);
+  const ready = valid && next !== person.email.toLowerCase();
+  const save = useMutation({
+    mutationFn: () => changeUserEmail(person._id, next),
+    onSuccess: (res) => {
+      void queryClient.invalidateQueries({ queryKey: ['crm-desk'] });
+      onDone(res.message);
+      onClose();
+    },
+  });
+  return (
+    <DeskDialog
+      title={`Change email for ${person.name || person.email}`}
+      sub="They sign in again with the new email. Their password and leads stay the same."
+      onClose={onClose}
+      busy={save.isPending}
+    >
+      <form
+        className="crm-dialog__body"
+        noValidate
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (ready && !save.isPending) save.mutate();
+        }}
+      >
+        <label className="crm-form__field">
+          <span>Email</span>
+          <CompanyEmailInput value={typed} onChange={(v) => { save.reset(); setTyped(v); }} invalid={Boolean(typed) && !valid} autoFocus />
+          {typed && !valid ? <em className="crm-dialog__err">Enter a valid email</em> : null}
+        </label>
+        {save.isError ? (
+          <p className="crm-dialog__err" role="alert">
+            {apiMessage(save.error, 'Could not change the email. Try again.')}
+          </p>
+        ) : null}
+        <footer className="crm-dialog__foot">
+          <button type="button" className="crm-btn crm-btn--ghost" onClick={onClose} disabled={save.isPending}>
+            Cancel
+          </button>
+          <button type="submit" className="crm-btn" disabled={!ready || save.isPending}>
+            {save.isPending ? 'Saving…' : 'Save email'}
+          </button>
+        </footer>
+      </form>
+    </DeskDialog>
+  );
+};
+
 /** Super admin: a new salesperson login. The job role fills in the access; both can be changed. */
 export const AddPersonDialog: React.FC<{
   managers: CrmDeskPerson[];
@@ -342,19 +423,11 @@ export const AddPersonDialog: React.FC<{
           {field('name', 'Full name', { autoFocus: true, maxLength: 80, autoComplete: 'off' }, true)}
           <label className="crm-form__field">
             <span>Email</span>
-            <span className="crm-email">
-              <input
-                type="text"
-                inputMode="email"
-                autoCapitalize="none"
-                autoComplete="off"
-                placeholder="name"
-                value={form.email}
-                onChange={(e) => set('email')(e.target.value)}
-                aria-invalid={tried && Boolean(problems.email)}
-              />
-              {form.email.includes('@') ? null : <span className="crm-email__end">{COMPANY_DOMAIN}</span>}
-            </span>
+            <CompanyEmailInput
+              value={form.email}
+              onChange={set('email')}
+              invalid={tried && Boolean(problems.email)}
+            />
             {tried && problems.email ? (
               <em className="crm-dialog__err">{problems.email}</em>
             ) : (
