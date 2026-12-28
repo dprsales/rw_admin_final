@@ -33,9 +33,9 @@ type FilterKey =
 const FILTERS: { key: FilterKey; label: string }[] = [
   { key: 'all', label: 'All' },
   { key: 'mine', label: 'My leads' },
-  { key: 'today', label: 'Today' },
+  { key: 'today', label: 'Due today' },
   { key: 'overdue', label: 'Overdue' },
-  { key: 'fresh', label: 'Not contacted' },
+  { key: 'fresh', label: 'Not called yet' },
   { key: 'hot', label: 'Hot' },
   { key: 'warm', label: 'Warm' },
   { key: 'cold', label: 'Cold' },
@@ -60,7 +60,7 @@ function leadFilterParams(filter: FilterKey): GetLeadsParams {
     case 'overdue':
       return { followUp: 'overdue' };
     case 'fresh':
-      return { stage: 'new_lead,attempted_contact' };
+      return { work: 'fresh' };
     case 'none':
       return { followUp: 'none' };
     case 'hot':

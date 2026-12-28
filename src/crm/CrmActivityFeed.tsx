@@ -95,15 +95,13 @@ function dayName(at: string) {
     timeZone: 'Asia/Kolkata',
   });
 }
+const exactClock = (at: string) =>
+  new Date(at).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Kolkata' });
 function clock(at: string) {
   const mins = Math.max(0, Math.floor((Date.now() - Date.parse(at)) / 60e3));
   if (mins < 1) return 'Just now';
   if (mins < 60) return `${mins} min ago`;
-  return new Date(at).toLocaleTimeString('en-IN', {
-    hour: 'numeric',
-    minute: '2-digit',
-    timeZone: 'Asia/Kolkata',
-  });
+  return exactClock(at);
 }
 
 const Note: React.FC<{ text: string }> = ({ text }) => {
@@ -123,16 +121,13 @@ const Note: React.FC<{ text: string }> = ({ text }) => {
   );
 };
 
-/** What happened last across the leads, whether it was done in the CRM or the admin. */
-const CrmActivityFeed: React.FC<{ data?: LeadershipDashboard }> = ({ data }) => {
-  const [view, setView] = useState<(typeof VIEWS)[number]['key']>('all');
-  const [all, setAll] = useState(false);
-  const names = new Map((data?.options.sources || []).map((x) => [x.key, leadSourceLabel(x)]));
-  const entries = joinEntries(data?.activity || []).filter(
-    (x) => view === 'all' || (x.kind === 'new') === (view === 'new'),
-  );
-  const shown = all ? entries : entries.slice(0, FIRST);
-
+/** The lines themselves. `exact` always shows the time, never "5 min ago". */
+const Lines: React.FC<{ entries: Entry[]; names?: Map<string, string>; days: boolean; exact?: boolean }> = ({
+  entries,
+  names,
+  days,
+  exact,
+}) => {
   const say = (x: Entry) => {
     const who = <strong>{x.who || 'Someone'}</strong>;
     const lead =
@@ -169,11 +164,79 @@ const CrmActivityFeed: React.FC<{ data?: LeadershipDashboard }> = ({ data }) => 
     }
   };
   const tag = (x: Entry) => {
-    if (x.kind === 'new') return names.get(x.value) || 'Source not set';
+    if (x.kind === 'new') return names?.get(x.value) || 'Source not set';
     if (x.kind === 'call') return CALL_OUTCOMES.find((o) => o.value === x.value)?.label || '';
     if (x.kind === 'stage') return (STAGE_LABEL as Record<string, string>)[x.value] || x.value;
     return x.kind === 'owner' ? x.value : '';
   };
+
+  return (
+    <>
+          {entries.map((x, i) => {
+            const Icon = ICON[x.kind];
+            const label = tag(x);
+            const day = dayName(x.at);
+            const notes = [x, ...x.also].map((n) => n.note).filter(Boolean);
+            const details = [x, ...x.also].flatMap((n) => n.changes || []);
+            return (
+              <React.Fragment key={`${x.kind}-${x.leadId}-${x.at}`}>
+                {days && (!i || dayName(entries[i - 1].at) !== day) ? (
+                  <li className="crm-act__day">{day}</li>
+                ) : null}
+                <li className={`crm-act__item is-${x.kind}`}>
+                  <span className="crm-act__icon" aria-hidden="true">
+                    <Icon fontSize="inherit" />
+                  </span>
+                  <div className="crm-act__body">
+                    <p className="crm-act__line">{say(x)}</p>
+                    <p className="crm-act__meta">
+                      {label ? (
+                        <span className="crm-act__tag">
+                          {x.kind === 'stage' || x.kind === 'owner' ? (
+                            <ArrowForwardRoundedIcon fontSize="inherit" aria-label="to" />
+                          ) : null}
+                          {label}
+                        </span>
+                      ) : null}
+                      <time dateTime={x.at} title={new Date(x.at).toLocaleString('en-IN')}>
+                        {exact ? exactClock(x.at) : clock(x.at)}
+                      </time>
+                    </p>
+                    {details.length ? (
+                      <ul className="crm-act__details">
+                        {details.map((c, n) => (
+                          <li key={`${c.field}-${n}`}>{changeLine(c)}</li>
+                        ))}
+                      </ul>
+                    ) : null}
+                    {notes.map((n) => (
+                      <Note key={n} text={n} />
+                    ))}
+                  </div>
+                </li>
+              </React.Fragment>
+            );
+          })}
+    </>
+  );
+};
+
+/** A plain list of activity lines, for a page that groups them itself. */
+export const ActivityLines: React.FC<{ items: Item[]; days: boolean; exact?: boolean }> = ({ items, days, exact }) => (
+  <ol className="crm-act__list crm-act__list--full">
+    <Lines entries={joinEntries(items)} days={days} exact={exact} />
+  </ol>
+);
+
+/** What happened last across the leads, whether it was done in the CRM or the admin. */
+const CrmActivityFeed: React.FC<{ data?: LeadershipDashboard }> = ({ data }) => {
+  const [view, setView] = useState<(typeof VIEWS)[number]['key']>('all');
+  const [all, setAll] = useState(false);
+  const names = new Map((data?.options.sources || []).map((x) => [x.key, leadSourceLabel(x)]));
+  const entries = joinEntries(data?.activity || []).filter(
+    (x) => view === 'all' || (x.kind === 'new') === (view === 'new'),
+  );
+  const shown = all ? entries : entries.slice(0, FIRST);
 
   return (
     <section className="crm-dsh-card crm-act" aria-labelledby="ld-feed">
@@ -209,51 +272,7 @@ const CrmActivityFeed: React.FC<{ data?: LeadershipDashboard }> = ({ data }) => 
         </p>
       ) : (
         <ol className="crm-act__list" tabIndex={0} aria-label="Latest activity, newest first">
-          {shown.map((x, i) => {
-            const Icon = ICON[x.kind];
-            const label = tag(x);
-            const day = dayName(x.at);
-            const notes = [x, ...x.also].map((n) => n.note).filter(Boolean);
-            const details = [x, ...x.also].flatMap((n) => n.changes || []);
-            return (
-              <React.Fragment key={`${x.kind}-${x.leadId}-${x.at}`}>
-                {!i || dayName(shown[i - 1].at) !== day ? (
-                  <li className="crm-act__day">{day}</li>
-                ) : null}
-                <li className={`crm-act__item is-${x.kind}`}>
-                  <span className="crm-act__icon" aria-hidden="true">
-                    <Icon fontSize="inherit" />
-                  </span>
-                  <div className="crm-act__body">
-                    <p className="crm-act__line">{say(x)}</p>
-                    <p className="crm-act__meta">
-                      {label ? (
-                        <span className="crm-act__tag">
-                          {x.kind === 'stage' || x.kind === 'owner' ? (
-                            <ArrowForwardRoundedIcon fontSize="inherit" aria-label="to" />
-                          ) : null}
-                          {label}
-                        </span>
-                      ) : null}
-                      <time dateTime={x.at} title={new Date(x.at).toLocaleString('en-IN')}>
-                        {clock(x.at)}
-                      </time>
-                    </p>
-                    {details.length ? (
-                      <ul className="crm-act__details">
-                        {details.map((c, n) => (
-                          <li key={`${c.field}-${n}`}>{changeLine(c)}</li>
-                        ))}
-                      </ul>
-                    ) : null}
-                    {notes.map((n) => (
-                      <Note key={n} text={n} />
-                    ))}
-                  </div>
-                </li>
-              </React.Fragment>
-            );
-          })}
+          <Lines entries={shown} names={names} days />
         </ol>
       )}
       {entries.length > FIRST ? (

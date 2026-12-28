@@ -111,6 +111,10 @@ export type GetLeadsParams = {
   /** Lists opened from a dashboard number (see crm/crmListLink.ts). */
   open?: string;
   untouched?: string;
+  work?: string;
+  calledFrom?: string;
+  calledTo?: string;
+  calledBy?: string;
   closedFrom?: string;
   closedTo?: string;
   visitFrom?: string;
@@ -148,6 +152,10 @@ export const getLeads = async (params: GetLeadsParams = {}) => {
       ...(params.createdTo ? { createdTo: params.createdTo } : {}),
       open: params.open,
       untouched: params.untouched,
+      work: params.work,
+      calledFrom: params.calledFrom,
+      calledTo: params.calledTo,
+      calledBy: params.calledBy,
       closedFrom: params.closedFrom,
       closedTo: params.closedTo,
       visitFrom: params.visitFrom,
@@ -329,6 +337,10 @@ export type LeadershipDashboard = {
     won: { now: number; prev: number };
   };
   /** `by` = the same count split by source key. */
+  /** The day chart: the dates picked, or the last 7 days when fewer are picked. */
+  trend: { day: string; n: number; by: Record<string, number>; calls: number; picked: boolean }[];
+  /** The same day by the hour, only when one day is picked. */
+  hours: { hour: number; n: number; by: Record<string, number>; calls: number }[] | null;
   daily: { day: string; n: number; by: Record<string, number> }[];
   /** Open leads by days since they came in; the two days open the same leads in the list. */
   ages: { key: string; fromDay: string | null; toDay: string; n: number }[];
@@ -358,6 +370,8 @@ export type LeadershipDashboard = {
   calls: {
     firstCallAt: string | null;
     total: number;
+    /** People called, each counted once. */
+    leads: number;
     connected: number;
     connectedPct: number | null;
     outcomes: Record<string, number>;
@@ -367,6 +381,8 @@ export type LeadershipDashboard = {
 export const getLeadershipDashboard = async (params: DashboardFilters): Promise<LeadershipDashboard> =>
   (await http.get('/leads/meta/dashboard', { params, quiet: true })).data;
 
+/** Open leads by what each needs next. Every open lead is in exactly one group. */
+export type LeadWork = { fresh: number; noDate: number; dated: number; refused: number };
 export type TeamRow = {
   personId: string;
   name: string;
@@ -378,6 +394,10 @@ export type TeamRow = {
   siteVisits: number;
   won: number;
   calls: number;
+  work: LeadWork;
+  callsToday: number;
+  lastCallToday: string | null;
+  outcomesToday: Record<string, number>;
   lastActivityAt: string | null;
   stale: boolean;
 };
@@ -394,10 +414,69 @@ export type AttentionList = {
 };
 export type LeadershipTeam = {
   people: TeamRow[];
-  attention: Record<'unassigned' | 'overdue' | 'hotNoFollowUp' | 'untouched', AttentionList>;
+  work: LeadWork & { open: number; callsToday: number };
+  attention: Record<'unassigned' | 'overdue' | 'hotNoFollowUp' | 'untouched' | 'noDate', AttentionList>;
 };
 export const getLeadershipTeam = async (params: DashboardFilters): Promise<LeadershipTeam> =>
   (await http.get('/leads/meta/dashboard/team', { params, quiet: true })).data;
+
+export type WorkSlot = {
+  /** yyyy-mm-dd, or the hour (0 to 23). */
+  key: string;
+  picked: boolean;
+  calls: number;
+  notes: number;
+  stages: number;
+  other: number;
+  projects: Record<string, number>;
+};
+
+/** One person's page: their leads now, and what they did each day. */
+export type PersonWork = {
+  updatedAt: string;
+  person: {
+    _id: string;
+    name: string;
+    usertype: string;
+    crmRole: string;
+    active: boolean;
+    projects: string[];
+    reportsTo: string;
+  };
+  now: TeamRow;
+  calls: { total: number; leads: number; outcomes: Record<string, number> };
+  days: {
+    day: string;
+    firstAt: string;
+    lastAt: string;
+    calls: number;
+    notes: number;
+    stages: number;
+    transfers: number;
+    updates: number;
+  }[];
+  /** Every day in the dates, or the last 7 days when fewer are picked. */
+  chart: WorkSlot[];
+  /** The same day by the hour, only when one day is picked. */
+  hours: WorkSlot[] | null;
+  projects: { name: string; n: number }[];
+  activity: LeadershipDashboard['activity'];
+  more: boolean;
+  unlisted: boolean;
+};
+/** My Day: counts for the signed-in person only. */
+export type MyDay = {
+  work: LeadWork & { open: number };
+  callsToday: number;
+  lastCallToday: string | null;
+  calledToday: Record<string, { at: string; outcome: string }>;
+  chart: WorkSlot[];
+  hours: null;
+  projects: { name: string; n: number }[];
+};
+export const getMyDay = async (): Promise<MyDay> => (await http.get('/leads/meta/my-day', { quiet: true })).data;
+export const getPersonWork = async (id: string, params: DashboardFilters): Promise<PersonWork> =>
+  (await http.get(`/leads/meta/person/${encodeURIComponent(id)}`, { params, quiet: true })).data;
 
 /** Super admin only: who did what on leads. Read only by design. */
 export type LeadChangeRow = {

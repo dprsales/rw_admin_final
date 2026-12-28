@@ -94,7 +94,7 @@ const CrmTeam: React.FC = () => {
       <header className="crm-dsh__head">
         <div className="crm-dsh__intro">
           <h1 className="crm-title">Team</h1>
-          <p className="crm-sub">{lineText} Open a person to see the leads they own.</p>
+          <p className="crm-sub">{lineText} Open a person to see their work and leads.</p>
         </div>
         {crmAccessMap().settings.read ? (
           <div className="crm-dsh__actions">
@@ -141,11 +141,7 @@ const CrmTeam: React.FC = () => {
             {people.map((person) => (
               <li key={person._id} className={canOpenAccess ? 'has-access' : undefined}>
                 <Link
-                  to={
-                    person.isMe
-                      ? '/crm/leads?o=me&open=1'
-                      : `/crm/leads?o=${encodeURIComponent(person._id)}&open=1`
-                  }
+                  to={`/crm/team/${encodeURIComponent(person._id)}`}
                   className="crm-team-row"
                 >
                   <span className="crm-team-row__avatar" aria-hidden="true">
@@ -157,7 +153,7 @@ const CrmTeam: React.FC = () => {
                     <WorkLine row={work.get(person._id)} />
                   </span>
                   <span className="crm-team-row__go">
-                    Their leads <ChevronRightRoundedIcon fontSize="inherit" />
+                    Their work <ChevronRightRoundedIcon fontSize="inherit" />
                   </span>
                 </Link>
                 {canOpenAccess ? (

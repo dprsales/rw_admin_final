@@ -3,6 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { ThemeProvider } from '@mui/material/styles';
 import Tooltip from '@mui/material/Tooltip';
+import BoltRoundedIcon from '@mui/icons-material/BoltRounded';
 import RefreshRoundedIcon from '@mui/icons-material/RefreshRounded';
 import InfoOutlinedIcon from '@mui/icons-material/InfoOutlined';
 import ArrowDownwardRoundedIcon from '@mui/icons-material/ArrowDownwardRounded';
@@ -10,7 +11,6 @@ import ArrowUpwardRoundedIcon from '@mui/icons-material/ArrowUpwardRounded';
 import {
   getLeadershipDashboard,
   getLeadershipTeam,
-  type AttentionList,
   type DashboardFilters,
   type DashboardSource,
   type LeadershipDashboard,
@@ -24,23 +24,26 @@ import CrmSelect from './CrmSelect';
 import { deskMui } from './crmMuiTheme';
 import { ageDaysFrom, leadSourceLabel } from './crmLeadRows';
 import CrmActivityFeed from './CrmActivityFeed';
+import CrmDayBars, { barTop } from './CrmDayBars';
 import CrmNum from './CrmNum';
+import CrmSnapshot, { CrmNeeds } from './CrmSnapshot';
+import { dayWord, FactCards, hourText, listText, PersonLink } from './crmWork';
 import { CALL_OUTCOMES } from './callStage';
 import { dayText, leadListLink, type ListLink } from './crmListLink';
 
 const RANGES = [
-  { key: 'today', label: 'Today', before: 'yesterday' },
-  { key: 'week', label: 'This week', before: 'the same days before' },
-  { key: 'month', label: 'This month', before: 'the same days before' },
-  { key: '30d', label: 'Last 30 days', before: 'the 30 days before' },
-  { key: 'custom', label: 'Custom', before: 'the same days before' },
+  { key: 'today', words: 'today', label: 'Today', before: 'yesterday' },
+  { key: 'week', words: 'this week', label: 'This week', before: 'the same days before' },
+  { key: 'month', words: 'this month', label: 'This month', before: 'the same days before' },
+  { key: '30d', words: 'in the last 30 days', label: 'Last 30 days', before: 'the 30 days before' },
+  { key: 'custom', words: 'in these dates', label: 'Custom', before: 'the same days before' },
 ];
 
 const TEMPS = [
-  { key: 'hot', label: 'Hot' },
-  { key: 'warm', label: 'Warm' },
-  { key: 'cold', label: 'Cold' },
-  { key: 'dead', label: 'Dead' },
+  { key: 'hot', label: 'Hot', means: 'ready to move' },
+  { key: 'warm', label: 'Warm', means: 'interested, needs time' },
+  { key: 'cold', label: 'Cold', means: 'not warmed up yet' },
+  { key: 'dead', label: 'Dead', means: 'not going ahead' },
 ];
 
 /** Stages behind each funnel step, in order (same split as the API). */
@@ -78,11 +81,7 @@ const Info: React.FC<{ about: string; text: string }> = ({ about, text }) => (
 );
 
 const Skel: React.FC<{ tall?: boolean }> = ({ tall }) => (
-  <div
-    className={`crm-skel crm-ld-skel${tall ? ' is-tall' : ''}`}
-    role="status"
-    aria-label="Loading"
-  />
+  <div className={`crm-skel crm-ld-skel${tall ? ' is-tall' : ''}`} role="status" aria-label="Loading" />
 );
 
 function changeText(now: number, prev: number, before: string) {
@@ -115,90 +114,79 @@ const Headline: React.FC<{
   data?: LeadershipDashboard;
   base: ListLink;
   days: { from: string; to: string };
-  before: string;
-}> = ({ data, base, days, before }) => {
+  range: (typeof RANGES)[number];
+}> = ({ data, base, days, range }) => {
   const c = data?.cards;
-  const cards = [
-    {
-      label: 'New leads',
-      n: c?.newLeads.now,
-      change: c && changeText(c.newLeads.now, c.newLeads.prev, before),
-      to: { ...base, cf: days.from, ct: days.to },
-      info: 'Leads added in the dates picked above.',
-    },
-    {
-      label: 'Unassigned',
-      n: c?.unassigned.now,
-      hint:
-        c && c.unassigned.now && c.unassigned.oldestAt
-          ? `Oldest waiting ${daysText(ageDaysFrom(c.unassigned.oldestAt))}`
-          : 'Every open lead has an owner',
-      to: { ...base, o: 'unassigned', open: '1' as const },
-      info: 'Open leads with no owner right now, whenever they came in.',
-      alert: true,
-    },
-    {
-      label: 'Overdue',
-      n: c?.overdue.now,
-      hint: c?.overdue.now ? 'Follow-up date has passed' : 'No missed follow-ups',
-      to: { ...base, f: 'overdue', open: '1' as const },
-      info: 'Open leads whose follow-up date was before today. Right now, whatever dates are picked.',
-      alert: true,
-    },
-    {
-      label: 'Hot',
-      n: c?.hot.now,
-      hint: c?.hot.now ? 'Open and marked hot' : 'No open lead is marked hot',
-      to: { ...base, f: 'hot', open: '1' as const },
-      info: 'Open leads marked hot by the team. Right now, whatever dates are picked.',
-    },
-    {
-      label: 'Site visits',
-      n: c?.siteVisits.now,
-      change: c && changeText(c.siteVisits.now, c.siteVisits.prev, before),
-      to: { ...base, vf: days.from, vt: days.to },
-      info: 'Leads moved to a site visit stage in the dates picked. A lead counts once.',
-    },
-    {
-      label: 'Won',
-      n: c?.won.now,
-      change: c && changeText(c.won.now, c.won.prev, before),
-      to: { ...base, s: 'won_booked', wf: days.from, wt: days.to },
-      info: 'Leads marked Won in the dates picked.',
-      gold: true,
-    },
-  ];
+  const { before, words } = range;
   return (
-    <section className="crm-dsh__tiles" aria-label="Headline numbers">
-      {cards.map((card) => (
-        <div
-          key={card.label}
-          className={[
-            'crm-dsh-tile crm-ld-tile',
-            card.n ? 'is-live' : '',
-            card.alert && card.n ? 'crm-dsh-tile--alert' : '',
-            card.gold && card.n ? 'crm-dsh-tile--gold' : '',
-          ].join(' ')}
-        >
-          <div className="crm-ld-tile__top">
-            <span className="crm-dsh-tile__label">{card.label}</span>
-            <Info about={card.label} text={card.info} />
-          </div>
-          {card.n === undefined ? (
-            <span className="crm-skel crm-dsh-tile__skel" aria-label="Loading" />
-          ) : (
-            <span className="crm-dsh-tile__value">
-              <CrmNum n={card.n} to={card.to} label={card.label} />
-            </span>
-          )}
-          <span
-            className={`crm-dsh-tile__hint${card.change ? ` crm-ld-change is-${card.change.tone}` : ''}`}
-          >
-            {card.n === undefined ? ' ' : card.change?.text || card.hint}
-          </span>
-        </div>
-      ))}
-    </section>
+    <FactCards
+      label="Headline numbers"
+      facts={[
+        {
+          label: 'New leads',
+          n: c?.newLeads.now,
+          change: c && changeText(c.newLeads.now, c.newLeads.prev, before),
+          zero: `Nobody new came in ${words}`,
+          to: { ...base, cf: days.from, ct: days.to },
+          info: 'Leads added in the dates picked above.',
+        },
+        {
+          label: 'Called',
+          n: data?.calls.leads,
+          about: data && `${plural(data.calls.total, 'call')}, ${fmt(data.calls.connected)} connected`,
+          zero: `No calls saved ${words}`,
+          to: { ...base, kf: days.from, kt: days.to },
+          info: 'People the team called in the dates picked. Someone called twice counts once.',
+        },
+        {
+          label: 'Unassigned',
+          n: c?.unassigned.now,
+          about: c?.unassigned.oldestAt
+            ? `No salesperson yet. Oldest waiting ${daysText(ageDaysFrom(c.unassigned.oldestAt))}`
+            : 'No salesperson yet',
+          zero: 'Every open lead has an owner',
+          zeroIsGood: true,
+          to: { ...base, o: 'unassigned', open: '1' },
+          info: 'Open leads with no salesperson right now, whenever they came in.',
+          tone: 'alert',
+        },
+        {
+          label: 'Overdue',
+          n: c?.overdue.now,
+          about: 'Follow-up date has passed',
+          zero: 'No missed follow-ups',
+          zeroIsGood: true,
+          to: { ...base, f: 'overdue', open: '1' },
+          info: 'Open leads whose follow-up date was before today. Right now, whatever dates are picked.',
+          tone: 'alert',
+        },
+        {
+          label: 'Hot',
+          n: c?.hot.now,
+          about: 'Open and marked ready to move',
+          zero: 'No open lead is marked hot yet',
+          to: { ...base, f: 'hot', open: '1' },
+          info: 'Open leads the team marked hot, which means ready to move. Right now, whatever dates are picked.',
+        },
+        {
+          label: 'Site visits',
+          n: c?.siteVisits.now,
+          change: c && changeText(c.siteVisits.now, c.siteVisits.prev, before),
+          zero: `No visit planned or done ${words}`,
+          to: { ...base, vf: days.from, vt: days.to },
+          info: 'Leads moved to a site visit stage in the dates picked. A lead counts once.',
+        },
+        {
+          label: 'Won',
+          n: c?.won.now,
+          change: c && changeText(c.won.now, c.won.prev, before),
+          zero: `No booking ${words}`,
+          to: { ...base, s: 'won_booked', wf: days.from, wt: days.to },
+          info: 'Leads marked Won in the dates picked.',
+          tone: 'gold',
+        },
+      ]}
+    />
   );
 };
 
@@ -208,52 +196,127 @@ const SOURCE_TONE: Record<string, string> = {
   'Meta Ads': 'is-meta',
   'Google Ads': 'is-google',
 };
-const SPLIT = [...Object.keys(SOURCE_TONE), 'Other sources'];
 
-/** Per day: new leads by source, or calls. */
+/** Middle day of a list, so one huge day does not change what "usual" means. */
+const middle = (list: number[]) => [...list].sort((a, b) => a - b)[Math.floor(list.length / 2)] || 0;
+
+type Slot = {
+  key: string;
+  tick: string;
+  /** "on 26 Dec", "from 3 pm to 4 pm", "from 1 to 7 Dec". */
+  name: string;
+  n: number;
+  calls: number;
+  by: Record<string, number>;
+  picked: boolean;
+  /** First and last day, for the lead list. An hour has no list of its own. */
+  from?: string;
+  to?: string;
+};
+
+/** Long dates in blocks of 7 days, so 92 days read as 14 bars. */
+function weeksOf(days: LeadershipDashboard['trend']): Slot[] {
+  const out: Slot[] = [];
+  days.forEach((d, i) => {
+    if (i % 7 === 0) out.push({ key: d.day, tick: dayText(d.day), name: '', n: 0, calls: 0, by: {}, picked: d.picked, from: d.day });
+    const w = out[out.length - 1];
+    w.n += d.n;
+    w.calls += d.calls;
+    Object.entries(d.by).forEach(([k, n]) => (w.by[k] = (w.by[k] || 0) + n));
+    w.to = d.day;
+    w.name = `from ${dayText(w.from || d.day)} to ${dayText(d.day)}`;
+  });
+  return out;
+}
+
+/** New leads by source, or calls, by the hour, day or week. */
 const PerDay: React.FC<{
   data?: LeadershipDashboard;
   base: ListLink;
 }> = ({ data, base }) => {
   const [view, setView] = useState<'leads' | 'calls'>('leads');
-  const [active, setActive] = useState<number | null>(null);
-  const days = (view === 'leads' ? data?.daily : data?.calls.daily) || [];
-  const total = days.reduce((sum, d) => sum + d.n, 0);
-  const max = Math.max(1, ...days.map((d) => d.n));
-  const top = max <= 4 ? max : Math.ceil(max / 5) * 5;
+  const [active, setActive] = useState<string | null>(null);
+  const trend = data?.trend || [];
+  const picked = trend.filter((d) => d.picked);
+  const valueOf = (d: { n: number; calls: number }) => (view === 'leads' ? d.n : d.calls);
+  const total = picked.reduce((sum, d) => sum + valueOf(d), 0);
   const word = view === 'leads' ? 'new lead' : 'call';
-  const on = active !== null ? days[active] : null;
+  const words = (n: number) => (n === 1 ? word : `${word}s`);
+  const single = picked.length === 1 ? picked[0].day : '';
+  const singleName = single && dayWord(single) === 'Today' ? 'today' : `on ${dayText(single)}`;
+  // One day by the hour, up to about six weeks by the day, longer by the week. A quiet day falls
+  // back to the last 7 days, so the card always has something to read.
+  const byHour = data?.range.key === 'today' || data?.range.key === 'custom';
+  const unit = byHour && single && total && data?.hours ? 'hour' : picked.length > 45 ? 'week' : 'day';
+  const slots: Slot[] =
+    unit === 'hour'
+      ? (data?.hours || []).map((h) => ({
+          ...h,
+          key: String(h.hour),
+          tick: hourText(h.hour),
+          name: `from ${hourText(h.hour)} to ${hourText(h.hour + 1)}`,
+          picked: true,
+        }))
+      : unit === 'week'
+        ? weeksOf(trend)
+        : trend.map((d) => ({
+            ...d,
+            key: d.day,
+            tick: trend.length <= 7 ? new Date(`${d.day}T12:00:00+05:30`).toLocaleDateString('en-IN', { weekday: 'short', timeZone: 'Asia/Kolkata' }) : dayText(d.day),
+            name: `on ${dayText(d.day)}`,
+            from: d.day,
+            to: d.day,
+          }));
+  // Calls started later than leads: skip the empty days before the first one.
+  const firstAt = slots.findIndex((d) => valueOf(d) > 0);
+  const shown = unit === 'day' && firstAt > 0 ? slots.slice(Math.max(0, Math.min(firstAt, slots.length - 7))) : slots;
+  const on = slots.find((d) => d.key === active);
   const nameOf = useMemo(
     () => new Map((data?.sources || []).map((x) => [x.key, leadSourceLabel(x)])),
     [data?.sources],
   );
-  const splitOf = (by: Record<string, number>) => {
+  const labelOf = (key: string) => nameOf.get(key) || leadSourceLabel({ key } as DashboardSource);
+  // "Other sources" is named when it is only one, such as an imported list.
+  const others = [...new Set(slots.flatMap((d) => Object.keys(d.by)).map(labelOf))].filter((x) => !SOURCE_TONE[x]);
+  const otherName = others.length === 1 ? others[0] : 'Other sources';
+  const splitOf = (list: Slot[]) => {
     const out: Record<string, number> = {};
-    Object.entries(by).forEach(([key, n]) => {
-      const label = nameOf.get(key) || '';
-      const name = SOURCE_TONE[label] ? label : 'Other sources';
-      out[name] = (out[name] || 0) + n;
-    });
-    return SPLIT.filter((name) => out[name]).map((name) => ({ name, n: out[name] }));
+    list.forEach((d) =>
+      Object.entries(d.by).forEach(([key, n]) => {
+        const name = SOURCE_TONE[labelOf(key)] ? labelOf(key) : otherName;
+        out[name] = (out[name] || 0) + n;
+      }),
+    );
+    return [...Object.keys(SOURCE_TONE), otherName].map((name) => ({
+      label: name,
+      n: out[name] || 0,
+      tone: SOURCE_TONE[name] || 'is-other',
+    }));
   };
-  const daily = data?.daily || [];
-  const legend = splitOf(
-    (active !== null && view === 'leads' ? [daily[active]] : daily).reduce<Record<string, number>>(
-      (all, d) => {
-        Object.entries(d?.by || {}).forEach(([k, n]) => (all[k] = (all[k] || 0) + n));
-        return all;
-      },
-      {},
-    ),
-  );
-  const busiest = days.reduce((a, d) => (d.n > a.n ? d : a), { day: '', n: 0 });
+  const partsOf = (d: Slot) =>
+    view === 'leads' ? splitOf([d]) : [{ label: 'Calls', n: d.calls, tone: 'is-google' }];
+  const usual = middle((picked.length < trend.length ? trend.filter((d) => !d.picked) : trend).map(valueOf));
+  const top = barTop(slots.map(valueOf));
+  const cut = slots.filter((d) => valueOf(d) > top);
+  const busiest = slots.reduce<Slot | undefined>((a, d) => (!a || valueOf(d) > valueOf(a) ? d : a), undefined);
+  const faint = slots.some((d) => !d.picked);
 
   return (
     <section className="crm-dsh-card crm-ld-day" aria-labelledby="ld-day">
       <header className="crm-dsh-card__head">
         <div>
-          <h2 id="ld-day">Day by day</h2>
-          <p>{view === 'leads' ? 'Click a day to open its leads' : 'Calls the team logged'}</p>
+          <h2 id="ld-day">{unit === 'hour' ? 'Hour by hour' : unit === 'week' ? 'Week by week' : 'Day by day'}</h2>
+          <p>
+            {single && !total && slots.some(valueOf)
+              ? `Nothing ${singleName} so far. Here are the days before.`
+              : faint
+                ? 'Your dates are bright. The faint days are there to compare.'
+                : unit === 'hour'
+                  ? `When ${view === 'leads' ? 'leads came in' : 'the team called'} ${singleName}`
+                  : view === 'leads'
+                    ? `Click a ${unit} to open its leads`
+                    : 'Calls the team saved'}
+          </p>
         </div>
         <div className="crm-seg" role="group" aria-label="What to show per day">
           {(['leads', 'calls'] as const).map((v) => (
@@ -277,206 +340,55 @@ const PerDay: React.FC<{
       ) : (
         <>
           <div className="crm-dsh-trend__sum">
-            <span className="crm-dsh-trend__big">{fmt(on ? on.n : total)}</span>
+            <span className="crm-dsh-trend__big">{fmt(on ? valueOf(on) : total)}</span>
             <span className="crm-dsh-trend__unit">
               {on
-                ? `${on.n === 1 ? word : `${word}s`} on ${dayText(on.day)}`
-                : `${total === 1 ? word : `${word}s`} in ${plural(days.length, 'day')}`}
+                ? `${words(valueOf(on))} ${on.name}`
+                : `${words(total)} ${single ? singleName : `in ${plural(picked.length, 'day')}`}`}
             </span>
             <span className="crm-dsh-trend__cmp is-flat">
-              {on
-                ? `${pct(on.n, total)} of these dates`
-                : view === 'leads'
-                  ? total && days.length > 1
-                    ? `About ${(total / days.length).toFixed(1)} a day`
-                    : null
-                  : data.calls.firstCallAt
-                    ? `Call logging began ${dayText(data.calls.firstCallAt.slice(0, 10))}`
-                    : 'Nobody has logged a call yet'}
+              {usual ? `A usual day has about ${fmt(usual)}` : null}
             </span>
           </div>
-          {view === 'leads' && total ? (
+          {view === 'leads' ? (
             <ul className="crm-ld-key">
-              {legend.map((x) => (
-                <li key={x.name}>
-                  <span className={`crm-ld-key__dot ${SOURCE_TONE[x.name] || 'is-other'}`} aria-hidden="true" />
-                  {x.name} <strong>{fmt(x.n)}</strong>
-                </li>
-              ))}
+              {splitOf(on ? [on] : slots.filter((d) => d.picked))
+                .filter((x) => x.n)
+                .map((x) => (
+                  <li key={x.label}>
+                    <span className={`crm-ld-key__dot ${x.tone}`} aria-hidden="true" />
+                    {x.label} <strong>{fmt(x.n)}</strong>
+                  </li>
+                ))}
             </ul>
           ) : null}
-          {total === 0 ? (
+          {!slots.some(valueOf) ? (
             <p className="crm-dsh-empty">
               {view === 'leads'
                 ? 'No lead came in on these dates.'
-                : 'Calls show here once the team saves an outcome on a lead page.'}
+                : 'Calls show here once the team saves a result on a lead.'}
             </p>
-          ) : days.length > 1 ? (
+          ) : (
             <>
-              <div className="crm-dsh-trend" onMouseLeave={() => setActive(null)}>
-                <div className="crm-dsh-trend__grid" aria-hidden="true">
-                  <span data-v={fmt(top)} />
-                  <span data-v={top % 2 ? '' : fmt(top / 2)} />
-                  <span data-v="0" />
-                </div>
-                <ol className={`crm-ld-bars${days.length > 45 ? ' is-dense' : ''}`}>
-                  {days.map((d, i) => {
-                    const parts = view === 'leads' ? splitOf(daily[i]?.by || {}) : [];
-                    const label = `${dayText(d.day)}: ${plural(d.n, word)}${
-                      parts.length ? ` (${parts.map((p) => `${p.name} ${p.n}`).join(', ')})` : ''
-                    }`;
-                    const props = {
-                      className: `crm-ld-bar${active === i ? ' is-on' : ''}`,
-                      onMouseEnter: () => setActive(i),
-                      onFocus: () => setActive(i),
-                      onBlur: () => setActive(null),
-                      'aria-label': label,
-                    };
-                    const fill = (
-                      <span
-                        className={`crm-ld-bar__fill${d.n ? '' : ' is-zero'}${parts.length ? ' is-split' : ''}`}
-                        style={{ height: `${(d.n / top) * 100}%` }}
-                      >
-                        {parts.map((p) => (
-                          <i key={p.name} className={SOURCE_TONE[p.name] || 'is-other'} style={{ flexGrow: p.n }} />
-                        ))}
-                      </span>
-                    );
-                    return (
-                      <li key={d.day}>
-                        {view === 'leads' && d.n ? (
-                          <Link to={leadListLink({ ...base, cf: d.day, ct: d.day })} {...props}>
-                            {fill}
-                          </Link>
-                        ) : (
-                          <span role="img" {...props}>
-                            {fill}
-                          </span>
-                        )}
-                      </li>
-                    );
-                  })}
-                </ol>
-              </div>
-              <div className="crm-dsh-trend__axis" aria-hidden="true">
-                <span>{dayText(days[0].day)}</span>
-                {days.length > 6 ? (
-                  <span>{dayText(days[Math.floor(days.length / 2)].day)}</span>
-                ) : null}
-                <span>{dayText(days[days.length - 1].day)}</span>
-              </div>
+              <CrmDayBars
+                onOver={setActive}
+                bars={shown.map((d) => ({
+                  key: d.key,
+                  tick: d.tick,
+                  faint: !d.picked,
+                  parts: partsOf(d),
+                  say: `${plural(valueOf(d), word)} ${d.name}`,
+                  to: view === 'leads' && d.from ? leadListLink({ ...base, cf: d.from, ct: d.to }) : undefined,
+                }))}
+              />
               <p className="crm-dsh-card__foot">
-                Busiest day {dayText(busiest.day)} with {plural(busiest.n, word)}
+                {busiest ? `Busiest ${busiest.name}, with ${plural(valueOf(busiest), word)}.` : ''}
+                {cut.length
+                  ? ` ${cut.length === 1 ? 'That bar is' : 'The tallest bars are'} cut short so the others stay readable.`
+                  : ''}
               </p>
             </>
-          ) : null}
-        </>
-      )}
-    </section>
-  );
-};
-
-/* Needs attention */
-const ATTENTION: {
-  key: keyof LeadershipTeam['attention'];
-  label: string;
-  about: string;
-  empty: string;
-  to: ListLink;
-}[] = [
-  {
-    key: 'unassigned',
-    label: 'No owner',
-    about: 'Open leads nobody is working. Oldest first.',
-    empty: 'Every open lead has an owner.',
-    to: { o: 'unassigned', open: '1' },
-  },
-  {
-    key: 'untouched',
-    label: 'Not contacted',
-    about: 'New for over a day, with no call, note or stage move.',
-    empty: 'Every new lead has been contacted within a day.',
-    to: { untouched: '1' },
-  },
-  {
-    key: 'overdue',
-    label: 'Overdue',
-    about: 'Follow-up date has passed. Longest overdue first.',
-    empty: 'No missed follow-ups.',
-    to: { f: 'overdue', open: '1' },
-  },
-  {
-    key: 'hotNoFollowUp',
-    label: 'Hot, no date',
-    about: 'Marked hot but with no next follow-up.',
-    empty: 'Every hot lead has a follow-up date.',
-    to: { f: 'hot', open: '1', nodate: '1' },
-  },
-];
-
-const Attention: React.FC<{ team?: LeadershipTeam; base: ListLink }> = ({ team, base }) => {
-  const [picked, setPicked] = useState<string | null>(null);
-  const firstBusy = ATTENTION.find((a) => team?.attention[a.key].total)?.key;
-  const tab = ATTENTION.find((a) => a.key === (picked || firstBusy)) || ATTENTION[0];
-  const list: AttentionList | undefined = team?.attention[tab.key];
-  return (
-    <section className="crm-dsh-card" aria-labelledby="ld-attention">
-      <header className="crm-dsh-card__head">
-        <div>
-          <h2 id="ld-attention">Needs attention</h2>
-          <p>{tab.about}</p>
-        </div>
-      </header>
-      <div className="crm-ld-tabs" role="group" aria-label="Which leads need attention">
-        {ATTENTION.map((a) => {
-          const n = team?.attention[a.key].total;
-          return (
-            <button
-              key={a.key}
-              type="button"
-              aria-pressed={a.key === tab.key}
-              className={`crm-ld-tab${a.key === tab.key ? ' is-on' : ''}${n ? '' : ' is-clear'}`}
-              onClick={() => setPicked(a.key)}
-            >
-              <strong>{n === undefined ? '…' : fmt(n)}</strong>
-              <span>{a.label}</span>
-            </button>
-          );
-        })}
-      </div>
-      {!list ? (
-        <Skel />
-      ) : list.total === 0 ? (
-        <p className="crm-dsh-empty">{tab.empty}</p>
-      ) : (
-        <>
-          <ul className="crm-ld-people">
-            {list.leads.map((x) => (
-              <li key={x.leadId}>
-                <Link to={`/crm/leads/${x.leadId}`}>
-                  <span className="crm-ld-people__main">
-                    <strong title={x.name || undefined}>{x.name || 'No name'}</strong>
-                    <span>
-                      {[x.projectName || 'No project', x.ownerName || 'No owner'].join(' · ')}
-                    </span>
-                  </span>
-                  <span className="crm-ld-people__when">
-                    {tab.key === 'overdue' && x.nextFollowUpAt
-                      ? `Due ${dayText(new Date(Date.parse(x.nextFollowUpAt) + 5.5 * 3600e3).toISOString().slice(0, 10))}`
-                      : `Added ${ageDaysFrom(x.createdAt || undefined) ? `${daysText(ageDaysFrom(x.createdAt || undefined))} ago` : 'today'}`}
-                  </span>
-                </Link>
-              </li>
-            ))}
-          </ul>
-          <p className="crm-dsh-card__foot">
-            <Link
-              className="crm-dsh-card__link"
-              to={leadListLink({ ...base, ...tab.to })}
-            >
-              Open {list.total > 1 ? `all ${fmt(list.total)}` : 'this lead'}
-            </Link>
-          </p>
+          )}
         </>
       )}
     </section>
@@ -517,7 +429,10 @@ const Ages: React.FC<{ data?: LeadershipDashboard; base: ListLink }> = ({ data, 
                 <>
                   <span className="crm-ld-agebars__n">{fmt(b.n)}</span>
                   <span className="crm-ld-agebars__col">
-                    <span style={{ height: `${(b.n / max) * 100}%` }} className={`is-a${b.key.split('-')[0].replace('+', '')}`} />
+                    <span
+                      style={{ height: `${(b.n / max) * 100}%` }}
+                      className={`is-a${b.key.split('-')[0].replace('+', '')}`}
+                    />
                   </span>
                   <span className="crm-ld-agebars__label">{AGE_LABEL[b.key]}</span>
                 </>
@@ -554,12 +469,16 @@ const Funnel: React.FC<{ data?: LeadershipDashboard; inDates: ListLink }> = ({ d
   const steps = data?.funnel.steps || [];
   const whole = steps[0]?.reached || 0;
   const keys = Object.keys(STEP_STAGES);
+  const notYet = steps.filter((s) => !s.reached).map((s) => s.label);
   return (
     <section className="crm-dsh-card" aria-labelledby="ld-funnel">
       <header className="crm-dsh-card__head">
         <div>
           <h2 id="ld-funnel">How far leads get</h2>
-          <p>Leads added in these dates that reached each step</p>
+          <p>
+            Of the leads added in these dates, how many reached each step. The % is how many went on from the
+            step above.
+          </p>
         </div>
         <Info
           about="this chart"
@@ -576,28 +495,47 @@ const Funnel: React.FC<{ data?: LeadershipDashboard; inDates: ListLink }> = ({ d
             <li key={s.key} className={s.reached ? undefined : 'is-zero'}>
               <span className="crm-ld-rows__label">{s.label}</span>
               <span className="crm-ld-rows__track" aria-hidden="true">
-                <span
-                  className="crm-ld-rows__fill"
-                  style={{ width: `${(s.reached / whole) * 100}%` }}
-                />
+                <span className="crm-ld-rows__fill" style={{ width: `${(s.reached / whole) * 100}%` }} />
               </span>
               <CrmNum
                 n={s.reached}
                 label={`Reached ${s.label}`}
-                to={{ ...inDates, s: keys.slice(i).map((k) => STEP_STAGES[k]).join(',') }}
+                to={{
+                  ...inDates,
+                  s: keys
+                    .slice(i)
+                    .map((k) => STEP_STAGES[k])
+                    .join(','),
+                }}
               />
-              <span className="crm-ld-rows__note">
-                {s.fromPrevPct === null ? '' : `${s.fromPrevPct}%`}
-              </span>
+              <span className="crm-ld-rows__note">{s.fromPrevPct === null ? '' : `${s.fromPrevPct}%`}</span>
             </li>
           ))}
         </ol>
       )}
       {data ? (
         <p className="crm-dsh-card__foot">
-          Also added in these dates: Lost{' '}
-          <CrmNum n={data.funnel.lost} label="Lost" to={{ ...inDates, s: 'lost' }} />, Contact later{' '}
-          <CrmNum n={data.funnel.nurture} label="Contact later" to={{ ...inDates, s: 'nurture' }} />
+          {whole && notYet.length ? `No lead has reached ${listText(notYet, 'or')} yet. ` : ''}
+          {data.funnel.lost || data.funnel.nurture ? (
+            <>
+              Kept out of this chart:{' '}
+              {data.funnel.lost ? (
+                <>
+                  <CrmNum n={data.funnel.lost} label="Lost" to={{ ...inDates, s: 'lost' }} /> lost
+                </>
+              ) : null}
+              {data.funnel.lost && data.funnel.nurture ? ', ' : ''}
+              {data.funnel.nurture ? (
+                <>
+                  <CrmNum n={data.funnel.nurture} label="Contact later" to={{ ...inDates, s: 'nurture' }} />{' '}
+                  to contact later
+                </>
+              ) : null}
+              .
+            </>
+          ) : (
+            'None were lost.'
+          )}
         </p>
       ) : null}
     </section>
@@ -611,10 +549,7 @@ const Sources: React.FC<{
   setFilter: SetFilter;
 }> = ({ data, inDates, setFilter }) => {
   const [all, setAll] = useState(false);
-  const rows = useMemo(
-    () => mergeSources(data?.sources || []).sort((a, b) => b.n - a.n),
-    [data?.sources],
-  );
+  const rows = useMemo(() => mergeSources(data?.sources || []).sort((a, b) => b.n - a.n), [data?.sources]);
   const total = rows.reduce((sum, x) => sum + x.n, 0);
   const shown = all ? rows : rows.slice(0, 6);
   return (
@@ -642,10 +577,7 @@ const Sources: React.FC<{
                 {x.label}
               </button>
               <span className="crm-ld-rows__track" aria-hidden="true">
-                <span
-                  className="crm-ld-rows__fill is-alt"
-                  style={{ width: `${(x.n / rows[0].n) * 100}%` }}
-                />
+                <span className="crm-ld-rows__fill is-alt" style={{ width: `${(x.n / rows[0].n) * 100}%` }} />
               </span>
               <CrmNum n={x.n} label={x.label} to={{ ...inDates, src: x.key, sn: x.label }} />
               <span className="crm-ld-rows__note">{pct(x.n, total)}</span>
@@ -684,8 +616,7 @@ const Team: React.FC<{
   team?: LeadershipTeam;
   base: ListLink;
   days: { from: string; to: string };
-  setFilter: SetFilter;
-}> = ({ team, base, days, setFilter }) => {
+}> = ({ team, base, days }) => {
   const [sort, setSort] = useState<{ key: keyof TeamRow; desc: boolean }>({
     key: 'open',
     desc: true,
@@ -748,16 +679,7 @@ const Team: React.FC<{
       <span className={`crm-ld-num is-plain${n ? '' : ' is-zero'}`}>{fmt(n)}</span>
     );
   };
-  const nameOf = (p: TeamRow) => (
-    <button
-      type="button"
-      className="crm-ld-name"
-      title={`Show only ${p.name}`}
-      onClick={() => setFilter({ o: p.personId })}
-    >
-      {p.name}
-    </button>
-  );
+  const nameOf = (p: TeamRow) => <PersonLink id={p.personId} name={p.name} />;
   const last = (p: TeamRow) => (
     <span className={p.stale ? 'crm-ld-stale' : undefined}>
       {lastText(p.lastActivityAt)}
@@ -935,6 +857,7 @@ const Projects: React.FC<{
 const Temperature: React.FC<{ data?: LeadershipDashboard; base: ListLink }> = ({ data, base }) => {
   const temps = data?.temperature || {};
   const total = TEMPS.reduce((sum, t) => sum + (temps[t.key] || 0), 0);
+  const cool = TEMPS.filter((t) => !temps[t.key]).map((t) => t.label);
   return (
     <section className="crm-dsh-card" aria-labelledby="ld-temps">
       <header className="crm-dsh-card__head">
@@ -961,30 +884,35 @@ const Temperature: React.FC<{ data?: LeadershipDashboard; base: ListLink }> = ({
             )}
           </div>
           <ul className="crm-dsh-legend">
-            {TEMPS.map((t) => {
-              const n = temps[t.key] || 0;
-              const inner = (
-                <>
-                  <span
-                    className={`crm-dsh-legend__dot crm-dsh-tone--${t.key}`}
-                    aria-hidden="true"
-                  />
-                  <span className="crm-dsh-legend__name">{t.label}</span>
-                  <span className="crm-dsh-legend__value">{fmt(n)}</span>
-                  <span className="crm-dsh-legend__pct">{pct(n, total)}</span>
-                </>
-              );
-              return (
-                <li key={t.key}>
-                  {n ? (
-                    <Link to={leadListLink({ ...base, f: t.key, open: '1' })}>{inner}</Link>
-                  ) : (
-                    <span className="crm-ld-legend-zero">{inner}</span>
-                  )}
-                </li>
-              );
-            })}
+            {TEMPS.map((t) => (
+              <li key={t.key}>
+                {temps[t.key] ? (
+                  <Link to={leadListLink({ ...base, f: t.key, open: '1' })}>
+                    <span className={`crm-dsh-legend__dot crm-dsh-tone--${t.key}`} aria-hidden="true" />
+                    <span className="crm-dsh-legend__name">
+                      {t.label} <em>{t.means}</em>
+                    </span>
+                    <span className="crm-dsh-legend__value">{fmt(temps[t.key] || 0)}</span>
+                    <span className="crm-dsh-legend__pct">{pct(temps[t.key] || 0, total)}</span>
+                  </Link>
+                ) : (
+                  <span className="crm-ld-legend-zero">
+                    <span className={`crm-dsh-legend__dot crm-dsh-tone--${t.key}`} aria-hidden="true" />
+                    <span className="crm-dsh-legend__name">
+                      {t.label} <em>{t.means}</em>
+                    </span>
+                    <span className="crm-dsh-legend__value">{fmt(temps[t.key] || 0)}</span>
+                    <span className="crm-dsh-legend__pct">{pct(temps[t.key] || 0, total)}</span>
+                  </span>
+                )}
+              </li>
+            ))}
           </ul>
+          {cool.length ? (
+            <p className="crm-dsh-card__foot">
+              No open lead is marked {listText(cool, 'or')}. The salesperson sets this on the lead.
+            </p>
+          ) : null}
         </>
       )}
     </section>
@@ -997,30 +925,28 @@ const Calls: React.FC<{ data?: LeadershipDashboard }> = ({ data }) => {
   return (
     <section className="crm-dsh-card crm-ld-calls" aria-labelledby="ld-calls">
       <h2 id="ld-calls">Calls logged in these dates</h2>
-        {!calls ? (
-          <Skel />
-        ) : calls.total === 0 ? (
+      {!calls ? (
+        <Skel />
+      ) : calls.total === 0 ? (
+        <p>
+          {calls.firstCallAt ? 'None in these dates.' : 'None yet. Outcomes saved on a lead page show here.'}
+        </p>
+      ) : (
+        <>
           <p>
-            {calls.firstCallAt
-              ? 'None in these dates.'
-              : 'None yet. Outcomes saved on a lead page show here.'}
+            <strong>{fmt(calls.total)}</strong> {calls.total === 1 ? 'call' : 'calls'},{' '}
+            <strong>{calls.connectedPct}%</strong> connected
           </p>
-        ) : (
-          <>
-            <p>
-              <strong>{fmt(calls.total)}</strong> {calls.total === 1 ? 'call' : 'calls'},{' '}
-              <strong>{calls.connectedPct}%</strong> connected
-            </p>
-            <ul>
-              {CALL_OUTCOMES.filter((o) => calls.outcomes[o.value]).map((o) => (
-                <li key={o.value}>
-                  <span>{o.label}</span>
-                  <strong>{fmt(calls.outcomes[o.value])}</strong>
-                </li>
-              ))}
-            </ul>
-          </>
-        )}
+          <ul>
+            {CALL_OUTCOMES.filter((o) => calls.outcomes[o.value]).map((o) => (
+              <li key={o.value}>
+                <span>{o.label}</span>
+                <strong>{fmt(calls.outcomes[o.value])}</strong>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
     </section>
   );
 };
@@ -1034,7 +960,9 @@ const LeadershipView: React.FC = () => {
   const seat = currentCrmSeat();
   const [params, setParams] = useSearchParams();
   const get = (k: string) => params.get(k) || '';
-  const range = RANGES.find((r) => r.key === get('r')) || RANGES[3];
+  /** Today's snapshot is a second view of this screen, with its own address. */
+  const today = get('v') === 'today';
+  const range = today ? RANGES[0] : RANGES.find((r) => r.key === get('r')) || RANGES[3];
   const customReady = range.key !== 'custom' || Boolean(get('from') && get('to'));
 
   const setFilter: SetFilter = (patch) => {
@@ -1073,8 +1001,7 @@ const LeadershipView: React.FC = () => {
   // New filters, old numbers still on screen: dim them until the right ones arrive.
   const stale = numbers.isPlaceholderData || people.isPlaceholderData;
   const failed = numbers.error || people.error;
-  const reason = (failed as { response?: { data?: { message?: string } } } | null)?.response?.data
-    ?.message;
+  const reason = (failed as { response?: { data?: { message?: string } } } | null)?.response?.data?.message;
 
   const reload = () => {
     numbers.refetch();
@@ -1101,8 +1028,16 @@ const LeadershipView: React.FC = () => {
     sn: get('sn'),
   };
   const days = { from: data?.daily[0]?.day || '', to: data?.daily[data.daily.length - 1]?.day || '' };
+  // A card with nothing to show is left out, and one line says so.
+  const noLeads = data?.cards.newLeads.now === 0;
+  const noCalls = data?.calls.total === 0;
+  const hiddenText = noLeads
+    ? `No lead came in ${range.words}, so the stage, source and project charts are hidden. Pick longer dates to see them.`
+    : noCalls
+      ? `No call was saved ${range.words}, so call results are hidden.`
+      : '';
   const inDates: ListLink = { ...base, cf: days.from, ct: days.to };
-  const filtered = ['o', 'pid', 'pt', 'src'].some((k) => get(k)) || range.key !== '30d';
+  const filtered = ['o', 'pid', 'pt', 'src'].some((k) => get(k)) || (!today && range.key !== '30d');
 
   const projectValue = get('pid') ? `id:${get('pid')}` : get('pt') ? `t:${get('pt')}` : '';
   const projectOptions = (data?.options.projects || []).map((p) => ({
@@ -1128,13 +1063,30 @@ const LeadershipView: React.FC = () => {
           <div className="crm-dsh__intro">
             <h1 className="crm-title">Sales overview</h1>
             <p className="crm-sub">
-              {seat === 'sales_manager'
-                ? 'You and the people who report to you.'
-                : 'The whole sales desk.'}{' '}
-              Click a name to filter, or a number to open its leads.
+              {seat === 'sales_manager' ? 'You and the people who report to you.' : 'The whole sales desk.'}{' '}
+              {today ? 'What is happening today, on one screen.' : 'Click a number to open its leads.'}
             </p>
           </div>
           <div className="crm-dsh__tools">
+            <div className="crm-seg crm-ld-view" role="group" aria-label="Which view">
+              <button
+                type="button"
+                className={`crm-seg__btn${today ? '' : ' is-on'}`}
+                aria-pressed={!today}
+                onClick={() => setFilter({ v: '' })}
+              >
+                Dashboard
+              </button>
+              <button
+                type="button"
+                className={`crm-seg__btn${today ? ' is-on' : ''}`}
+                aria-pressed={today}
+                onClick={() => setFilter({ v: 'today' })}
+              >
+                <BoltRoundedIcon fontSize="inherit" aria-hidden="true" />
+                Today's snapshot
+              </button>
+            </div>
             <span className="crm-dsh__updated" role="status">
               {busy
                 ? 'Updating…'
@@ -1156,45 +1108,49 @@ const LeadershipView: React.FC = () => {
         </header>
 
         <div className="crm-ld-filters">
-          <div className="crm-seg" role="group" aria-label="Dates">
-            {RANGES.map((r) => (
-              <button
-                key={r.key}
-                type="button"
-                className={`crm-seg__btn${r.key === range.key ? ' is-on' : ''}`}
-                aria-pressed={r.key === range.key}
-                onClick={() =>
-                  setFilter(
-                    r.key === 'custom' ? { r: 'custom', ...dates } : { r: r.key, from: '', to: '' },
-                  )
-                }
-              >
-                {r.label}
-              </button>
-            ))}
-          </div>
-          {range.key === 'custom' ? (
-            <div className="crm-ld-dates">
-              <DateField
-                tone="crm"
-                size="small"
-                label="From"
-                value={dates.from}
-                max={dates.to || undefined}
-                disableFuture
-                onChange={(from) => setDates((d) => ({ ...d, from }))}
-              />
-              <DateField
-                tone="crm"
-                size="small"
-                label="To"
-                value={dates.to}
-                min={dates.from || undefined}
-                disableFuture
-                onChange={(to) => setDates((d) => ({ ...d, to }))}
-              />
-            </div>
-          ) : null}
+          {today ? null : (
+            <>
+              <div className="crm-seg" role="group" aria-label="Dates">
+                {RANGES.map((r) => (
+                  <button
+                    key={r.key}
+                    type="button"
+                    className={`crm-seg__btn${r.key === range.key ? ' is-on' : ''}`}
+                    aria-pressed={r.key === range.key}
+                    onClick={() =>
+                      setFilter(
+                        r.key === 'custom' ? { r: 'custom', ...dates } : { r: r.key, from: '', to: '' },
+                      )
+                    }
+                  >
+                    {r.label}
+                  </button>
+                ))}
+              </div>
+              {range.key === 'custom' ? (
+                <div className="crm-ld-dates">
+                  <DateField
+                    tone="crm"
+                    size="small"
+                    label="From"
+                    value={dates.from}
+                    max={dates.to || undefined}
+                    disableFuture
+                    onChange={(from) => setDates((d) => ({ ...d, from }))}
+                  />
+                  <DateField
+                    tone="crm"
+                    size="small"
+                    label="To"
+                    value={dates.to}
+                    min={dates.from || undefined}
+                    disableFuture
+                    onChange={(to) => setDates((d) => ({ ...d, to }))}
+                  />
+                </div>
+              ) : null}
+            </>
+          )}
           <div className="crm-ld-picks">
             <CrmSelect
               ariaLabel="Person"
@@ -1237,7 +1193,7 @@ const LeadershipView: React.FC = () => {
               disabled={!filtered}
               onClick={() => {
                 setDates({ from: '', to: '' });
-                setParams(new URLSearchParams(), { replace: true });
+                setParams(new URLSearchParams(today ? { v: 'today' } : {}), { replace: true });
               }}
             >
               Reset
@@ -1245,9 +1201,7 @@ const LeadershipView: React.FC = () => {
           </div>
         </div>
 
-        {!customReady ? (
-          <p className="crm-banner">Pick a start and end date, up to 92 days apart.</p>
-        ) : null}
+        {!customReady ? <p className="crm-banner">Pick a start and end date, up to 92 days apart.</p> : null}
         {failed ? (
           <div className="crm-banner crm-banner--warn crm-ld-failed" role="alert">
             <span>
@@ -1265,31 +1219,45 @@ const LeadershipView: React.FC = () => {
         ) : null}
 
         <div className={`crm-ld-body${stale ? ' is-stale' : ''}`} aria-busy={busy}>
-          {showNumbers ? (
-            <Headline data={data} base={base} days={days} before={range.before} />
-          ) : null}
-          <div className="crm-dsh__grid">
-            {showNumbers ? <PerDay data={data} base={base} /> : null}
-            {showPeople ? <Attention team={people.data} base={base} /> : null}
-            {showNumbers ? (
-              <>
-                <div className="crm-ld-col crm-ld-col--open">
-                  <Ages data={data} base={base} />
-                  <Temperature data={data} base={base} />
-                </div>
-                <CrmActivityFeed data={data} />
-                <Funnel data={data} inDates={inDates} />
-                <div className="crm-ld-col">
-                  <Sources data={data} inDates={inDates} setFilter={setFilter} />
-                  <Calls data={data} />
-                </div>
-              </>
-            ) : null}
-            {showPeople ? (
-              <Team team={people.data} base={base} days={days} setFilter={setFilter} />
-            ) : null}
-            {showNumbers ? <Projects data={data} inDates={inDates} setFilter={setFilter} /> : null}
-          </div>
+          {today ? (
+            showPeople ? (
+              <CrmSnapshot
+                team={people.data}
+                today={data}
+                base={base}
+                place={
+                  get('pn') || (seat === 'sales_manager' ? 'Your team right now' : 'The sales desk right now')
+                }
+              />
+            ) : null
+          ) : (
+            <>
+              {showNumbers ? <Headline data={data} base={base} days={days} range={range} /> : null}
+              <div className="crm-dsh__grid">
+                {showNumbers ? <PerDay data={data} base={base} /> : null}
+                {showPeople ? <CrmNeeds team={people.data} base={base} /> : null}
+                {showNumbers ? (
+                  <>
+                    <div className="crm-ld-col crm-ld-col--open">
+                      <Ages data={data} base={base} />
+                      <Temperature data={data} base={base} />
+                    </div>
+                    <CrmActivityFeed data={data} />
+                    {noLeads ? null : <Funnel data={data} inDates={inDates} />}
+                {noLeads && noCalls ? null : (
+                  <div className={`crm-ld-col${noLeads ? ' crm-dsh-card--wide' : ''}`}>
+                    {noLeads ? null : <Sources data={data} inDates={inDates} setFilter={setFilter} />}
+                    {noCalls ? null : <Calls data={data} />}
+                  </div>
+                )}
+                  </>
+                ) : null}
+                {showPeople ? <Team team={people.data} base={base} days={days} /> : null}
+                {showNumbers && !noLeads ? <Projects data={data} inDates={inDates} setFilter={setFilter} /> : null}
+            {hiddenText ? <p className="crm-ld-hidden crm-dsh-card--wide">{hiddenText}</p> : null}
+              </div>
+            </>
+          )}
         </div>
       </div>
     </ThemeProvider>
