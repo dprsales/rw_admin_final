@@ -1,5 +1,6 @@
 import {
   CRM_SOURCE_LABEL,
+  LOST_REASON_LABEL,
   NEXT_ACTION_OPTIONS,
   STAGE_LABEL,
   TEMPERATURE_LABEL,
@@ -99,6 +100,7 @@ export function valueText(field: string, value: unknown): string {
   if (field === 'status' && RESUME[text]) return RESUME[text];
   if (field === 'stage') return STAGE_LABEL[text] || text;
   if (field === 'temperature') return TEMPERATURE_LABEL[text] || text;
+  if (field === 'lostReason') return LOST_REASON_LABEL[text] || text;
   if (field === 'crmSource') return CRM_SOURCE_LABEL[text] || text;
   if (field === 'nextAction') return NEXT[text] || text;
   if (Array.isArray(value)) return value.map(String).join(', ');

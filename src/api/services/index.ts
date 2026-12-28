@@ -664,6 +664,8 @@ export type LogCallBody = {
   nextFollowUpAt?: string;
   /** Day 45: agreed site visit, only with outcome connected. */
   siteVisitAt?: string;
+  /** Day 46: why the lead is lost, with outcome not_interested. */
+  lostReason?: string;
   note?: string;
 };
 export const logLeadCall = async (leadId: string, body: LogCallBody) => {

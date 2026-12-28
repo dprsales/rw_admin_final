@@ -6789,3 +6789,7 @@ a.crm-ld-name { text-decoration: none; }
   .crm-pd .crm-dsh-card__head > div:first-child { flex: 1 1 0; min-width: 0; }
   .crm-pd .crm-dsh-card__head .crm-seg { flex: none; }
 }
+
+/* Lead page: a field name with its info icon, the same height as a plain label. */
+.crm-field-label { display: inline-flex; align-items: center; gap: 1px; line-height: 1.35; }
+.crm-field-label .crm-ld-info { flex: none; margin-top: -6px; margin-bottom: -6px; }

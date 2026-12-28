@@ -994,7 +994,13 @@ const LeadModal: React.FC<LeadModalProps> = ({
                       labelId="lead-stage-label"
                       label="Stage"
                       value={stage}
-                      onChange={(e) => setStage(e.target.value)}
+                      onChange={(e) => {
+                        const next = e.target.value;
+                        setStage(next);
+                        // Dead and Lost go together, and a lead opened again is neither.
+                        if (next === 'lost') setTemperature('dead');
+                        else if (stage === 'lost') setTemperature(lead.stage !== 'lost' && lead.temperature ? lead.temperature : 'cold');
+                      }}
                     >
                       {stageChoices.map((opt) => (
                         <MenuItem key={opt.value} value={opt.value}>
@@ -1011,7 +1017,11 @@ const LeadModal: React.FC<LeadModalProps> = ({
                       labelId="lead-temp-label"
                       label="Temperature"
                       value={temperature}
-                      onChange={(e) => setTemperature(e.target.value)}
+                      onChange={(e) => {
+                        setTemperature(e.target.value);
+                        if (e.target.value === 'dead') setStage('lost');
+                      }}
+                      disabled={!canWrite || stage === 'lost'}
                     >
                       {TEMPERATURE_OPTIONS.map((opt) => (
                         <MenuItem key={opt.value} value={opt.value}>{opt.label}</MenuItem>

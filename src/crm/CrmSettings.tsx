@@ -21,6 +21,7 @@ const LOST_REASONS = [
   'Bought elsewhere',
   'No response',
   'Not interested',
+  'Wrong number',
   'Duplicate',
   'Future requirement',
   'Other',

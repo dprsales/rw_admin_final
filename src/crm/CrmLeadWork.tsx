@@ -6,6 +6,8 @@ import { deskLabel } from '../utils/deskTag';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import Autocomplete, { createFilterOptions } from '@mui/material/Autocomplete';
 import TextField from '@mui/material/TextField';
+import Tooltip from '@mui/material/Tooltip';
+import InfoOutlinedIcon from '@mui/icons-material/InfoOutlined';
 import { ThemeProvider } from '@mui/material/styles';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'react-toastify';
@@ -133,7 +135,9 @@ const CALL_OUTCOME_LABEL: Record<string, string> = Object.fromEntries(
 /**
  * Day 39: after a call, one save: what happened, temperature, next follow-up, note.
  * Day 45: the stage follows the outcome, a visit date sets Site visit scheduled, and the card says
- * so before saving. It never moves a lead back or closes it.
+ * so before saving. It never moves a lead back.
+ * Day 46: Dead and Lost go together. Not interested, or Dead after any call, asks the lost reason and
+ * closes the lead in the same save.
  */
 export function CallOutcomeCard({ lead }: { lead: LeadWorkFields }) {
   const invalidate = useInvalidateLead(lead._id);
@@ -141,6 +145,7 @@ export function CallOutcomeCard({ lead }: { lead: LeadWorkFields }) {
   const [temperature, setTemperature] = useState(lead.temperature || '');
   const [followUp, setFollowUp] = useState('');
   const [visit, setVisit] = useState('');
+  const [lostReason, setLostReason] = useState('');
   const [note, setNote] = useState('');
   const [status, setStatus] = useState<{ ok: boolean; text: string } | null>(null);
 
@@ -149,12 +154,16 @@ export function CallOutcomeCard({ lead }: { lead: LeadWorkFields }) {
   }, [lead.temperature]);
 
   const needsDate = outcome === 'call_back';
-  const canVisit = outcome === 'connected' && lead.stage !== 'lost' && !isMarketingLead(lead);
+  const isClosed = lead.stage === 'lost' || lead.stage === 'won_booked';
+  const endsHere = Boolean(outcome) && !isClosed && stageAfterCall(lead.stage, outcome, false, lead.formTrack) === 'lost';
+  const closing = endsHere || (Boolean(outcome) && !isClosed && temperature === 'dead');
+  const needsReason = closing && !(endsHere && outcome === 'wrong_number');
+  const canVisit = outcome === 'connected' && !closing && lead.stage !== 'lost' && !isMarketingLead(lead);
   const visitAt = canVisit ? visit : '';
   // The phone picker saves midnight when only the day is tapped.
   const visitNoTime = Boolean(visitAt) && new Date(visitAt).getHours() === 0 && new Date(visitAt).getMinutes() === 0;
   const visitPassed = Boolean(visitAt) && new Date(visitAt).getTime() <= Date.now();
-  const nextStage = outcome ? stageAfterCall(lead.stage, outcome, Boolean(visitAt), lead.formTrack) : '';
+  const nextStage = closing ? 'lost' : outcome ? stageAfterCall(lead.stage, outcome, Boolean(visitAt), lead.formTrack) : '';
   const stageNow = STAGE_LABEL[lead.stage || ''] || 'Not set';
   const replaces =
     visitAt && lead.siteVisitAt && new Date(lead.siteVisitAt).getTime() !== new Date(visitAt).getTime()
@@ -164,8 +173,9 @@ export function CallOutcomeCard({ lead }: { lead: LeadWorkFields }) {
     mutationFn: () =>
       logLeadCall(lead._id, {
         outcome: outcome as LogCallBody['outcome'],
-        ...(temperature && temperature !== lead.temperature ? { temperature } : {}),
-        ...(followUp ? { nextFollowUpAt: new Date(followUp).toISOString() } : {}),
+        ...(closing ? { temperature: 'dead' } : temperature && temperature !== lead.temperature ? { temperature } : {}),
+        ...(needsReason ? { lostReason } : {}),
+        ...(followUp && !closing ? { nextFollowUpAt: new Date(followUp).toISOString() } : {}),
         ...(visitAt ? { siteVisitAt: new Date(visitAt).toISOString() } : {}),
         ...(note.trim() ? { note: note.trim() } : {}),
       }),
@@ -179,6 +189,7 @@ export function CallOutcomeCard({ lead }: { lead: LeadWorkFields }) {
       setOutcome('');
       setFollowUp('');
       setVisit('');
+      setLostReason('');
       setNote('');
       invalidate();
     },
@@ -189,11 +200,13 @@ export function CallOutcomeCard({ lead }: { lead: LeadWorkFields }) {
     ? 'Pick what happened on the call.'
     : needsDate && !followUp
       ? 'Pick when to call back.'
-      : visitNoTime
-        ? 'Pick the time of the site visit too.'
-        : visitPassed
-          ? 'Pick a site visit time that is still to come.'
-          : '';
+      : needsReason && !lostReason
+        ? 'Pick a lost reason first.'
+        : visitNoTime
+          ? 'Pick the time of the site visit too.'
+          : visitPassed
+            ? 'Pick a site visit time that is still to come.'
+            : '';
 
   return (
     <section className="crm-panel crm-call-card">
@@ -212,6 +225,8 @@ export function CallOutcomeCard({ lead }: { lead: LeadWorkFields }) {
                 onClick={() => {
                   setStatus(null);
                   setOutcome(o.value);
+                  // Someone to call back is not dead.
+                  if (o.value === 'call_back' && temperature === 'dead' && !isClosed) setTemperature('cold');
                 }}
               >
                 {o.label}
@@ -220,17 +235,30 @@ export function CallOutcomeCard({ lead }: { lead: LeadWorkFields }) {
           </div>
         </div>
         <div className="crm-form__field">
-          <span id={`call-temp-${lead._id}`}>Temperature</span>
+          <FieldLabel id={`call-temp-${lead._id}`} info="Temperature" />
           <CrmSelect
             labelledBy={`call-temp-${lead._id}`}
-            value={temperature}
+            value={closing || lead.stage === 'lost' ? 'dead' : temperature}
             onChange={setTemperature}
+            disabled={endsHere || lead.stage === 'lost'}
             options={[
               ...(!lead.temperature ? [{ value: '', label: 'Not set' }] : []),
               ...TEMPERATURE_OPTIONS.map((o) => ({ value: o.value, label: o.label })),
             ]}
           />
         </div>
+        {needsReason ? (
+          <div className="crm-form__field">
+            <FieldLabel id={`call-lost-${lead._id}`} info="Lost reason" />
+            <CrmSelect
+              labelledBy={`call-lost-${lead._id}`}
+              value={lostReason}
+              onChange={setLostReason}
+              placeholder="Choose a reason"
+              options={LOST_REASON_OPTIONS.map((o) => ({ value: o.value, label: o.label }))}
+            />
+          </div>
+        ) : null}
         {canVisit ? (
           <div className="crm-form__field crm-form__field--wide">
             <span>Site visit (if a date was agreed)</span>
@@ -246,10 +274,12 @@ export function CallOutcomeCard({ lead }: { lead: LeadWorkFields }) {
             />
           </div>
         ) : null}
-        <div className="crm-form__field crm-form__field--wide">
-          <span>{needsDate ? 'Call back on' : 'Next follow-up (optional)'}</span>
-          <DateField mode="datetime" tone="crm" value={followUp} onChange={setFollowUp} />
-        </div>
+        {closing ? null : (
+          <div className="crm-form__field crm-form__field--wide">
+            <FieldLabel info="Next follow-up" text={needsDate ? 'Call back on' : 'Next follow-up (optional)'} />
+            <DateField mode="datetime" tone="crm" value={followUp} onChange={setFollowUp} />
+          </div>
+        )}
         <label className="crm-form__field crm-form__field--wide">
           <span>Note (optional)</span>
           <textarea
@@ -587,7 +617,37 @@ export function AssignOwnerCard({
   );
 }
 
-export function WorkingFieldsCard({ lead, readOnly = false }: { lead: LeadWorkFields; readOnly?: boolean }) {
+/** What each field is for, one tap away on the small info icon. */
+const FIELD_INFO = {
+  Stage: 'How far this lead has reached. It moves by itself after each call. Change it here for a site visit done, token or booking.',
+  Temperature: 'How likely they are to buy. Hot: ready soon. Warm: interested. Cold: not sure yet. Dead: will not buy, so the lead becomes Lost.',
+  'Lost reason': 'Why they are not buying. Saving it moves the lead to Lost and marks it Dead.',
+  'Next follow-up': 'When to contact them again. The lead shows in My Day on that day.',
+} as const;
+
+function FieldLabel({ id, info, text = info }: { id?: string; info: keyof typeof FIELD_INFO; text?: string }) {
+  return (
+    <span className="crm-field-label">
+      <span id={id}>{text}</span>
+      <Tooltip title={FIELD_INFO[info]} arrow enterTouchDelay={0} leaveTouchDelay={6000}>
+        <button type="button" className="crm-ld-info" aria-label={`What ${info} means: ${FIELD_INFO[info]}`}>
+          <InfoOutlinedIcon fontSize="inherit" />
+        </button>
+      </Tooltip>
+    </span>
+  );
+}
+
+/** Temperature is asked once on the page: here only when After the call is not shown. */
+export function WorkingFieldsCard({
+  lead,
+  readOnly = false,
+  withTemperature = true,
+}: {
+  lead: LeadWorkFields;
+  readOnly?: boolean;
+  withTemperature?: boolean;
+}) {
   const invalidate = useInvalidateLead(lead._id);
   const initial = useMemo(
     () => ({
@@ -645,37 +705,52 @@ export function WorkingFieldsCard({ lead, readOnly = false }: { lead: LeadWorkFi
     setSaved('');
     setForm((f) => ({ ...f, ...patch }));
   };
+  // Day 46: Dead and Lost go together, and a lead opened again is neither.
+  const setStage = (stage: string) => {
+    if (stage === 'lost') set({ stage, temperature: 'dead' });
+    else if (form.stage === 'lost') {
+      set({ stage, temperature: initial.stage === 'lost' ? 'cold' : initial.temperature, lostReason: '' });
+    } else set({ stage });
+  };
 
   return (
     <section className="crm-panel">
       <div className="crm-panel__head">Stage, project and follow-up</div>
       <fieldset className="crm-form" disabled={readOnly}>
         <div className="crm-form__field">
-          <span id={`stage-${lead._id}`}>Stage</span>
+          <FieldLabel id={`stage-${lead._id}`} info="Stage" />
           <CrmSelect
             labelledBy={`stage-${lead._id}`}
             value={form.stage}
             disabled={readOnly}
-            onChange={(next) => set({ stage: next })}
+            onChange={setStage}
             placeholder="Choose a stage"
             options={STAGE_OPTIONS.map((o) => ({ value: o.value, label: o.label }))}
           />
         </div>
+        {withTemperature ? (
+          <div className="crm-form__field">
+            <FieldLabel id={`temp-${lead._id}`} info="Temperature" />
+            <CrmSelect
+              labelledBy={`temp-${lead._id}`}
+              value={form.temperature}
+              disabled={readOnly}
+              onChange={(next) => {
+                if (next === 'dead') setStage('lost');
+                else if (form.stage === 'lost') {
+                  // Not dead after all: back to the stage it had.
+                  set({ stage: initial.stage === 'lost' ? 'connected' : initial.stage, temperature: next, lostReason: '' });
+                } else set({ temperature: next });
+              }}
+              options={[
+                ...(!initial.temperature ? [{ value: '', label: 'Not set' }] : []),
+                ...TEMPERATURE_OPTIONS.map((o) => ({ value: o.value, label: o.label })),
+              ]}
+            />
+          </div>
+        ) : null}
         <div className="crm-form__field">
-          <span id={`temp-${lead._id}`}>Temperature</span>
-          <CrmSelect
-            labelledBy={`temp-${lead._id}`}
-            value={form.temperature}
-            disabled={readOnly}
-            onChange={(next) => set({ temperature: next })}
-            options={[
-              ...(!initial.temperature ? [{ value: '', label: 'Not set' }] : []),
-              ...TEMPERATURE_OPTIONS.map((o) => ({ value: o.value, label: o.label })),
-            ]}
-          />
-        </div>
-        <div className="crm-form__field">
-          <span>Next follow-up</span>
+          <FieldLabel info="Next follow-up" />
           <DateField
             mode="datetime"
             tone="crm"
@@ -686,7 +761,7 @@ export function WorkingFieldsCard({ lead, readOnly = false }: { lead: LeadWorkFi
         </div>
         {form.stage === 'lost' ? (
           <div className="crm-form__field">
-            <span id={`lost-${lead._id}`}>Lost reason</span>
+            <FieldLabel id={`lost-${lead._id}`} info="Lost reason" />
             <CrmSelect
               labelledBy={`lost-${lead._id}`}
               value={form.lostReason}

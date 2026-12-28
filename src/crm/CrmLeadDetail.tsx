@@ -236,6 +236,7 @@ const CrmLeadDetail: React.FC = () => {
   const doNotCall = Boolean(api.doNotCall);
   // Leads screen set to Read only in People and access: view the lead, no saving.
   const canSave = crmCanWrite('leads');
+  const canLogCall = canSave && hasPhone && !doNotCall;
   // A wrong email is corrected by a super admin or CRM Admin only. The server checks the same.
   const canFixEmail = canSave && crmRole === 'crm_admin';
 
@@ -329,7 +330,7 @@ const CrmLeadDetail: React.FC = () => {
 
       <div className="crm-lead-grid">
         <div className="crm-lead-col">
-          <WorkingFieldsCard lead={api} readOnly={!canSave} />
+          <WorkingFieldsCard lead={api} readOnly={!canSave} withTemperature={!canLogCall} />
 
           <AssignOwnerCard leadId={api._id} ownerName={ownerLabel} readOnly={!canSave} />
 
@@ -359,7 +360,7 @@ const CrmLeadDetail: React.FC = () => {
 
         <div className="crm-lead-col">
           {/* Day 39: log the call right after it, above the timeline it lands on. */}
-          {canSave && hasPhone && !doNotCall ? <CallOutcomeCard lead={api} /> : null}
+          {canLogCall ? <CallOutcomeCard lead={api} /> : null}
 
           <LeadTimelinePanel leadId={api._id} readOnly={!canSave} />
 

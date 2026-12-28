@@ -413,10 +413,15 @@ export const LOST_REASON_OPTIONS = [
   { value: 'bought_elsewhere', label: 'Bought elsewhere' },
   { value: 'no_response', label: 'No response' },
   { value: 'not_interested', label: 'Not interested' },
+  { value: 'wrong_number', label: 'Wrong number' },
   { value: 'duplicate', label: 'Duplicate' },
   { value: 'future_requirement', label: 'Future requirement' },
   { value: 'other', label: 'Other' },
 ] as const;
+
+export const LOST_REASON_LABEL: Record<string, string> = Object.fromEntries(
+  LOST_REASON_OPTIONS.map((o) => [o.value, o.label]),
+);
 
 export const CRM_SOURCE_LABEL: Record<string, string> = {
   meta: 'Meta Ads',
