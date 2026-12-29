@@ -22,7 +22,7 @@ export const BUDGET_RENT: Record<string, string> = {
 export const CLOSED_WHY: Record<string, string> = { found: 'Found', withdrawn: 'Withdrawn', expired: '45 days over' }
 
 export type RequirementReply = {
-  _id: string; who: 'owner' | 'broker'; name: string; phone: string; area: string; size?: string; price?: string
+  _id: string; who: 'owner' | 'broker'; name: string; phone: string; area: string; bhk?: string; size?: string; price?: string
   note?: string; leadId?: string; feeTermsText?: string; seen: boolean; createdAt: string
 }
 export type RequirementRow = {

@@ -179,6 +179,7 @@ export default function RequirementDrawer({ row, onClose }: { row: RequirementRo
                   </Typography>
                   <Facts>
                     <Fact label="Where" value={r.area} />
+                    <Fact label="Bedrooms" value={r.bhk ? `${r.bhk} BHK` : ''} />
                     <Fact label="Size" value={r.size} />
                     <Fact label="Price" value={r.price} />
                     <Fact label="Note" value={r.note} />
