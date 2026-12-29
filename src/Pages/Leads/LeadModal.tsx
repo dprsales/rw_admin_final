@@ -3,7 +3,7 @@ import {
   Autocomplete,
   Drawer, Box, Typography, Button, Chip, Divider, Stack, Link, IconButton,
   FormControl, InputLabel, Select, MenuItem, TextField, Alert, Grid, CircularProgress,
-  Dialog, DialogTitle, DialogContent, DialogActions, Tooltip,
+  Dialog, DialogTitle, DialogContent, DialogActions, Tooltip, Tab, Tabs,
 } from '@mui/material';
 import CloseIcon from '@mui/icons-material/Close';
 import HandToSalesDialog from './HandToSalesDialog';
@@ -14,6 +14,7 @@ import NotesOutlinedIcon from '@mui/icons-material/NotesOutlined';
 import EditOutlinedIcon from '@mui/icons-material/EditOutlined';
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline';
 import CheckIcon from '@mui/icons-material/Check';
+import PrintOutlinedIcon from '@mui/icons-material/PrintOutlined';
 import Cookies from 'js-cookie';
 import { deskLabel } from '../../utils/deskTag';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -44,6 +45,9 @@ import {
   stageDeskLabel,
 } from './Leads';
 import { leadFormAnswers, leadVisitorMessage } from '../../utils/leadAnswers';
+import BriefDetails from '../ServiceBriefs/BriefDetails';
+import { LeadBriefEditor, hasLeadBrief, leadBriefDocs } from '../ServiceBriefs/leadBrief';
+import { printBrief } from '../ServiceBriefs/printBrief';
 import {
   addLeadNote,
   assignLeadOwner,
@@ -90,6 +94,8 @@ type WhatsappTemplateOption = {
   ready: boolean;
 };
 
+export type LeadModalTab = 'form' | 'followup';
+
 interface LeadModalProps {
   open: boolean;
   handleClose: () => void;
@@ -98,8 +104,8 @@ interface LeadModalProps {
   callBusy?: boolean;
   callError?: string;
   callInfo?: string;
-  /** Branding and Marketing: opens the brief this lead came from. */
-  onOpenBrief?: () => void;
+  /** Brand / Social / HH leads have two tabs; which one opens first. */
+  initialTab?: LeadModalTab;
   /** Branding and Marketing (Sales Mandate, Contact): show Hand to sales. */
   allowHandToSales?: boolean;
 }
@@ -242,10 +248,25 @@ const LeadModal: React.FC<LeadModalProps> = ({
   callBusy = false,
   callError = '',
   callInfo = '',
-  onOpenBrief,
+  initialTab = 'form',
   allowHandToSales = false,
 }) => {
   const [handOpen, setHandOpen] = useState(false);
+  const hasForm = hasLeadBrief(lead);
+  const [tab, setTab] = useState<LeadModalTab>(initialTab);
+  const [briefIndex, setBriefIndex] = useState(0);
+  const [briefEditing, setBriefEditing] = useState(false);
+  const showForm = hasForm && tab === 'form';
+  const briefs = useMemo(() => leadBriefDocs(lead), [lead]);
+  const shownBrief = briefs[briefIndex] || briefs[0];
+
+  useEffect(() => {
+    if (!open) return;
+    setTab(initialTab);
+    setBriefIndex(0);
+    setBriefEditing(false);
+  }, [open, lead._id, initialTab]);
+
   const queryClient = useQueryClient();
   const marketingLead = isMarketingLead(lead);
   const stageChoices = marketingLead ? MARKETING_STAGE_OPTIONS : STAGE_OPTIONS;
@@ -782,7 +803,7 @@ const LeadModal: React.FC<LeadModalProps> = ({
           sx={{
             px: 3,
             pt: 2.5,
-            pb: 2,
+            pb: hasForm ? 0 : 2,
             borderBottom: '1px solid',
             borderColor: 'divider',
             position: 'sticky',
@@ -801,11 +822,6 @@ const LeadModal: React.FC<LeadModalProps> = ({
               </Typography>
             </Box>
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexShrink: 0 }}>
-              {onOpenBrief ? (
-                <Button size="small" variant="outlined" onClick={onOpenBrief}>
-                  Open brief
-                </Button>
-              ) : null}
               {allowHandToSales && canWrite && !marketingLead ? (
                 <Button size="small" variant="contained" onClick={() => setHandOpen(true)}>
                   Hand to sales
@@ -819,7 +835,8 @@ const LeadModal: React.FC<LeadModalProps> = ({
 
           <Stack direction="row" spacing={1} useFlexGap flexWrap="wrap" sx={{ mt: 1.75 }}>
             <Chip size="small" label={trackLabel || lead.type} sx={{ fontWeight: 600, textTransform: 'capitalize' }} />
-            <Chip size="small" variant="outlined" label={leadSourceLabel(lead)} />
+            {hasForm ? <Chip size="small" variant="outlined" label={stageDeskLabel(lead.stage, true)} /> : null}
+            {hasForm ? null : <Chip size="small" variant="outlined" label={leadSourceLabel(lead)} />}
             {lead.handedToSalesAt ? (
               <Chip
                 size="small"
@@ -839,7 +856,7 @@ const LeadModal: React.FC<LeadModalProps> = ({
                 label={SERVICE_LABEL[lead.recommendedService] || lead.recommendedService}
               />
             )}
-            <KrisahStatusChip lead={lead} />
+            {hasForm ? null : <KrisahStatusChip lead={lead} />}
             {showCallStatus && (
               <Chip
                 size="small"
@@ -936,9 +953,56 @@ const LeadModal: React.FC<LeadModalProps> = ({
             )}
           </Box>
         )}
+          {hasForm ? (
+            <Tabs
+              value={tab}
+              onChange={(_event, next: LeadModalTab) => setTab(next)}
+              aria-label="Lead details"
+              sx={{ mt: 1, minHeight: 44, '& .MuiTab-root': { minHeight: 44, px: 0, mr: 3, minWidth: 0, textTransform: 'none', fontWeight: 600 } }}
+            >
+              <Tab value="form" label="Form details" id="lead-tab-form" aria-controls="lead-panel-form" />
+              <Tab value="followup" label="Follow-up" id="lead-tab-followup" aria-controls="lead-panel-followup" />
+            </Tabs>
+          ) : null}
         </Box>
 
-        <Box sx={{ px: 3, py: 2.5, overflowY: 'auto', flex: 1 }}>
+        {hasForm && shownBrief ? (
+          <Box
+            role="tabpanel"
+            id="lead-panel-form"
+            aria-labelledby="lead-tab-form"
+            sx={{ px: 3, py: 2.5, overflowY: 'auto', flex: 1, display: showForm ? 'block' : 'none' }}
+          >
+            {briefs.length > 1 ? (
+              <TextField
+                select
+                fullWidth
+                size="small"
+                label={`Sent ${briefs.length} forms`}
+                value={briefIndex}
+                onChange={(event) => setBriefIndex(Number(event.target.value))}
+                sx={{ mb: 2.5 }}
+              >
+                {briefs.map((brief, index) => (
+                  <MenuItem key={index} value={index}>
+                    {index === 0 ? 'Latest' : 'Earlier'}
+                    {brief.submittedAt ? `, ${new Date(brief.submittedAt).toLocaleString()}` : ''}
+                  </MenuItem>
+                ))}
+              </TextField>
+            ) : (
+              <Typography variant="body2" sx={{ color: 'text.secondary', mb: 2 }}>
+                Submitted {new Date(shownBrief.submittedAt || lead.createdAt || '').toLocaleString()}
+              </Typography>
+            )}
+            <BriefDetails doc={shownBrief.doc} />
+          </Box>
+        ) : null}
+
+        <Box
+          {...(hasForm ? { role: 'tabpanel', id: 'lead-panel-followup', 'aria-labelledby': 'lead-tab-followup' } : {})}
+          sx={{ px: 3, py: 2.5, overflowY: 'auto', flex: 1, display: showForm ? 'none' : 'block' }}
+        >
           <Section title="CRM">
             <Box sx={{ py: 1.5 }}>
               <Grid container spacing={2}>
@@ -1157,7 +1221,7 @@ const LeadModal: React.FC<LeadModalProps> = ({
           </Section>
           )}
 
-          {visitorNote && (
+          {visitorNote && !hasForm && (
             <Section title="Visitor message">
               <Box sx={{ py: 1.25 }}>
                 <Typography variant="body2" sx={{ whiteSpace: 'pre-wrap', color: 'text.primary' }}>
@@ -1668,6 +1732,7 @@ const LeadModal: React.FC<LeadModalProps> = ({
             </FieldRow>
           </Section>
 
+          {hasForm ? null : (
           <Section title={`Form answers${trackLabel ? ` · ${trackLabel}` : ''}`}>
             {formRows.length ? (
               formRows.map((row, index) => (
@@ -1695,6 +1760,7 @@ const LeadModal: React.FC<LeadModalProps> = ({
               </Typography>
             )}
           </Section>
+          )}
 
           {!!lead.contentDownloads?.length && (
             <Section title="Content downloads">
@@ -1725,7 +1791,17 @@ const LeadModal: React.FC<LeadModalProps> = ({
           <Button onClick={handleClose} variant="outlined">
             Close
           </Button>
-          {canWrite ? (
+          {showForm && shownBrief ? (
+            <Button variant="outlined" startIcon={<PrintOutlinedIcon />} onClick={() => printBrief(shownBrief.doc)}>
+              Print
+            </Button>
+          ) : null}
+          {showForm && canWrite && briefIndex === 0 ? (
+            <Button variant="contained" startIcon={<EditOutlinedIcon />} onClick={() => setBriefEditing(true)}>
+              Edit
+            </Button>
+          ) : null}
+          {canWrite && !showForm ? (
             <Button
               onClick={() => saveMutation.mutate()}
               variant="contained"
@@ -1737,6 +1813,8 @@ const LeadModal: React.FC<LeadModalProps> = ({
         </Box>
       </Box>
     </Drawer>
+
+    {briefEditing ? <LeadBriefEditor lead={lead} onClose={() => setBriefEditing(false)} /> : null}
 
     {allowHandToSales ? (
       <HandToSalesDialog lead={lead} open={handOpen} onClose={() => setHandOpen(false)} onDone={handleClose} />

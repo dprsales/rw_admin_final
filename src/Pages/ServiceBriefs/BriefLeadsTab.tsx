@@ -2,9 +2,6 @@ import React from 'react';
 import { CampaignOutlined, ShareOutlined, StyleOutlined } from '@mui/icons-material';
 import type { LeadFilterValues } from '../Leads/LeadFilters';
 import MarketingLeadsPanel from './MarketingLeadsPanel';
-import BrandConsultingEnquiriesPanel from './BrandConsultingEnquiriesPanel';
-import SocialMediaEnquiriesPanel from './SocialMediaEnquiriesPanel';
-import HappeningHyderabadEnquiriesPanel from './HappeningHyderabadEnquiriesPanel';
 import type { Lead } from '../Leads/Leads';
 
 type Kind = 'brand' | 'social' | 'hh';
@@ -15,7 +12,6 @@ const CONFIG: Record<
     track: string;
     label: string;
     icon: typeof StyleOutlined;
-    briefPanel: React.ComponentType<{ briefLead?: Lead; onClose?: () => void }>;
     detail: { header: string; render: (lead: Lead) => React.ReactNode };
   }
 > = {
@@ -23,21 +19,18 @@ const CONFIG: Record<
     track: 'branding',
     label: 'Brand Consulting',
     icon: StyleOutlined,
-    briefPanel: BrandConsultingEnquiriesPanel,
     detail: { header: 'Project / company', render: (lead) => lead.projectName || lead.company || '-' },
   },
   social: {
     track: 'social_media',
     label: 'Social Media',
     icon: ShareOutlined,
-    briefPanel: SocialMediaEnquiriesPanel,
     detail: { header: 'Project / company', render: (lead) => lead.projectName || lead.company || '-' },
   },
   hh: {
     track: 'happening_hyderabad',
     label: 'Happening Hyderabad',
     icon: CampaignOutlined,
-    briefPanel: HappeningHyderabadEnquiriesPanel,
     detail: { header: 'Business', render: (lead) => lead.company || lead.projectName || '-' },
   },
 };
@@ -45,7 +38,7 @@ const CONFIG: Record<
 /**
  * Brand / Social / HH tab on Branding and Marketing: the company leads for that service
  * (owner, stage, follow-up, notes) like Sales Mandate, loaded from the filtered leads API.
- * Open brief shows the brief kept on the lead, with Edit and Print. Never on the sales desk.
+ * The lead panel shows the filled form and the follow-up as two tabs. Never on the sales desk.
  */
 const BriefLeadsTab: React.FC<{ kind: Kind; initialFilters?: Partial<LeadFilterValues> }> = ({
   kind,
@@ -68,7 +61,7 @@ const BriefLeadsTab: React.FC<{ kind: Kind; initialFilters?: Partial<LeadFilterV
       marketingStages
       allowAdd
       initialFilters={initialFilters}
-      briefDialog={cfg.briefPanel}
+      showActions
       errorTitle={`Could not load ${cfg.label} leads`}
       emptyTitle={`No ${cfg.label} leads yet`}
       emptyText="Each website brief becomes one lead here. The same person sending again stays one lead."

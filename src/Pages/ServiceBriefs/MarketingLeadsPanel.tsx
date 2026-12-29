@@ -4,7 +4,12 @@ import {
   Button,
   Chip,
   Divider,
+  IconButton,
   InputAdornment,
+  ListItemIcon,
+  ListItemText,
+  Menu,
+  MenuItem,
   Pagination,
   Paper,
   Table,
@@ -14,12 +19,20 @@ import {
   TableHead,
   TableRow,
   TextField,
+  Tooltip,
   Typography,
   type SvgIconProps,
   ToggleButton,
   ToggleButtonGroup,
 } from '@mui/material';
-import { Search } from '@mui/icons-material';
+import {
+  DescriptionOutlined,
+  EditOutlined,
+  EventNoteOutlined,
+  MoreVert,
+  PrintOutlined,
+  Search,
+} from '@mui/icons-material';
 import { useQuery } from '@tanstack/react-query';
 import Cookies from 'js-cookie';
 import { getAssignableLeadOwners, getLeads, type GetLeadsParams } from '../../api/services';
@@ -28,7 +41,7 @@ import { TableSkeleton } from '../../Components/LoadingState';
 import { tokens } from '../../Theme/tokens';
 import AddLeadDialog from '../Leads/AddLeadDialog';
 import ImportLeadsDialog from '../Leads/ImportLeadsDialog';
-import LeadModal from '../Leads/LeadModal';
+import LeadModal, { type LeadModalTab } from '../Leads/LeadModal';
 import { MARKETING_STAGE_OPTIONS, stageDeskLabel, type Lead } from '../Leads/Leads';
 import {
   ActiveLeadFilterChips,
@@ -43,9 +56,14 @@ import {
 } from '../Leads/LeadFilters';
 import { HeatChip, SourceChip, StageChip } from '../Leads/leadChips';
 import { errorMessage, formatDate } from './shared';
+import { LeadBriefEditor, hasLeadBrief, leadBriefDocs } from './leadBrief';
+import { printBrief } from './printBrief';
 import { useCanWrite } from '../../utils/menuWrite';
 
 const PAGE_SIZE = 25;
+
+/** Stays in view while the table scrolls sideways on small screens. */
+const ACTIONS_CELL = { position: 'sticky', right: 0, zIndex: 1, bgcolor: tokens.panel, whiteSpace: 'nowrap' } as const;
 
 type ListResponse = {
   leads: Lead[];
@@ -79,8 +97,8 @@ export type MarketingLeadsPanelProps = {
   initialFilters?: Partial<LeadFilterValues>;
   /** Brand / Social / HH: short stage list (New, Contacted, Proposal sent...). */
   marketingStages?: boolean;
-  /** Brand / Social / HH: shows the full brief (detail, Have / Need, Print) for one brief id. */
-  briefDialog?: React.ComponentType<{ briefLead?: Lead; onClose?: () => void }>;
+  /** Brand / Social / HH: Actions column with form details, follow-up, edit and print. */
+  showActions?: boolean;
 };
 
 function isManagerSeat(): boolean {
@@ -127,13 +145,15 @@ const MarketingLeadsPanel: React.FC<MarketingLeadsPanelProps> = ({
   emptyTitle,
   emptyText,
   marketingStages = false,
-  briefDialog: BriefDialog,
+  showActions = false,
   allowHandToSales = false,
   initialFilters,
 }) => {
   const manager = isManagerSeat();
   const head = !manager && isMarketingHead();
-  const [briefLead, setBriefLead] = useState<Lead | null>(null);
+  const [editLead, setEditLead] = useState<Lead | null>(null);
+  const [menu, setMenu] = useState<{ anchor: HTMLElement; lead: Lead } | null>(null);
+  const [openTab, setOpenTab] = useState<LeadModalTab>('form');
   const canWrite = useCanWrite();
   const showAdd = allowAdd && canWrite;
   const showImport = allowImport && canWrite;
@@ -222,6 +242,12 @@ const MarketingLeadsPanel: React.FC<MarketingLeadsPanelProps> = ({
   const applyFilters = (next: LeadFilterValues) => {
     setFilters(next);
     setPage(1);
+  };
+
+  const openLead = (lead: Lead, tab: LeadModalTab = 'form') => {
+    setMenu(null);
+    setOpenTab(tab);
+    setSelected(lead);
   };
 
   if (listQuery.isLoading) {
@@ -349,11 +375,16 @@ const MarketingLeadsPanel: React.FC<MarketingLeadsPanelProps> = ({
                       {h}
                     </TableCell>
                   ))}
+                  {showActions ? (
+                    <TableCell align="right" sx={{ ...ACTIONS_CELL, bgcolor: tokens.surfaceAlt, fontWeight: 700 }}>
+                      Actions
+                    </TableCell>
+                  ) : null}
                 </TableRow>
               </TableHead>
               <TableBody>
                 {rows.map((row) => (
-                  <TableRow key={row._id} hover onClick={() => setSelected(row)} sx={{ cursor: 'pointer' }}>
+                  <TableRow key={row._id} hover onClick={() => openLead(row)} sx={{ cursor: 'pointer' }}>
                     <TableCell>
                       <Typography sx={{ fontWeight: 600 }}>{row.name || 'Unnamed'}</Typography>
                       <Typography variant="caption" color="text.secondary">
@@ -392,6 +423,20 @@ const MarketingLeadsPanel: React.FC<MarketingLeadsPanelProps> = ({
                       {row.nextFollowUpAt ? formatDate(row.nextFollowUpAt) : '-'}
                     </TableCell>
                     <TableCell sx={{ whiteSpace: 'nowrap' }}>{formatDate(row.createdAt)}</TableCell>
+                    {showActions ? (
+                      <TableCell align="right" onClick={(event) => event.stopPropagation()} sx={{ ...ACTIONS_CELL, cursor: 'default' }}>
+                        <Tooltip title="More actions">
+                          <IconButton
+                            aria-label={`More actions for ${row.name || 'this lead'}`}
+                            aria-haspopup="menu"
+                            aria-expanded={menu?.lead._id === row._id}
+                            onClick={(event) => setMenu({ anchor: event.currentTarget, lead: row })}
+                          >
+                            <MoreVert fontSize="small" />
+                          </IconButton>
+                        </Tooltip>
+                      </TableCell>
+                    ) : null}
                   </TableRow>
                 ))}
               </TableBody>
@@ -427,15 +472,55 @@ const MarketingLeadsPanel: React.FC<MarketingLeadsPanelProps> = ({
           open={Boolean(selected)}
           handleClose={() => setSelected(null)}
           allowHandToSales={allowHandToSales}
-          onOpenBrief={
-            BriefDialog && selected.brief ? () => setBriefLead(selected) : undefined
-          }
+          initialTab={openTab}
         />
       ) : null}
 
-      {BriefDialog && briefLead ? (
-        <BriefDialog key={briefLead._id} briefLead={briefLead} onClose={() => setBriefLead(null)} />
-      ) : null}
+      <Menu
+        open={Boolean(menu)}
+        anchorEl={menu?.anchor}
+        onClose={() => setMenu(null)}
+        anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
+        transformOrigin={{ vertical: 'top', horizontal: 'right' }}
+        slotProps={{ paper: { sx: { minWidth: 220, border: `1px solid ${tokens.border}` } } }}
+      >
+        {menu && hasLeadBrief(menu.lead) ? (
+          <MenuItem onClick={() => openLead(menu.lead, 'form')}>
+            <ListItemIcon><DescriptionOutlined fontSize="small" /></ListItemIcon>
+            <ListItemText>View form details</ListItemText>
+          </MenuItem>
+        ) : null}
+        {menu ? (
+          <MenuItem onClick={() => openLead(menu.lead, 'followup')}>
+            <ListItemIcon><EventNoteOutlined fontSize="small" /></ListItemIcon>
+            <ListItemText>Follow-up and notes</ListItemText>
+          </MenuItem>
+        ) : null}
+        {menu && canWrite && hasLeadBrief(menu.lead) ? (
+          <MenuItem
+            onClick={() => {
+              setEditLead(menu.lead);
+              setMenu(null);
+            }}
+          >
+            <ListItemIcon><EditOutlined fontSize="small" /></ListItemIcon>
+            <ListItemText>Edit form details</ListItemText>
+          </MenuItem>
+        ) : null}
+        {menu && hasLeadBrief(menu.lead) ? (
+          <MenuItem
+            onClick={() => {
+              printBrief(leadBriefDocs(menu.lead)[0].doc);
+              setMenu(null);
+            }}
+          >
+            <ListItemIcon><PrintOutlined fontSize="small" /></ListItemIcon>
+            <ListItemText>Print form</ListItemText>
+          </MenuItem>
+        ) : null}
+      </Menu>
+
+      {editLead ? <LeadBriefEditor key={editLead._id} lead={editLead} onClose={() => setEditLead(null)} /> : null}
 
       {showAdd ? (
         <AddLeadDialog

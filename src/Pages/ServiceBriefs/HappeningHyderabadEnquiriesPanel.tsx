@@ -39,6 +39,7 @@ import {
   StepSection,
 } from './shared';
 import { printBrief, type PrintDoc } from './printBrief';
+import HappeningHyderabadBriefEdit from './HappeningHyderabadBriefEdit';
 
 export interface HappeningHyderabadEnquiryRow {
   _id: string;
@@ -57,13 +58,13 @@ export interface HappeningHyderabadEnquiryRow {
   createdAt: string;
 }
 
-function asRecord(value: unknown): Record<string, unknown> {
+export function asRecord(value: unknown): Record<string, unknown> {
   return value && typeof value === 'object' && !Array.isArray(value)
     ? (value as Record<string, unknown>)
     : {};
 }
 
-function briefText(value: unknown): string {
+export function briefText(value: unknown): string {
   if (value == null) return '';
   if (typeof value === 'boolean') return value ? 'Yes' : 'No';
   if (Array.isArray(value)) return value.map((item) => String(item || '').trim()).filter(Boolean).join(', ');
@@ -79,7 +80,7 @@ function briefList(value: unknown): string[] {
 }
 
 /** Read nested brief sections, with flat-key fallback for older rows. */
-function briefView(detail: HappeningHyderabadEnquiryRow) {
+export function briefView(detail: HappeningHyderabadEnquiryRow) {
   const brief = asRecord(detail.brief);
   const brand = asRecord(brief.brandDetails);
   const about = asRecord(brief.about);
@@ -133,7 +134,7 @@ function briefView(detail: HappeningHyderabadEnquiryRow) {
   };
 }
 
-const toPrintDoc = (detail: HappeningHyderabadEnquiryRow): PrintDoc => {
+export const hhPrintDoc = (detail: HappeningHyderabadEnquiryRow): PrintDoc => {
   const brief = briefView(detail);
   const utmBits = [
     detail.utmSource && `source=${detail.utmSource}`,
@@ -186,12 +187,13 @@ const toPrintDoc = (detail: HappeningHyderabadEnquiryRow): PrintDoc => {
   };
 };
 
-/** Branding and Marketing lead panel: show the brief kept on one lead, dialog only. */
+/** With briefLead: only the edit window for the form kept on that lead (reading it is the lead drawer's job). */
 export type BriefDialogProps = { briefLead?: Lead; onClose?: () => void };
 
 const HappeningHyderabadEnquiriesPanel: React.FC<BriefDialogProps> = ({ briefLead, onClose: onBriefClosed }) => {
   const dialogOnly = Boolean(briefLead);
   const briefOpenedRef = useRef(false);
+  const briefShownRef = useRef(false);
   const queryClient = useQueryClient();
   const [search, setSearch] = useState('');
   const [detail, setDetail] = useState<HappeningHyderabadEnquiryRow | null>(null);
@@ -246,11 +248,17 @@ const HappeningHyderabadEnquiriesPanel: React.FC<BriefDialogProps> = ({ briefLea
   }, [briefLead]);
 
   useEffect(() => {
-    if (dialogOnly && briefOpenedRef.current && !detail) onBriefClosed?.();
+    // Only after it has been on screen: on the first pass detail is still empty.
+    if (detail) briefShownRef.current = true;
+    else if (dialogOnly && briefShownRef.current) onBriefClosed?.();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [detail]);
 
-  if (dialogOnly && !detail) return null;
+  if (briefLead) {
+    return detail ? (
+      <HappeningHyderabadBriefEdit leadId={briefLead._id} row={detail} onClose={() => setDetail(null)} />
+    ) : null;
+  }
 
   if (!dialogOnly && isLoading) return <TableSkeleton rows={6} />;
   if (!dialogOnly && isError) {
@@ -405,7 +413,7 @@ const HappeningHyderabadEnquiriesPanel: React.FC<BriefDialogProps> = ({ briefLea
                 <Button color="error" startIcon={<DeleteOutline />} onClick={() => setDeleteId(detail._id)} sx={dialogOnly ? { display: 'none' } : undefined}>
                   Delete
                 </Button>
-                <Button variant="outlined" startIcon={<PrintOutlined />} onClick={() => printBrief(toPrintDoc(detail))}>
+                <Button variant="outlined" startIcon={<PrintOutlined />} onClick={() => printBrief(hhPrintDoc(detail))}>
                   Print
                 </Button>
                 <Button onClick={() => setDetail(null)}>Close</Button>

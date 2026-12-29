@@ -89,7 +89,7 @@ export interface SocialMediaEnquiryRow {
   updatedAt?: string;
 }
 
-const toPrintDoc = (row: SocialMediaEnquiryRow): PrintDoc => ({
+export const socialPrintDoc = (row: SocialMediaEnquiryRow): PrintDoc => ({
   kind: 'Social media brief',
   title: row.name || 'Social media brief',
   subtitle: row.projectName || row.company || '',
@@ -202,12 +202,13 @@ const toForm = (row: SocialMediaEnquiryRow): EditForm => ({
   creativeAssets: (row.creativeAssets || []).map((item) => ({ ...item })),
 });
 
-/** Branding and Marketing lead panel: show the brief kept on one lead, dialog only. */
+/** With briefLead: only the edit window for the form kept on that lead (reading it is the lead drawer's job). */
 export type BriefDialogProps = { briefLead?: Lead; onClose?: () => void };
 
 const SocialMediaEnquiriesPanel: React.FC<BriefDialogProps> = ({ briefLead, onClose: onBriefClosed }) => {
   const dialogOnly = Boolean(briefLead);
   const briefOpenedRef = useRef(false);
+  const briefShownRef = useRef(false);
   const [searchText, setSearchText] = useState('');
   const [currentPage, setCurrentPage] = useState(1);
   const [selected, setSelected] = useState<SocialMediaEnquiryRow | null>(null);
@@ -228,11 +229,13 @@ const SocialMediaEnquiriesPanel: React.FC<BriefDialogProps> = ({ briefLead, onCl
     onSuccess: (response) => {
       queryClient.invalidateQueries({ queryKey: ['social-media-enquiries'] });
       queryClient.invalidateQueries({ queryKey: ['leads'] });
-      const updated = (
-        briefLead
-          ? { ...(response.data?.brief || {}), _id: String(response.data?.brief?._id || briefLead._id) }
-          : response.data
-      ) as SocialMediaEnquiryRow;
+      if (briefLead) {
+        queryClient.invalidateQueries({ queryKey: ['lead-activities', briefLead._id] });
+        toast.success('Form details updated');
+        setSelected(null);
+        return;
+      }
+      const updated = response.data as SocialMediaEnquiryRow;
       setSelected(updated);
       setForm(toForm(updated));
       setEditing(false);
@@ -323,6 +326,7 @@ const SocialMediaEnquiriesPanel: React.FC<BriefDialogProps> = ({ briefLead, onCl
         _id: String(briefLead.brief._id || briefLead.briefId || briefLead._id),
       } as unknown as SocialMediaEnquiryRow;
       openRow(row);
+      setEditing(true);
     } else {
       toast.error('No brief is saved on this lead.');
       onBriefClosed?.();
@@ -331,7 +335,9 @@ const SocialMediaEnquiriesPanel: React.FC<BriefDialogProps> = ({ briefLead, onCl
   }, [briefLead]);
 
   useEffect(() => {
-    if (dialogOnly && briefOpenedRef.current && !selected) onBriefClosed?.();
+    // Only after it has been on screen: on the first pass selected is still empty.
+    if (selected) briefShownRef.current = true;
+    else if (dialogOnly && briefShownRef.current) onBriefClosed?.();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selected]);
 
@@ -651,7 +657,7 @@ const SocialMediaEnquiriesPanel: React.FC<BriefDialogProps> = ({ briefLead, onCl
                   <Button
                     variant="outlined"
                     startIcon={<PrintOutlined />}
-                    onClick={() => printBrief(toPrintDoc(selected))}
+                    onClick={() => printBrief(socialPrintDoc(selected))}
                   >
                     Print
                   </Button>
@@ -665,6 +671,10 @@ const SocialMediaEnquiriesPanel: React.FC<BriefDialogProps> = ({ briefLead, onCl
                     <Button
                       variant="outlined"
                       onClick={() => {
+                        if (dialogOnly) {
+                          setSelected(null);
+                          return;
+                        }
                         setForm(toForm(selected));
                         setEditing(false);
                       }}
