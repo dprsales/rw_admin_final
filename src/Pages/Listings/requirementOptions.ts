@@ -28,7 +28,7 @@ export type RequirementReply = {
 export type RequirementRow = {
   _id: string; ref: string; status: 'waiting' | 'live' | 'closed' | 'declined'; closeReason?: string
   want: string; wantOther?: string; propertyType: string; typeOther?: string; areas: string[]; sizeText?: string; bhk?: string; budget?: string
-  timeline?: string; purpose?: string; large: boolean; words?: string
+  timeline?: string; purpose?: string; large: boolean; words?: string; alsoDeal?: boolean
   name: string; phone: string; email?: string; who: string; channel?: string; leadId?: string; addedBy?: string
   showPublic: boolean; showPublicBy?: string
   publicText: { title: string; areas: string[]; size?: string; budget?: string; when?: string; details?: string }

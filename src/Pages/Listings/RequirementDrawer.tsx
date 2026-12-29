@@ -128,6 +128,7 @@ export default function RequirementDrawer({ row, onClose }: { row: RequirementRo
             <Fact label="Budget" value={budget} />
             <Fact label="When" value={row.timeline ? WHEN[row.timeline] : ''} />
             <Fact label="Purpose" value={row.purpose} />
+            <Fact label="Also" value={row.alsoDeal ? 'Has a property to sell' : ''} />
             <Fact label="In their words" value={row.words} />
             <Fact label="Shared on" value={row.channel} />
           </Facts>
