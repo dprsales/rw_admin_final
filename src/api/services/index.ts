@@ -1405,6 +1405,23 @@ export const bulkDeleteAdminListingUsers = async (ids: string[]) => {
   return response.data;
 };
 
+/* Property requirements: what people want (Listings, Requirements tab). */
+export const getAdminRequirements = async () => (await http.get('/requirements/admin/all')).data;
+
+export const createAdminRequirement = async (data: Record<string, unknown>) =>
+  (await http.post('/requirements/admin', data)).data;
+
+export const updateAdminRequirementText = async (id: string, data: Record<string, unknown>) =>
+  (await http.patch(`/requirements/admin/${id}`, data)).data;
+
+export const setAdminRequirementStatus = async (
+  id: string,
+  data: { status: string; closeReason?: string; agreedOnCall?: boolean },
+) => (await http.patch(`/requirements/admin/${id}/status`, data)).data;
+
+export const markAdminRequirementSeen = async (id: string) =>
+  (await http.patch(`/requirements/admin/${id}/seen`)).data;
+
 export interface CoachingPayment {
   _id: string;
   razorpayOrderId: string;

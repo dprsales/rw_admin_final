@@ -37,7 +37,7 @@ export const STATUS_SHORT: Record<ListingStatus, string> = {
   rented: 'Rented',
 }
 
-const STATUS_TONE: Record<ListingStatus, { fg: string; bg: string; border: string }> = {
+export const STATUS_TONE: Record<ListingStatus, { fg: string; bg: string; border: string }> = {
   pending: { fg: tokens.warningText, bg: tokens.warningSoft, border: tokens.warning },
   changes_requested: { fg: tokens.infoText, bg: tokens.infoSoft, border: tokens.info },
   rejected: { fg: tokens.dangerText, bg: tokens.dangerSoft, border: tokens.danger },
@@ -49,8 +49,15 @@ const STATUS_TONE: Record<ListingStatus, { fg: string; bg: string; border: strin
 
 export const statusLabel = (status?: string) => STATUS_LABEL[status as ListingStatus] || status || '-'
 
+export type ChipTone = { fg: string; bg: string; border: string }
+export const NEUTRAL_TONE: ChipTone = { fg: tokens.textMuted, bg: tokens.overlay, border: tokens.border }
+
 export function StatusChip({ status, size = 'small' }: { status?: string; size?: 'small' | 'medium' }) {
-  const tone = STATUS_TONE[status as ListingStatus] || { fg: tokens.textMuted, bg: tokens.overlay, border: tokens.border }
+  return <ToneChip tone={STATUS_TONE[status as ListingStatus] || NEUTRAL_TONE} label={statusLabel(status)} size={size} />
+}
+
+/** The status pill itself, shared with the Requirements tab. */
+export function ToneChip({ tone, label, size = 'small' }: { tone: ChipTone; label: string; size?: 'small' | 'medium' }) {
   return (
     <Box
       component="span"
@@ -71,7 +78,7 @@ export function StatusChip({ status, size = 'small' }: { status?: string; size?:
       }}
     >
       <Box component="span" sx={{ width: 6, height: 6, borderRadius: '50%', bgcolor: tone.fg, flexShrink: 0 }} />
-      {statusLabel(status)}
+      {label}
     </Box>
   )
 }

@@ -42,7 +42,7 @@ import {
   VisibilityOutlined,
 } from '@mui/icons-material'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { toast } from 'react-toastify'
 import {
   bulkApproveAdminListings,
@@ -63,6 +63,7 @@ import EmptyState from '../../Components/EmptyState'
 import ConfirmDialog from '../../Components/ConfirmDialog'
 import { TableSkeleton } from '../../Components/LoadingState'
 import { tokens } from '../../Theme/tokens'
+import RequirementsPanel, { useRequirements } from './RequirementsPanel'
 import { ListingStatus, STATUS_ORDER, STATUS_SHORT, StatusAction, StatusChip, StatusNoteDialog, statusActions, statusLabel } from './listingStatus'
 
 
@@ -120,8 +121,14 @@ const formatDate = (value?: string) => {
   return new Date(value).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })
 }
 
+const TABS = ['properties', 'accounts', 'requirements']
+
 export default function Listings() {
-  const [tab, setTab] = useState(0)
+  // The tab is in the address, so a link can open Requirements directly.
+  const [params, setParams] = useSearchParams()
+  const tab = Math.max(0, TABS.indexOf(params.get('tab') || ''))
+  const { data: requirements } = useRequirements()
+  const toDo = (requirements || []).filter((r) => r.status === 'waiting' || r.newReplies > 0).length
   const { data: listingRows } = useQuery<AdminListing[]>({
     queryKey: ['admin-listings'],
     queryFn: () => getAdminListings(),
@@ -139,11 +146,12 @@ export default function Listings() {
           />
         }
       />
-      <Tabs value={tab} onChange={(_e, v) => setTab(v)} sx={{ mb: 2 }}>
+      <Tabs value={tab} onChange={(_e, v) => setParams(v ? { tab: TABS[v] } : {}, { replace: true })} sx={{ mb: 2 }}>
         <Tab label="Properties" />
         <Tab label="Listing accounts" />
+        <Tab label={toDo ? `Requirements (${toDo} to do)` : 'Requirements'} />
       </Tabs>
-      {tab === 0 ? <PropertiesPanel /> : <ListingUsersPanel />}
+      {tab === 0 ? <PropertiesPanel /> : tab === 1 ? <ListingUsersPanel /> : <RequirementsPanel />}
     </Box>
   )
 }
