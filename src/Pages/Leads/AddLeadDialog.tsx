@@ -31,6 +31,7 @@ import {
   STAGE_LABEL,
   MARKETING_STAGE_OPTIONS,
   FORM_TRACK_LABEL,
+  LOST_REASON_OPTIONS,
   TEMPERATURE_OPTIONS,
   stageDeskLabel,
 } from './Leads';
@@ -106,6 +107,15 @@ const AddLeadDialog: React.FC<AddLeadDialogProps> = ({ open, onClose, onCreated,
   const [campaign, setCampaign] = useState('');
   const [stage, setStage] = useState('new_lead');
   const [temperature, setTemperature] = useState('cold');
+  const [lostReason, setLostReason] = useState('');
+  // Dead and Lost go together, the same as on the lead page.
+  const lost = stage === 'lost';
+  const pickStage = (next: string) => {
+    setStage(next);
+    if (next === 'lost') setTemperature('dead');
+    else if (temperature === 'dead') setTemperature('cold');
+    if (next !== 'lost') setLostReason('');
+  };
   const [ownerId, setOwnerId] = useState('');
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
@@ -160,6 +170,7 @@ const AddLeadDialog: React.FC<AddLeadDialogProps> = ({ open, onClose, onCreated,
     setCampaign('');
     setStage('new_lead');
     setTemperature('cold');
+    setLostReason('');
     setOwnerId('');
     setMessage('');
     setError('');
@@ -179,6 +190,7 @@ const AddLeadDialog: React.FC<AddLeadDialogProps> = ({ open, onClose, onCreated,
         ...(!formTrack && partnerId ? { channelPartnerId: partnerId } : {}),
         stage,
         temperature,
+        ...(lost ? { lostReason } : {}),
         ...(canAssign && ownerId ? { ownerId } : {}),
       }),
     onSuccess: (data: { leadId?: string; duplicateCount?: number }) => {
@@ -242,7 +254,7 @@ const AddLeadDialog: React.FC<AddLeadDialogProps> = ({ open, onClose, onCreated,
   const emailOk =
     !email.trim() || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
   const canSubmit =
-    name.trim().length >= 2 && emailOk && phoneOk && !wrongProject && !createMutation.isPending;
+    name.trim().length >= 2 && emailOk && phoneOk && !wrongProject && (!lost || Boolean(lostReason)) && !createMutation.isPending;
 
   return (
     <Dialog open={open} onClose={onClose} fullWidth maxWidth="sm">
@@ -409,7 +421,7 @@ const AddLeadDialog: React.FC<AddLeadDialogProps> = ({ open, onClose, onCreated,
                 size="small"
                 options={[...stageChoices] as { value: string; label: string }[]}
                 value={stageChoices.find((o) => o.value === stage) || stageChoices[0]}
-                onChange={(_e, next) => setStage(next?.value || 'new_lead')}
+                onChange={(_e, next) => pickStage(next?.value || 'new_lead')}
                 getOptionLabel={(option) => stageDeskLabel(option.value, Boolean(formTrack))}
                 isOptionEqualToValue={(a, b) => a.value === b.value}
                 disableClearable
@@ -427,7 +439,8 @@ const AddLeadDialog: React.FC<AddLeadDialogProps> = ({ open, onClose, onCreated,
                   TEMPERATURE_OPTIONS.find((o) => o.value === temperature) ||
                   TEMPERATURE_OPTIONS[2]
                 }
-                onChange={(_e, next) => setTemperature(next?.value || 'cold')}
+                onChange={(_e, next) => (next?.value === 'dead' ? pickStage('lost') : setTemperature(next?.value || 'cold'))}
+                disabled={lost}
                 getOptionLabel={(option) => option.label}
                 isOptionEqualToValue={(a, b) => a.value === b.value}
                 disableClearable
@@ -437,6 +450,22 @@ const AddLeadDialog: React.FC<AddLeadDialogProps> = ({ open, onClose, onCreated,
                 )}
               />
             </Grid>
+            {lost && (
+              <Grid item xs={12} sm={6}>
+                <Autocomplete
+                  size="small"
+                  options={[...LOST_REASON_OPTIONS] as { value: string; label: string }[]}
+                  value={LOST_REASON_OPTIONS.find((o) => o.value === lostReason) || null}
+                  onChange={(_e, next) => setLostReason(next?.value || '')}
+                  getOptionLabel={(option) => option.label}
+                  isOptionEqualToValue={(a, b) => a.value === b.value}
+                  blurOnSelect
+                  renderInput={(params) => (
+                    <TextField {...params} label="Lost reason" placeholder="Choose a reason" required />
+                  )}
+                />
+              </Grid>
+            )}
             {canAssign && (
               <Grid item xs={12}>
                 <Autocomplete

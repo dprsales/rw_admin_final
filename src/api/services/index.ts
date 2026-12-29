@@ -188,6 +188,8 @@ export type StaffLeadPayload = {
   crmSource?: string;
   stage?: string;
   temperature?: string;
+  /** Needed when the lead is added as Lost. */
+  lostReason?: string;
   ownerId?: string;
   /** Partner transfer: channel partner (person) who passed the lead. */
   channelPartnerId?: string;
