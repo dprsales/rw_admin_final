@@ -12,6 +12,10 @@ export type CrmLeadRow = {
   name: string;
   phone: string;
   project: string;
+  /** Project name safe to show a buyer: empty when the lead only carries an ad or campaign name. */
+  linkedProject: string;
+  /** The person asked us not to call or message. */
+  doNotCall: boolean;
   /** Who works the lead; null when nobody does yet. */
   owner: string | null;
   /** Null when API has no temperature yet. */
@@ -36,7 +40,9 @@ type ApiLead = {
   id?: string;
   name?: string;
   phoneNumber?: string;
+  projectId?: string | null;
   projectName?: string;
+  doNotCall?: boolean;
   temperature?: string;
   stage?: string;
   crmSource?: string;
@@ -149,6 +155,8 @@ export function mapApiLeadToCrmRow(lead: ApiLead): CrmLeadRow | null {
     name: String(lead.name || 'Unknown').trim() || 'Unknown',
     phone: String(lead.phoneNumber || '').trim(),
     project: String(lead.projectName || '').trim() || NO_PROJECT,
+    linkedProject: lead.projectId ? String(lead.projectName || '').trim() : '',
+    doNotCall: Boolean(lead.doNotCall),
     owner: lead.ownerName ? String(lead.ownerName) : null,
     temperature: temp,
     temperatureLabel: temp ? TEMPERATURE_LABEL[temp] || temp : 'Not set',

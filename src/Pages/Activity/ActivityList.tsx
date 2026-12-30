@@ -8,7 +8,9 @@ import {
   EditNoteRounded,
   NorthEastRounded,
   SyncAltRounded,
+  WhatsApp,
 } from '@mui/icons-material';
+import { whatsappLabel } from '../../crm/whatsappMessages';
 import { Link } from 'react-router-dom';
 import type { ActivityRow } from '../../api/services';
 import { fieldText, OUTCOME, valueText } from '../../crm/changeText';
@@ -22,12 +24,14 @@ const ICON = {
   note_edited: EditNoteRounded,
   note_deleted: DeleteOutlineRounded,
   call: CallRounded,
+  whatsapp: WhatsApp,
   file: AttachFileRounded,
 };
 const TONE: Partial<Record<ActivityRow['kind'], string>> = {
   added: '#7ba6f5',
   changed: tokens.goldHover,
   call: '#4ccb7f',
+  whatsapp: '#25d366',
   deleted: '#ff8a80',
   note_deleted: '#ff8a80',
 };
@@ -114,6 +118,8 @@ const Sentence: React.FC<{ row: ActivityRow }> = ({ row }) => {
       return <>{who} deleted a note on {it}</>;
     case 'call':
       return <>{who} called {it}</>;
+    case 'whatsapp':
+      return <>{who} sent a WhatsApp to {it}</>;
     case 'file':
       return <>{who} added a file to {what} {it}</>;
     default:
@@ -182,7 +188,7 @@ const ActivityList: React.FC<{ rows: ActivityRow[]; compact?: boolean }> = ({ ro
       );
       const [outcome, ...rest] = row.text.split(': ');
       const quote =
-        row.kind === 'call'
+        row.kind === 'call' || row.kind === 'whatsapp'
           ? rest.join(': ')
           : row.recordType === 'application' && row.kind === 'added'
             ? ''
@@ -232,6 +238,7 @@ const ActivityList: React.FC<{ rows: ActivityRow[]; compact?: boolean }> = ({ ro
                   {clock(row.at)}
                 </Box>
                 {row.kind === 'call' && outcome ? <b>{OUTCOME[outcome] || outcome}</b> : null}
+                {row.kind === 'whatsapp' && whatsappLabel(outcome) ? <b>{whatsappLabel(outcome)}</b> : null}
               </Stack>
               {row.kind !== 'deleted' && changes.length ? (
                 <Box component="dl" sx={{ m: 0, mt: 0.5, display: 'grid', gridTemplateColumns: 'max-content minmax(0, 1fr)', columnGap: 1.5, rowGap: 0.35, fontSize: 12.5 }}>

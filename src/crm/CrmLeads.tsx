@@ -4,7 +4,6 @@ import Cookies from 'js-cookie';
 import SearchRoundedIcon from '@mui/icons-material/SearchRounded';
 import OpenInNewRoundedIcon from '@mui/icons-material/OpenInNewRounded';
 import CallRoundedIcon from '@mui/icons-material/CallRounded';
-import WhatsAppIcon from '@mui/icons-material/WhatsApp';
 import { getLeads, getLinePeople, type GetLeadsParams, type LinePerson } from '../api/services';
 import {
   isCrmRole,
@@ -13,6 +12,7 @@ import {
   isLeadershipUserType,
 } from './crmRoles';
 import CrmEmpty from './CrmEmpty';
+import CrmWhatsAppButton from './CrmWhatsApp';
 import CrmSelect from './CrmSelect';
 import AddLeadDialog from '../Pages/Leads/AddLeadDialog';
 import { crmCanWrite } from './crmAccess';
@@ -90,12 +90,6 @@ function telLink(phone: string) {
   const digits = phone.replace(/\D/g, '').slice(-10);
   if (digits.length < 10) return `tel:${phone}`;
   return `tel:+91${digits}`;
-}
-
-function waLink(phone: string) {
-  const digits = phone.replace(/\D/g, '');
-  const withCountry = digits.length === 10 ? `91${digits}` : digits;
-  return `https://wa.me/${withCountry}`;
 }
 
 function TempPill({ temperature, label }: { temperature: CrmTemp | null; label: string }) {
@@ -572,22 +566,15 @@ const CrmLeads: React.FC = () => {
                   Age <AgeCell row={row} />
                 </p>
                 <div className="crm-leads-card__actions">
-                  {row.phone ? (
+                  {row.doNotCall ? <span className="crm-chip crm-chip--due">Do not call</span> : null}
+                  {row.phone && !row.doNotCall ? (
                     <a className="crm-btn crm-btn--ghost crm-btn--call" href={telLink(row.phone)}>
                       <CallRoundedIcon fontSize="small" aria-hidden="true" />
                       Call
                     </a>
                   ) : null}
-                  {row.phone ? (
-                    <a
-                      className="crm-btn crm-btn--ghost crm-btn--wa"
-                      href={waLink(row.phone)}
-                      target="_blank"
-                      rel="noreferrer"
-                    >
-                      <WhatsAppIcon fontSize="small" aria-hidden="true" />
-                      WhatsApp
-                    </a>
+                  {row.phone && !row.doNotCall ? (
+                    <CrmWhatsAppButton lead={row} className="crm-btn crm-btn--ghost crm-btn--wa" />
                   ) : null}
                   <Link to={`/crm/leads/${row.id}`} className="crm-btn crm-btn--soft crm-btn--open">
                     <OpenInNewRoundedIcon fontSize="small" aria-hidden="true" />

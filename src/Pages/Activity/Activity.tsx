@@ -15,6 +15,7 @@ const KINDS = [
   { value: 'changed', label: 'Changes' },
   { value: 'note', label: 'Notes' },
   { value: 'call', label: 'Calls' },
+  { value: 'whatsapp', label: 'WhatsApp messages' },
   { value: 'file', label: 'Files added' },
   { value: 'deleted', label: 'Anything deleted' },
 ];

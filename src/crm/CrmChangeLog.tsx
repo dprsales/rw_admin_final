@@ -7,6 +7,7 @@ import { currentCrmSeat, isSuperAdmin } from './crmAccess';
 import { fieldText, OUTCOME, valueText } from './changeText';
 import CrmEmpty from './CrmEmpty';
 import CrmSelect from './CrmSelect';
+import { whatsappLabel } from './whatsappMessages';
 
 const KIND: Record<string, string> = {
   lead_added: 'added lead',
@@ -16,6 +17,7 @@ const KIND: Record<string, string> = {
   note_edited: 'edited a note on',
   note_deleted: 'deleted a note on',
   call_logged: 'logged a call with',
+  whatsapp_sent: 'sent a WhatsApp to',
   file_added: 'added a file to',
 };
 
@@ -58,7 +60,9 @@ const ChangeRows: React.FC<{ rows: LeadChangeRow[]; onLead?: boolean }> = ({ row
               const text =
                 row.kind === 'call_logged'
                   ? [OUTCOME[outcome] || outcome, rest.join(': ')].filter(Boolean).join('. ')
-                  : row.text;
+                  : row.kind === 'whatsapp_sent'
+                    ? [whatsappLabel(outcome), rest.join(': ')].filter(Boolean).join('. ')
+                    : row.text;
               return (
                 <li key={row._id} className="crm-log-row">
                   <time dateTime={row.at}>
@@ -296,6 +300,7 @@ const CrmChangeLog: React.FC = () => {
             { value: 'lead_added', label: 'Leads added' },
             { value: 'deleted', label: 'Anything deleted' },
             { value: 'call_logged', label: 'Calls' },
+            { value: 'whatsapp_sent', label: 'WhatsApp messages' },
             { value: 'note_added', label: 'Notes written' },
             { value: 'note_edited', label: 'Notes edited' },
             { value: 'file_added', label: 'Files added' },

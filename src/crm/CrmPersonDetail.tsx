@@ -29,6 +29,7 @@ const roleText = (p: PersonWork['person']) =>
 function daySummary(d: PersonWork['days'][number]) {
   return [
     d.calls && plural(d.calls, 'call'),
+    d.whatsapps && plural(d.whatsapps, 'WhatsApp message'),
     d.notes && plural(d.notes, 'note'),
     d.stages && plural(d.stages, 'stage move'),
     d.transfers && plural(d.transfers, 'transfer'),

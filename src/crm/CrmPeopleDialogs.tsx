@@ -1,10 +1,10 @@
 import React, { useId, useState } from 'react';
 import Autocomplete from '@mui/material/Autocomplete';
 import Chip from '@mui/material/Chip';
-import Dialog from '@mui/material/Dialog';
 import TextField from '@mui/material/TextField';
 import { ThemeProvider } from '@mui/material/styles';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { apiMessage, DeskDialog } from './CrmDeskDialog';
 import CrmSelect from './CrmSelect';
 import JobRoleField from '../Components/Inputs/JobRoleField';
 import { accessSummary } from './CrmAccessGuide';
@@ -101,12 +101,6 @@ export const bossOptions = (managers: CrmDeskPerson[]) => {
 
 export const SEAT_OPTIONS = CRM_ROLES.map((r) => ({ value: r, label: CRM_ROLE_LABELS[r] }));
 
-export function apiMessage(error: unknown, fallback: string): string {
-  const raw = (error as { response?: { data?: { message?: unknown } } })?.response?.data?.message;
-  if (Array.isArray(raw)) return raw.map(String).join('. ');
-  return typeof raw === 'string' && raw ? raw : fallback;
-}
-
 /** 12 characters, without the ones people misread (0 O 1 l I). */
 function makePassword(): string {
   const set = 'abcdefghjkmnpqrstuvwxyzABCDEFGHJKMNPQRSTUVWXYZ23456789';
@@ -114,31 +108,6 @@ function makePassword(): string {
 }
 
 /** Dialog in the desk's own look. It mounts inside the desk so the desk colours apply. */
-const DeskDialog: React.FC<{
-  title: string;
-  sub?: string;
-  onClose: () => void;
-  busy?: boolean;
-  children: React.ReactNode;
-}> = ({ title, sub, onClose, busy, children }) => (
-  <ThemeProvider theme={deskMui}>
-    <Dialog
-      open
-      fullWidth
-      maxWidth={false}
-      onClose={() => (busy ? undefined : onClose())}
-      container={() => document.querySelector('.crm-root')}
-      aria-labelledby="crm-dialog-title"
-      PaperProps={{ className: 'crm-dialog' }}
-    >
-      <header className="crm-dialog__head">
-        <h2 id="crm-dialog-title">{title}</h2>
-        {sub ? <p>{sub}</p> : null}
-      </header>
-      {children}
-    </Dialog>
-  </ThemeProvider>
-);
 
 const PasswordField: React.FC<{ value: string; onChange: (v: string) => void }> = ({ value, onChange }) => (
   <div className="crm-form__field crm-form__field--wide">

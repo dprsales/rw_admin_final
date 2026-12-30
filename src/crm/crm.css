@@ -5299,6 +5299,8 @@ fieldset.crm-form:disabled {
   border-color: rgba(197, 164, 109, 0.55);
 }
 
+.crm-timeline__item--whatsapp::before { background: #25d366; }
+
 .crm-timeline__item--call::before {
   background: var(--crm-gold);
 }
@@ -6429,6 +6431,7 @@ a.crm-ld-num:hover {
 .is-stage > .crm-act__icon { --tone: var(--crm-gold-hover); }
 .is-new > .crm-act__icon { --tone: #7ba6f5; }
 .is-call > .crm-act__icon { --tone: #4ccb7f; }
+.is-whatsapp > .crm-act__icon { --tone: #25d366; }
 .is-owner > .crm-act__icon { --tone: #b99af0; }
 .crm-act__body { min-width: 0; }
 .crm-root .crm-act__line {
@@ -6652,6 +6655,7 @@ a.crm-ld-num { min-width: 24px; box-sizing: border-box; }
 .crm-pd i.is-p1 { background: #5b8def; }
 .crm-pd i.is-p2 { background: #c98d2e; }
 .crm-pd i.is-p3 { background: #b07ce8; }
+.crm-pd i.is-wa { background: #dd6f93; }
 .crm-pd i.is-rest { background: #6b7280; }
 .crm-pd__key { display: flex; flex-wrap: wrap; gap: 4px 18px; margin: 0; padding: 0 18px 14px; list-style: none; font-size: 12.5px; color: var(--crm-muted); }
 .crm-pd__key li { display: inline-flex; align-items: center; gap: 6px; }
@@ -6793,3 +6797,40 @@ a.crm-ld-name { text-decoration: none; }
 /* Lead page: a field name with its info icon, the same height as a plain label. */
 .crm-field-label { display: inline-flex; align-items: center; gap: 1px; line-height: 1.35; }
 .crm-field-label .crm-ld-info { flex: none; margin-top: -6px; margin-bottom: -6px; }
+
+/* Day 47: the WhatsApp window */
+.crm-wa__text { margin-top: 16px; }
+.crm-dialog .crm-call-outcomes { gap: 6px; }
+.crm-dialog .crm-call-outcome { padding: 0 10px; }
+.crm-root .crm-wa__text textarea {
+  width: 100%;
+  min-height: 104px;
+  padding: 10px 12px;
+  resize: vertical;
+  border: 1px solid var(--crm-line);
+  border-radius: var(--crm-radius);
+  background: var(--crm-input);
+  color: var(--crm-ink);
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 500;
+  line-height: 1.5;
+}
+.crm-root .crm-wa__text textarea:focus { outline: none; border-color: rgba(197, 164, 109, 0.55); }
+@media (max-width: 560px) {
+  .crm-dialog .crm-call-outcome { min-height: 40px; padding: 0 14px; }
+  .crm-root .crm-wa__text textarea { font-size: 16px; }
+}
+.crm-wa__hint { margin-top: 12px; }
+.crm-wa__sent {
+  margin: 0;
+  padding: 12px 14px;
+  border: 1px solid var(--crm-line);
+  border-radius: var(--crm-radius);
+  background: var(--crm-input);
+  font-size: 13.5px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.crm-wa__again { margin-right: auto; }

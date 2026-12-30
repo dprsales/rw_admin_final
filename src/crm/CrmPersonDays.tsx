@@ -3,11 +3,12 @@ import type { PersonWork, WorkSlot as Slot } from '../api/services';
 import CrmDayBars from './CrmDayBars';
 import { dayWord, fmt, hourText, plural } from './crmWork';
 
-const WORK_PARTS: { key: 'calls' | 'notes' | 'stages' | 'other'; label: string; one: string; many?: string }[] = [
-  { key: 'calls', label: 'Calls', one: 'call' },
-  { key: 'notes', label: 'Notes', one: 'note' },
-  { key: 'stages', label: 'Stage moves', one: 'stage move' },
-  { key: 'other', label: 'Other updates', one: 'other update' },
+const WORK_PARTS: { key: 'calls' | 'whatsapps' | 'notes' | 'stages' | 'other'; label: string; one: string; tone: string }[] = [
+  { key: 'calls', label: 'Calls', one: 'call', tone: 'is-p0' },
+  { key: 'whatsapps', label: 'WhatsApp', one: 'WhatsApp message', tone: 'is-wa' },
+  { key: 'notes', label: 'Notes', one: 'note', tone: 'is-p1' },
+  { key: 'stages', label: 'Stage moves', one: 'stage move', tone: 'is-p2' },
+  { key: 'other', label: 'Other updates', one: 'other update', tone: 'is-p3' },
 ];
 const TOP = 4;
 
@@ -23,7 +24,7 @@ const CrmPersonDays: React.FC<{
   const [by, setBy] = useState<'work' | 'project'>('work');
   const [over, setOver] = useState<string | null>(null);
   const { projects } = work;
-  const totalOf = (s: Slot) => s.calls + s.notes + s.stages + s.other;
+  const totalOf = (s: Slot) => WORK_PARTS.reduce((sum, w) => sum + (s[w.key] || 0), 0);
   const own = work.chart.filter((s) => s.picked);
   const total = own.reduce((sum, s) => sum + totalOf(s), 0);
   // Today by the hour. A day with nothing yet shows the days before instead of an empty box.
@@ -43,7 +44,7 @@ const CrmPersonDays: React.FC<{
 
   const top = projects.slice(0, TOP).map((p) => p.name);
   const partsOf = (s: Slot) => {
-    if (by === 'work') return WORK_PARTS.map((w, i) => ({ label: w.label, n: s[w.key], text: plural(s[w.key], w.one), tone: `is-p${i}` }));
+    if (by === 'work') return WORK_PARTS.map((w) => ({ label: w.label, n: s[w.key] || 0, text: plural(s[w.key] || 0, w.one), tone: w.tone }));
     const rest = Object.entries(s.projects).reduce((sum, [name, n]) => (top.includes(name) ? sum : sum + n), 0);
     return [
       ...top.map((name, i) => ({ label: name, n: s.projects[name] || 0, text: `${name} ${fmt(s.projects[name] || 0)}`, tone: `is-p${i}` })),

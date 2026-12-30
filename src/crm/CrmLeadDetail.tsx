@@ -3,7 +3,6 @@ import { Link, useParams } from 'react-router-dom';
 import Cookies from 'js-cookie';
 import { useQuery } from '@tanstack/react-query';
 import CallRoundedIcon from '@mui/icons-material/CallRounded';
-import WhatsAppIcon from '@mui/icons-material/WhatsApp';
 import ArrowBackRoundedIcon from '@mui/icons-material/ArrowBackRounded';
 import { getLeadDetails } from '../api/services';
 import {
@@ -15,6 +14,7 @@ import {
 } from './crmRoles';
 import { LeadChangeHistory } from './CrmChangeLog';
 import CrmEmpty from './CrmEmpty';
+import CrmWhatsAppButton from './CrmWhatsApp';
 import LeadEmail, { realEmail } from '../Components/Inputs/LeadEmail';
 import { formatCreatedAt, formatCrmFollowUp, mapApiLeadToCrmRow, type CrmTemp } from './crmLeadRows';
 import { leadFormAnswers, leadVisitorMessage } from '../utils/leadAnswers';
@@ -35,6 +35,7 @@ type ApiLeadDetail = LeadWorkFields & {
   name?: string;
   email?: string;
   phoneNumber?: string;
+  projectId?: string | null;
   projectName?: string;
   temperature?: string;
   stage?: string;
@@ -75,12 +76,6 @@ function currentCrmRole(): CrmRole {
   const stored = Cookies.get('crm_role');
   if (isCrmRole(stored)) return stored;
   return stubCrmRoleFromUserType(Cookies.get('user_type'));
-}
-
-function waLink(phone: string) {
-  const digits = phone.replace(/\D/g, '');
-  const withCountry = digits.length === 10 ? `91${digits}` : digits;
-  return `https://wa.me/${withCountry}`;
 }
 
 function telLink(phone: string) {
@@ -305,15 +300,7 @@ const CrmLeadDetail: React.FC = () => {
                 <CallRoundedIcon fontSize="small" aria-hidden="true" />
                 Call
               </a>
-              <a
-                className="crm-btn crm-btn--soft crm-btn--wa"
-                href={waLink(row.phone)}
-                target="_blank"
-                rel="noreferrer"
-              >
-                <WhatsAppIcon fontSize="small" aria-hidden="true" />
-                WhatsApp
-              </a>
+              <CrmWhatsAppButton lead={row} className="crm-btn crm-btn--soft crm-btn--wa" />
             </>
           ) : (
             <span className="crm-chip">No phone on this lead</span>

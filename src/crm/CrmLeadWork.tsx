@@ -3,6 +3,7 @@ import Cookies from 'js-cookie';
 import ProjectPicker, { useMyProjects, type PickedProject } from '../Components/Inputs/ProjectPicker';
 import DateField from '../Components/Inputs/DateField';
 import { deskLabel } from '../utils/deskTag';
+import { whatsappLabel } from './whatsappMessages';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import Autocomplete, { createFilterOptions } from '@mui/material/Autocomplete';
 import TextField from '@mui/material/TextField';
@@ -85,6 +86,8 @@ type Activity = {
   toStage?: string;
   /** Day 39: type=call */
   callOutcome?: string;
+  /** Day 47: type=whatsapp */
+  waMessage?: string;
   /** Day 45: visit agreed on the call, and the date it replaced. */
   siteVisitAt?: string;
   previousSiteVisitAt?: string;
@@ -835,7 +838,7 @@ type TimelineRow = {
   href?: string;
   /** M4: "Marketing desk · Sales Mandate" when the entry knows its desk. */
   where?: string;
-  kind: 'note' | 'stage' | 'file' | 'call' | 'change' | 'arrived';
+  kind: 'note' | 'stage' | 'file' | 'call' | 'whatsapp' | 'change' | 'arrived';
 };
 
 function fileTitle(file: LeadFileRow): string {
@@ -928,6 +931,15 @@ export function LeadTimelinePanel({ leadId, readOnly = false }: { leadId: string
               .join('\n') || undefined,
           where: deskLabel(a.desk, a.deskTab),
           kind: 'call',
+        });
+      } else if (a.type === 'whatsapp') {
+        out.push({
+          id: a._id,
+          at: a.createdAt || '',
+          title: [`WhatsApp sent by ${who}`, whatsappLabel(a.waMessage)].filter(Boolean).join(': '),
+          detail: a.note,
+          where: deskLabel(a.desk, a.deskTab),
+          kind: 'whatsapp',
         });
       } else if (a.type === 'stage_change') {
         const from = STAGE_LABEL[a.fromStage || ''] || a.fromStage || 'Not set';

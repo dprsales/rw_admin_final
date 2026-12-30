@@ -348,7 +348,7 @@ export type LeadershipDashboard = {
   ages: { key: string; fromDay: string | null; toDay: string; n: number }[];
   activity: {
     at: string;
-    kind: 'new' | 'call' | 'note' | 'stage' | 'owner' | 'unowned' | 'detail' | 'file' | 'note_edited' | 'note_deleted';
+    kind: 'new' | 'call' | 'whatsapp' | 'note' | 'stage' | 'owner' | 'unowned' | 'detail' | 'file' | 'note_edited' | 'note_deleted';
     leadId: string;
     leadName: string;
     who: string;
@@ -427,6 +427,7 @@ export type WorkSlot = {
   key: string;
   picked: boolean;
   calls: number;
+  whatsapps?: number;
   notes: number;
   stages: number;
   other: number;
@@ -452,6 +453,7 @@ export type PersonWork = {
     firstAt: string;
     lastAt: string;
     calls: number;
+    whatsapps?: number;
     notes: number;
     stages: number;
     transfers: number;
@@ -519,7 +521,7 @@ export type ActivityRow = {
   _id: string;
   at: string;
   area: 'leads' | 'careers' | 'marketing';
-  kind: 'added' | 'changed' | 'deleted' | 'note' | 'note_edited' | 'note_deleted' | 'call' | 'file';
+  kind: 'added' | 'changed' | 'deleted' | 'note' | 'note_edited' | 'note_deleted' | 'call' | 'whatsapp' | 'file';
   recordType: 'lead' | 'application' | 'resume' | 'hiring_post' | 'job' | 'checklist';
   recordId: string;
   title: string;
@@ -674,6 +676,10 @@ export const logLeadCall = async (leadId: string, body: LogCallBody) => {
   const response = await http.post(`/leads/${leadId}/call-outcome`, body);
   return response.data as { ok: boolean; stage: string; stageMoved: boolean; deskCallCount: number };
 };
+
+/** Day 47: a WhatsApp sent from the salesperson's own phone, saved once they say it went. */
+export const logLeadWhatsapp = async (leadId: string, body: { message: string; text?: string }) =>
+  (await http.post(`/leads/${leadId}/whatsapp-sent`, body)).data as { ok: boolean };
 
 export const addLeadNote = async (leadId: string, note: string) => {
   const response = await http.post(`/leads/${leadId}/notes`, { note });

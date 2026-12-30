@@ -9,12 +9,12 @@ import JobRoleField from '../Components/Inputs/JobRoleField';
 import { deskMui } from './crmMuiTheme';
 import { CRM_ROLE_LABELS, isCrmLeadership, type CrmRole } from './crmRoles';
 import { isSuperAdmin } from './crmAccess';
+import { apiMessage } from './CrmDeskDialog';
 import {
   AccessFields,
   AddPersonDialog,
   allScreens,
   bossOptions,
-  apiMessage,
   EmailDialog, PasswordDialog,
   projectHint,
   ProjectsField,

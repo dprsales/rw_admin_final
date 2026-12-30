@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import ArrowForwardRoundedIcon from '@mui/icons-material/ArrowForwardRounded';
 import CallRoundedIcon from '@mui/icons-material/CallRounded';
+import WhatsAppIcon from '@mui/icons-material/WhatsApp';
 import AttachFileRoundedIcon from '@mui/icons-material/AttachFileRounded';
 import EditNoteRoundedIcon from '@mui/icons-material/EditNoteRounded';
 import DeleteOutlineRoundedIcon from '@mui/icons-material/DeleteOutlineRounded';
@@ -16,6 +17,7 @@ import { leadSourceLabel } from './crmLeadRows';
 import { CALL_OUTCOMES } from './callStage';
 import { fieldText } from './changeText';
 import { changeLine } from './leadTimeline';
+import { whatsappLabel } from './whatsappMessages';
 
 type Item = LeadershipDashboard['activity'][number];
 /** One line on screen. A note or detail saved with a stage move or call sits inside that line. */
@@ -24,6 +26,7 @@ type Entry = Item & { also: Item[] };
 const ICON = {
   new: CallReceivedRoundedIcon,
   call: CallRoundedIcon,
+  whatsapp: WhatsAppIcon,
   note: EditNoteRoundedIcon,
   stage: SyncAltRoundedIcon,
   owner: PersonAddAlt1RoundedIcon,
@@ -41,7 +44,7 @@ const VIEWS = [
 const FIRST = 7;
 const NEAR = 10 * 60_000;
 /** What a note can sit under. */
-const ACTION = ['call', 'stage', 'owner', 'unowned'];
+const ACTION = ['call', 'whatsapp', 'stage', 'owner', 'unowned'];
 
 function joinEntries(items: Item[]): Entry[] {
   const out: Entry[] = [];
@@ -141,6 +144,8 @@ const Lines: React.FC<{ entries: Entry[]; names?: Map<string, string>; days: boo
         return x.who ? <>{who} added {lead}</> : <>{lead} came in</>;
       case 'call':
         return <>{who} called {lead}</>;
+      case 'whatsapp':
+        return <>{who} sent a WhatsApp to {lead}</>;
       case 'stage':
         return <>{who} moved {lead}</>;
       case 'owner':
@@ -166,6 +171,7 @@ const Lines: React.FC<{ entries: Entry[]; names?: Map<string, string>; days: boo
   const tag = (x: Entry) => {
     if (x.kind === 'new') return names?.get(x.value) || 'Source not set';
     if (x.kind === 'call') return CALL_OUTCOMES.find((o) => o.value === x.value)?.label || '';
+    if (x.kind === 'whatsapp') return whatsappLabel(x.value);
     if (x.kind === 'stage') return (STAGE_LABEL as Record<string, string>)[x.value] || x.value;
     return x.kind === 'owner' ? x.value : '';
   };
@@ -173,7 +179,7 @@ const Lines: React.FC<{ entries: Entry[]; names?: Map<string, string>; days: boo
   return (
     <>
           {entries.map((x, i) => {
-            const Icon = ICON[x.kind];
+            const Icon = ICON[x.kind] || TuneRoundedIcon;
             const label = tag(x);
             const day = dayName(x.at);
             const notes = [x, ...x.also].map((n) => n.note).filter(Boolean);
