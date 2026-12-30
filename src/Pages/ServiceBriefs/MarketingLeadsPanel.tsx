@@ -56,7 +56,7 @@ import {
 } from '../Leads/LeadFilters';
 import { HeatChip, SourceChip, StageChip } from '../Leads/leadChips';
 import { errorMessage, formatDate } from './shared';
-import { LeadBriefEditor, hasLeadBrief, leadBriefDocs } from './leadBrief';
+import { LeadBriefEditor, hasFormDetails, hasLeadBrief, leadBriefDocs } from './leadBrief';
 import { printBrief } from './printBrief';
 import { useCanWrite } from '../../utils/menuWrite';
 
@@ -473,6 +473,7 @@ const MarketingLeadsPanel: React.FC<MarketingLeadsPanelProps> = ({
           handleClose={() => setSelected(null)}
           allowHandToSales={allowHandToSales}
           initialTab={openTab}
+          showFormTab={showActions}
         />
       ) : null}
 
@@ -484,7 +485,7 @@ const MarketingLeadsPanel: React.FC<MarketingLeadsPanelProps> = ({
         transformOrigin={{ vertical: 'top', horizontal: 'right' }}
         slotProps={{ paper: { sx: { minWidth: 220, border: `1px solid ${tokens.border}` } } }}
       >
-        {menu && hasLeadBrief(menu.lead) ? (
+        {menu && hasFormDetails(menu.lead) ? (
           <MenuItem onClick={() => openLead(menu.lead, 'form')}>
             <ListItemIcon><DescriptionOutlined fontSize="small" /></ListItemIcon>
             <ListItemText>View form details</ListItemText>
@@ -507,7 +508,7 @@ const MarketingLeadsPanel: React.FC<MarketingLeadsPanelProps> = ({
             <ListItemText>Edit form details</ListItemText>
           </MenuItem>
         ) : null}
-        {menu && hasLeadBrief(menu.lead) ? (
+        {menu && hasFormDetails(menu.lead) ? (
           <MenuItem
             onClick={() => {
               printBrief(leadBriefDocs(menu.lead)[0].doc);

@@ -6,6 +6,7 @@ const TAB_LABEL: Record<string, string> = {
   brand: 'Brand Consulting',
   social: 'Social Media',
   hh: 'Happening Hyderabad',
+  coaching: 'Coaching',
   mandate: 'Sales Mandate',
   contact: 'Contact',
   checklist: 'Brand checklist',

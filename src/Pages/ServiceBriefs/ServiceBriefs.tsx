@@ -6,13 +6,14 @@ import BrandConsultingChecklistsPanel from './BrandConsultingChecklistsPanel';
 import BriefLeadsTab from './BriefLeadsTab';
 import MandateLeadsPanel from './MandateLeadsPanel';
 import ContactLeadsPanel from './ContactLeadsPanel';
+import CoachingLeadsPanel from './CoachingLeadsPanel';
 import MarketingHomeCards, { type HomeCardTarget } from './MarketingHomeCards';
 import type { LeadFilterValues } from '../Leads/LeadFilters';
 import { STAGE_OPTIONS } from '../Leads/Leads';
 import type { MarketingHome } from '../../api/services';
 
-type BriefTab = 'brand' | 'social' | 'hh' | 'mandate' | 'contact' | 'checklist';
-const BRIEF_TABS: BriefTab[] = ['brand', 'social', 'hh', 'mandate', 'contact', 'checklist'];
+type BriefTab = 'brand' | 'social' | 'hh' | 'coaching' | 'mandate' | 'contact' | 'checklist';
+const BRIEF_TABS: BriefTab[] = ['brand', 'social', 'hh', 'coaching', 'mandate', 'contact', 'checklist'];
 
 const ServiceBriefs: React.FC = () => {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -56,7 +57,7 @@ const ServiceBriefs: React.FC = () => {
     <Box sx={{ p: { xs: 1, sm: 2 } }}>
       <PageHeader
         title="Branding & Marketing"
-        description="Brand, Social, and Happening Hyderabad are leads from website briefs, kept off the sales desk. Sales Mandate is every realty lead plus Add Lead. Contact is the website inbox. Checklist stays internal."
+        description="Brand, Social, and Happening Hyderabad are leads from website briefs, kept off the sales desk. Coaching is every Sales Coaching enquiry. Sales Mandate is every realty lead plus Add Lead. Contact is the website inbox. Checklist stays internal."
         crumbs={[{ label: 'Branding & Marketing' }]}
       />
 
@@ -75,6 +76,7 @@ const ServiceBriefs: React.FC = () => {
         <Tab value="brand" label="Brand Consulting" />
         <Tab value="social" label="Social Media" />
         <Tab value="hh" label="Happening Hyderabad" />
+        <Tab value="coaching" label="Coaching" />
         <Tab value="mandate" label="Sales Mandate" />
         <Tab value="contact" label="Contact" />
         <Tab value="checklist" label="Brand checklist" />
@@ -83,6 +85,7 @@ const ServiceBriefs: React.FC = () => {
       {tab === 'brand' && <BriefLeadsTab key={`brand-${presetKey}`} kind="brand" initialFilters={preset} />}
       {tab === 'social' && <BriefLeadsTab key={`social-${presetKey}`} kind="social" initialFilters={preset} />}
       {tab === 'hh' && <BriefLeadsTab key={`hh-${presetKey}`} kind="hh" initialFilters={preset} />}
+      {tab === 'coaching' && <CoachingLeadsPanel key={`coaching-${presetKey}`} initialFilters={preset} />}
       {tab === 'mandate' && <MandateLeadsPanel key={`mandate-${presetKey}`} initialFilters={preset} />}
       {tab === 'contact' && <ContactLeadsPanel key={`contact-${presetKey}`} initialFilters={preset} />}
       {tab === 'checklist' && <BrandConsultingChecklistsPanel />}

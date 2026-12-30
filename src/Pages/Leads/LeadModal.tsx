@@ -46,7 +46,7 @@ import {
 } from './Leads';
 import { leadFormAnswers, leadVisitorMessage } from '../../utils/leadAnswers';
 import BriefDetails from '../ServiceBriefs/BriefDetails';
-import { LeadBriefEditor, hasLeadBrief, leadBriefDocs } from '../ServiceBriefs/leadBrief';
+import { LeadBriefEditor, hasFormDetails, hasLeadBrief, leadBriefDocs } from '../ServiceBriefs/leadBrief';
 import { printBrief } from '../ServiceBriefs/printBrief';
 import {
   addLeadNote,
@@ -106,6 +106,8 @@ interface LeadModalProps {
   callInfo?: string;
   /** Brand / Social / HH leads have two tabs; which one opens first. */
   initialTab?: LeadModalTab;
+  /** Branding and Marketing Coaching tab: show the Form details tab for coaching leads too. */
+  showFormTab?: boolean;
   /** Branding and Marketing (Sales Mandate, Contact): show Hand to sales. */
   allowHandToSales?: boolean;
 }
@@ -249,10 +251,12 @@ const LeadModal: React.FC<LeadModalProps> = ({
   callError = '',
   callInfo = '',
   initialTab = 'form',
+  showFormTab = false,
   allowHandToSales = false,
 }) => {
   const [handOpen, setHandOpen] = useState(false);
-  const hasForm = hasLeadBrief(lead);
+  const hasBrief = hasLeadBrief(lead);
+  const hasForm = hasBrief || (showFormTab && hasFormDetails(lead));
   const [tab, setTab] = useState<LeadModalTab>(initialTab);
   const [briefIndex, setBriefIndex] = useState(0);
   const [briefEditing, setBriefEditing] = useState(false);
@@ -835,8 +839,8 @@ const LeadModal: React.FC<LeadModalProps> = ({
 
           <Stack direction="row" spacing={1} useFlexGap flexWrap="wrap" sx={{ mt: 1.75 }}>
             <Chip size="small" label={trackLabel || lead.type} sx={{ fontWeight: 600, textTransform: 'capitalize' }} />
-            {hasForm ? <Chip size="small" variant="outlined" label={stageDeskLabel(lead.stage, true)} /> : null}
-            {hasForm ? null : <Chip size="small" variant="outlined" label={leadSourceLabel(lead)} />}
+            {hasForm ? <Chip size="small" variant="outlined" label={stageDeskLabel(lead.stage, marketingLead)} /> : null}
+            {hasBrief ? null : <Chip size="small" variant="outlined" label={leadSourceLabel(lead)} />}
             {lead.handedToSalesAt ? (
               <Chip
                 size="small"
@@ -856,7 +860,7 @@ const LeadModal: React.FC<LeadModalProps> = ({
                 label={SERVICE_LABEL[lead.recommendedService] || lead.recommendedService}
               />
             )}
-            {hasForm ? null : <KrisahStatusChip lead={lead} />}
+            {hasBrief ? null : <KrisahStatusChip lead={lead} />}
             {showCallStatus && (
               <Chip
                 size="small"
@@ -1796,7 +1800,7 @@ const LeadModal: React.FC<LeadModalProps> = ({
               Print
             </Button>
           ) : null}
-          {showForm && canWrite && briefIndex === 0 ? (
+          {showForm && hasBrief && canWrite && briefIndex === 0 ? (
             <Button variant="contained" startIcon={<EditOutlinedIcon />} onClick={() => setBriefEditing(true)}>
               Edit
             </Button>
