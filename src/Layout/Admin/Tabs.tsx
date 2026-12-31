@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   Box,
   IconButton,
@@ -26,6 +26,10 @@ import PaymentsRoundedIcon from '@mui/icons-material/PaymentsRounded';
 import AccountBalanceWalletRoundedIcon from '@mui/icons-material/AccountBalanceWalletRounded';
 import ArticleRoundedIcon from '@mui/icons-material/ArticleRounded';
 import PhotoLibraryRoundedIcon from '@mui/icons-material/PhotoLibraryRounded';
+import QueryStatsRoundedIcon from '@mui/icons-material/QueryStatsRounded';
+import VisibilityRoundedIcon from '@mui/icons-material/VisibilityRounded';
+import VisibilityOffRoundedIcon from '@mui/icons-material/VisibilityOffRounded';
+import ExpandMoreRoundedIcon from '@mui/icons-material/ExpandMoreRounded';
 import HubRoundedIcon from '@mui/icons-material/HubRounded';
 import HistoryRoundedIcon from '@mui/icons-material/HistoryRounded';
 import { useNavigate } from 'react-router-dom';
@@ -33,32 +37,48 @@ import Cookies from 'js-cookie';
 import { sidebarSkyline } from '../../assets';
 import { canOpenRoute, menuAccessFromCookie } from '../../utils/roles';
 import { tokens } from '../../Theme/tokens';
+import { useHiddenMenus } from './hiddenMenus';
 
 interface TabPanelProps {
+  group: MenuGroup;
   icon: React.ComponentType<SvgIconProps>;
   label: string;
   route: string;
 }
 
-/** One icon per screen — no more repeated Dashboard/Leads/Users placeholders. */
+type MenuGroup = 'Overview' | 'Sales' | 'Marketing' | 'Partners' | 'People' | 'Money' | 'Setup';
+
+/** One soft icon colour per group, so the eye finds the area before reading. Gold is only for the open screen. */
+const GROUP_TONE: Record<MenuGroup, string> = {
+  Overview: '#C9CED6',
+  Sales: '#85B7EB',
+  Marketing: '#ED93B1',
+  Partners: '#F0997B',
+  People: '#AFA9EC',
+  Money: '#5DCAA5',
+  Setup: '#C9CED6',
+};
+
+/** One icon per screen, listed group by group in the order the sidebar shows them. */
 export const adminTabs: TabPanelProps[] = [
-  { icon: SpaceDashboardRoundedIcon, label: 'Dashboard', route: '/dashboard' },
-  { icon: HistoryRoundedIcon, label: 'Activity', route: '/activity' },
-  { icon: AccountBalanceWalletRoundedIcon, label: 'Spend', route: '/money' },
-  { icon: FolderOpenRoundedIcon, label: 'Projects', route: '/projects' },
-  { icon: PersonSearchRoundedIcon, label: 'Leads', route: '/leads' },
-  { icon: DescriptionRoundedIcon, label: 'Careers', route: '/applications' },
-  { icon: HandshakeRoundedIcon, label: 'Channel Partners', route: '/channel-partners' },
-  { icon: DesignServicesRoundedIcon, label: 'Branding & Marketing', route: '/service-briefs' },
-  { icon: StorefrontRoundedIcon, label: 'Vendor List', route: '/vendors' },
-  { icon: FactCheckRoundedIcon, label: 'Listed Vendors', route: '/vendor-partners' },
-  { icon: ApartmentRoundedIcon, label: 'Listings', route: '/listings' },
-  { icon: GroupRoundedIcon, label: 'Users', route: '/users' },
-  { icon: BadgeRoundedIcon, label: 'Employees', route: '/employees' },
-  { icon: PaymentsRoundedIcon, label: 'Payments', route: '/payments' },
-  { icon: HubRoundedIcon, label: 'Integrations', route: '/integrations' },
-  { icon: ArticleRoundedIcon, label: 'Blogs', route: '/blogs' },
-  { icon: PhotoLibraryRoundedIcon, label: 'Gallery', route: '/gallery' },
+  { group: 'Overview', icon: SpaceDashboardRoundedIcon, label: 'Dashboard', route: '/dashboard' },
+  { group: 'Overview', icon: HistoryRoundedIcon, label: 'Activity', route: '/activity' },
+  { group: 'Sales', icon: PersonSearchRoundedIcon, label: 'Leads', route: '/leads' },
+  { group: 'Sales', icon: FolderOpenRoundedIcon, label: 'Projects', route: '/projects' },
+  { group: 'Sales', icon: ApartmentRoundedIcon, label: 'Listings', route: '/listings' },
+  { group: 'Marketing', icon: DesignServicesRoundedIcon, label: 'Branding & Marketing', route: '/service-briefs' },
+  { group: 'Marketing', icon: ArticleRoundedIcon, label: 'Blogs', route: '/blogs' },
+  { group: 'Marketing', icon: PhotoLibraryRoundedIcon, label: 'Gallery', route: '/gallery' },
+  { group: 'Partners', icon: HandshakeRoundedIcon, label: 'Channel Partners', route: '/channel-partners' },
+  { group: 'Partners', icon: StorefrontRoundedIcon, label: 'Vendor List', route: '/vendors' },
+  { group: 'Partners', icon: FactCheckRoundedIcon, label: 'Listed Vendors', route: '/vendor-partners' },
+  { group: 'People', icon: DescriptionRoundedIcon, label: 'Careers', route: '/applications' },
+  { group: 'People', icon: BadgeRoundedIcon, label: 'Employees', route: '/employees' },
+  { group: 'Money', icon: AccountBalanceWalletRoundedIcon, label: 'Spend', route: '/money' },
+  { group: 'Money', icon: PaymentsRoundedIcon, label: 'Payments', route: '/payments' },
+  { group: 'Money', icon: QueryStatsRoundedIcon, label: 'Projection', route: '/projections' },
+  { group: 'Setup', icon: GroupRoundedIcon, label: 'Users', route: '/users' },
+  { group: 'Setup', icon: HubRoundedIcon, label: 'Integrations', route: '/integrations' },
 ];
 
 interface TabsProps {
@@ -81,7 +101,7 @@ const EXPANDED = 220;
 const COLLAPSED = 72;
 /** Single source of truth for the fixed topbar offset (also used by Layout.tsx / Layout.css). */
 export const TOPBAR_H = 64;
-const MOBILE_DRAWER_WIDTH = 'min(220px, 85vw)';
+const MOBILE_DRAWER_WIDTH = 'min(268px, 85vw)';
 
 const Tabs: React.FC<TabsProps> = ({
   selectedTab,
@@ -97,12 +117,118 @@ const Tabs: React.FC<TabsProps> = ({
   const role = Cookies.get('user_type');
   const menus = menuAccessFromCookie(Cookies.get('menu_access'));
   const tabs = adminTabs.filter((tab) => canOpenRoute(role, tab.route, menus));
+  const { hidden, ready, toggle } = useHiddenMenus();
+  // Never remembered: closed again after a reload or a new sign-in, so it cannot be seen by accident.
+  const [hiddenOpen, setHiddenOpen] = useState(false);
+  const shownTabs = tabs.filter((tab) => !hidden.includes(tab.route));
+  const hiddenTabs = tabs.filter((tab) => hidden.includes(tab.route));
   const width = collapsed && !isMobile ? COLLAPSED : EXPANDED;
 
   const go = (route: string) => {
     navigate(route);
     onTabChange(route);
     if (isMobile) onMobileClose();
+  };
+
+  const renderTab = (tab: TabPanelProps) => {
+    const active =
+      selectedTab === tab.route ||
+      (tab.route !== '/dashboard' && selectedTab.startsWith(tab.route));
+    const Icon = tab.icon;
+    const isHidden = hidden.includes(tab.route);
+
+    const item = (
+      <Box
+        component="button"
+        type="button"
+        onClick={() => go(tab.route)}
+        sx={{
+          width: '100%',
+          display: 'flex',
+          alignItems: 'center',
+          gap: 1.25,
+          justifyContent: collapsed && !isMobile ? 'center' : 'flex-start',
+          border: 0,
+          cursor: 'pointer',
+          textAlign: 'left',
+          borderRadius: '10px',
+          mb: 0.25,
+          minHeight: isMobile ? 44 : 38,
+          pl: collapsed && !isMobile ? 1 : 1.35,
+          pr: isMobile ? 4.5 : 1,
+          py: 0.75,
+          backgroundColor: active ? tokens.goldSoft : 'transparent',
+          boxShadow: active
+            ? `inset 3px 0 0 ${GOLD}, 0 0 18px ${tokens.goldSoft}`
+            : 'none',
+          transition: 'background-color 0.15s ease, color 0.15s ease, box-shadow 0.2s ease',
+          '&:hover': {
+            backgroundColor: active ? tokens.goldSoft : tokens.overlay,
+          },
+        }}
+      >
+        <Icon
+          aria-hidden="true"
+          sx={{
+            fontSize: 19,
+            flexShrink: 0,
+            color: active ? GOLD : GROUP_TONE[tab.group],
+          }}
+        />
+        {(!collapsed || isMobile) && (
+          <Typography
+            sx={{
+              fontSize: 13.5,
+              fontWeight: active ? 650 : 500,
+              color: active ? tokens.textWhite : '#D9DDE4',
+              whiteSpace: 'nowrap',
+              overflow: 'hidden',
+              textOverflow: 'ellipsis',
+            }}
+          >
+            {tab.label}
+          </Typography>
+        )}
+      </Box>
+    );
+
+    return (
+      <Box
+        key={tab.route}
+        sx={{
+          width: '100%',
+          position: 'relative',
+          // Revealed by pointing at the row or tabbing to it; always there on touch screens.
+          '& .menu-hide': { opacity: 0 },
+          '&:hover .menu-hide, & .menu-hide:focus-visible': { opacity: 1 },
+          // The name gives way to the button only while the button shows.
+          '&:hover > button:first-of-type, &:focus-within > button:first-of-type': { pr: collapsed && !isMobile ? 1 : 4.5 },
+          '@media (hover: none)': { '& .menu-hide': { opacity: 0.7 } },
+        }}
+      >
+        {collapsed && !isMobile ? (
+          <Tooltip title={tab.label} placement="right">
+            {item}
+          </Tooltip>
+        ) : (
+          <>
+            {item}
+            <Tooltip title={isHidden ? 'Show in menu' : 'Hide from menu'} placement="right">
+              <IconButton
+                className="menu-hide"
+                size="small"
+                disabled={!ready}
+                onClick={() => toggle(tab.route)}
+                aria-label={isHidden ? `Show ${tab.label} in menu` : `Hide ${tab.label} from menu`}
+                sx={{ position: 'absolute', right: 6, top: isMobile ? 8 : 5, width: 28, height: 28, color: MUTED, '&:hover': { color: GOLD } }}
+              >
+                {isHidden ? <VisibilityRoundedIcon sx={{ fontSize: 16 }} /> : <VisibilityOffRoundedIcon sx={{ fontSize: 16 }} />}
+              </IconButton>
+            </Tooltip>
+          </>
+        )}
+      </Box>
+    );
   };
 
   const navBody = (
@@ -171,81 +297,66 @@ const Tabs: React.FC<TabsProps> = ({
           px: collapsed && !isMobile ? 0.75 : 1.25,
         }}
       >
-        {tabs.map((tab) => {
-          const active =
-            selectedTab === tab.route ||
-            (tab.route !== '/dashboard' && selectedTab.startsWith(tab.route));
-          const Icon = tab.icon;
-
-          const item = (
-            <Box
-              component="button"
-              type="button"
-              onClick={() => go(tab.route)}
-              sx={{
-                width: '100%',
-                display: 'flex',
-                alignItems: 'center',
-                gap: 1.25,
-                justifyContent: collapsed && !isMobile ? 'center' : 'flex-start',
-                border: 0,
-                cursor: 'pointer',
-                textAlign: 'left',
-                borderRadius: '10px',
-                mb: 0.5,
-                minHeight: 44,
-                px: collapsed && !isMobile ? 1 : 1.35,
-                py: 1,
-                backgroundColor: active ? CHIP : 'transparent',
-                boxShadow: active
-                  ? `inset 3px 0 0 ${GOLD}, 0 0 18px ${tokens.goldSoft}`
-                  : 'none',
-                transition: 'background-color 0.15s ease, color 0.15s ease, box-shadow 0.2s ease',
-                '&:hover': {
-                  backgroundColor: active ? CHIP : tokens.overlay,
-                  '& > svg': { color: GOLD, opacity: 1 },
-                },
-              }}
-            >
-              <Icon
-                aria-hidden="true"
-                sx={{
-                  fontSize: 18,
-                  flexShrink: 0,
-                  color: active ? GOLD : MUTED,
-                  opacity: active ? 1 : 0.75,
-                  transition: 'color 0.15s ease, opacity 0.15s ease',
-                }}
-              />
-              {(!collapsed || isMobile) && (
-                <Typography
-                  sx={{
-                    fontSize: 13.5,
-                    fontWeight: active ? 650 : 500,
-                    color: active ? INK : MUTED,
-                    whiteSpace: 'nowrap',
-                    overflow: 'hidden',
-                    textOverflow: 'ellipsis',
-                  }}
-                >
-                  {tab.label}
-                </Typography>
-              )}
-            </Box>
-          );
-
+        {shownTabs.map((tab, index) => {
+          const first = index > 0 && shownTabs[index - 1].group !== tab.group;
           return (
-            <Box key={tab.route} sx={{ width: '100%' }}>
-              {collapsed && !isMobile ? (
-                <Tooltip title={tab.label} placement="right">
-                  {item}
-                </Tooltip>
-              ) : (
-                item
-              )}
-            </Box>
+            <React.Fragment key={tab.route}>
+              {first ? (
+                collapsed && !isMobile ? (
+                  <Box sx={{ height: '1px', bgcolor: LINE, mx: 1, my: 1 }} />
+                ) : (
+                  <Typography sx={{ fontSize: 11.5, fontWeight: 600, color: MUTED, pl: 1.35, pt: 1.5, pb: 0.5 }}>
+                    {tab.group}
+                  </Typography>
+                )
+              ) : null}
+              {renderTab(tab)}
+            </React.Fragment>
           );
         })}
+        {hiddenTabs.length ? (
+          <Box sx={{ mt: 1, pt: 1, borderTop: `1px solid ${LINE}` }}>
+            <Tooltip title={collapsed && !isMobile ? `Hidden (${hiddenTabs.length})` : ''} placement="right">
+              <Box
+                component="button"
+                type="button"
+                onClick={() => setHiddenOpen((open) => !open)}
+                aria-expanded={hiddenOpen}
+                aria-label={`Hidden menus, ${hiddenTabs.length}`}
+                sx={{
+                  width: '100%',
+                  minHeight: 40,
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: collapsed && !isMobile ? 'center' : 'flex-start',
+                  gap: 1.25,
+                  px: collapsed && !isMobile ? 1 : 1.35,
+                  mb: 0.5,
+                  border: 0,
+                  borderRadius: '10px',
+                  cursor: 'pointer',
+                  color: MUTED,
+                  backgroundColor: 'transparent',
+                  '&:hover': { backgroundColor: tokens.overlay, color: INK },
+                }}
+              >
+                <VisibilityOffRoundedIcon aria-hidden="true" sx={{ fontSize: 18, opacity: 0.75 }} />
+                {!collapsed || isMobile ? (
+                  <>
+                    <Typography sx={{ fontSize: 13.5, fontWeight: 500, flex: 1, textAlign: 'left' }}>
+                      Hidden ({hiddenTabs.length})
+                    </Typography>
+                    <ExpandMoreRoundedIcon
+                      aria-hidden="true"
+                      sx={{ fontSize: 18, transform: hiddenOpen ? 'rotate(180deg)' : 'none', transition: 'transform 0.15s ease' }}
+                    />
+                  </>
+                ) : null}
+              </Box>
+            </Tooltip>
+            {hiddenOpen ? hiddenTabs.map(renderTab) : null}
+          </Box>
+        ) : null}
       </Box>
 
       {/* Gold skyline — anchored to the sidebar's own bottom, below the scroll area. */}

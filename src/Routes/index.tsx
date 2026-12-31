@@ -21,6 +21,7 @@ import Employees from "../Pages/Employees/Employees";
 import Payments from "../Pages/Payments/Payments";
 import Activity from "../Pages/Activity/Activity";
 import MoneyPage from "../Pages/Money/MoneyPage";
+import ProjectionsPage from "../Pages/Projections/ProjectionsPage";
 import EmployeeOnboardingDemo from "../Pages/EmployeeOnboardingDemo/EmployeeOnboardingDemo";
 import Join from "../Pages/Join/Join";
 import Blogs from "../Pages/Blogs/Blogs";
@@ -174,6 +175,10 @@ const router = createBrowserRouter([
       {
         path: "/money",
         element: <ProtectedRoute allow="/money" component={<MoneyPage />} />,
+      },
+      {
+        path: "/projections",
+        element: <ProtectedRoute allow="/projections" component={<ProjectionsPage />} />,
       },
 
       {

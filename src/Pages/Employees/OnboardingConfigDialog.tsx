@@ -368,7 +368,7 @@ const PaperRow = ({ children }: { children: React.ReactNode }) => (
   <Stack
     direction={{ xs: 'column', md: 'row' }}
     spacing={1}
-    alignItems={{ xs: 'stretch', md: 'center' }}
+    alignItems={{ xs: 'stretch', md: 'flex-end' }}
     sx={{
       p: 1.5,
       borderRadius: 2,

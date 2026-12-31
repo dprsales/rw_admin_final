@@ -15,6 +15,9 @@ import Cookies from 'js-cookie';
 import { toast } from 'react-toastify';
 
 import LeadModal from './LeadModal'; // Adjust path
+import LeadNotesCell from './LeadNotesCell';
+import LeadNotesSheet from './LeadNotesSheet';
+import type { LeadNotesInfo } from './LeadNotesList';
 import AddLeadDialog from './AddLeadDialog';
 import ImportLeadsDialog from './ImportLeadsDialog';
 import {
@@ -22,6 +25,7 @@ import {
   deleteLead,
   getAssignableLeadOwners,
   getLeadDetails,
+  getLeadListNotes,
   getLeads,
   releaseLeadCall,
   sendLeadCall,
@@ -636,8 +640,8 @@ const filterChromeSx = {
     fontSize: 13,
     color: tokens.text,
     py: 0,
-    '& fieldset': { borderColor: tokens.border },
-    '&:hover fieldset': { borderColor: tokens.borderStrong },
+    '& fieldset': { borderColor: tokens.fieldBorder },
+    '&:hover fieldset': { borderColor: tokens.fieldBorderHover },
     '&.Mui-focused fieldset': { borderColor: tokens.gold },
   },
   '& .MuiInputLabel-root': {
@@ -662,6 +666,8 @@ const AllLeads: React.FC = () => {
   const [nameQuery, setNameQuery] = useState('');
   const [currentPage, setCurrentPage] = useState(1);
   const [openModal, setOpenModal] = useState(false);
+  /** The lead whose notes are open in the phone sheet. */
+  const [notesOpen, setNotesOpen] = useState<LeadNotesInfo | null>(null);
   const [selectedLead, setSelectedLead] = useState<Lead | null>(null);
   /** Everyone lands on All owners. Managers can pick Unassigned pool from Filters. */
   const [filters, setFilters] = useState<LeadFilterValues>(EMPTY_LEAD_FILTERS);
@@ -947,6 +953,13 @@ const AllLeads: React.FC = () => {
   const totalPages = Math.max(1, data?.totalPages || Math.ceil((data?.totalCount || 0) / rowsPerPage) || 1);
   const paginatedRows = filteredLeads;
   const pageIds = paginatedRows.map((lead) => lead._id);
+  // The newest notes of the whole page in one go, so the hover box opens at once. Older ones load inside it.
+  const notesQuery = useQuery({
+    queryKey: ['leads', 'notes', pageIds.join(',')],
+    queryFn: () => getLeadListNotes(pageIds),
+    enabled: pageIds.length > 0,
+    retry: 1,
+  });
   const selectedCount = selectedIds.length;
   const allPageSelected = pageIds.length > 0 && pageIds.every((id) => selectedIds.includes(id));
   const somePageSelected = pageIds.some((id) => selectedIds.includes(id));
@@ -1267,7 +1280,7 @@ const AllLeads: React.FC = () => {
       />
 
       <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mb: 1 }}>
-        Scroll the table sideways to see campaign, stage, heat, dates, and more.
+        Scroll the table sideways to see source, campaign, KRISAH, AI call, email and more.
       </Typography>
 
       {/* Wide interim columns: horizontal + vertical scroll */}
@@ -1304,7 +1317,7 @@ const AllLeads: React.FC = () => {
         </Box>
         )}
 
-        <Table stickyHeader sx={{ minWidth: 1880 }}>
+        <Table stickyHeader sx={{ minWidth: 2140 }}>
           <TableHead>
             <TableRow>
               <TableCell
@@ -1320,23 +1333,25 @@ const AllLeads: React.FC = () => {
                 />
               </TableCell>
               {[
+                // Who it is and what to do next come first. Email sits last: people here call, they rarely write.
                 'S.No',
                 'Name',
-                'Company',
                 'Phone',
-                'Email',
-                'Source',
-                'Campaign',
+                'Date in',
+                'Next follow-up',
+                'Notes',
                 'Stage',
                 'Heat',
                 canFilterOwners ? 'Assign to' : 'Owner',
                 'Project',
-                'Date in',
-                'Date out',
-                'Next follow-up',
+                'Source',
+                'Campaign',
+                'Company',
                 'Type',
                 'KRISAH',
                 'AI call',
+                'Date out',
+                'Email',
               ].map((text) => (
                 <TableCell
                   key={text}
@@ -1357,7 +1372,7 @@ const AllLeads: React.FC = () => {
           <TableBody>
             {paginatedRows.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={18}>
+                <TableCell colSpan={19}>
                   <EmptyState
                     title="No leads found"
                     description={
@@ -1398,27 +1413,26 @@ const AllLeads: React.FC = () => {
                     {lead.name || '-'}
                   </Typography>
                 </TableCell>
-                <TableCell sx={{ padding: '8px 12px' }}>
-                  <Typography variant="caption" noWrap title={lead.company} display="block" sx={{ maxWidth: 240 }}>
-                    {lead.company || '-'}
-                  </Typography>
-                </TableCell>
                 <TableCell sx={{ padding: '8px 12px', whiteSpace: 'nowrap' }}>
                   <Typography variant="caption">{lead.phoneNumber || '-'}</Typography>
                 </TableCell>
-                <TableCell sx={{ padding: '8px 12px', minWidth: 160 }}>
-                  <Typography variant="caption">{realEmail(lead.email) || '-'}</Typography>
+                <TableCell sx={{ padding: '8px 12px', whiteSpace: 'nowrap' }}>
+                  <Typography variant="caption">{leadDateIn(lead)}</Typography>
                 </TableCell>
-                <TableCell sx={{ padding: '8px 12px', minWidth: 120 }}>
-                  <SourceChip lead={lead} />
-                  {lead.enquiries && lead.enquiries > 1 && (
-                    <Typography variant="caption" color="text.secondary" display="block">
-                      {lead.enquiries} touches
-                    </Typography>
-                  )}
+                <TableCell sx={{ padding: '8px 12px', whiteSpace: 'nowrap' }}>
+                  <Typography variant="caption">
+                    {formatLeadDate(lead.nextFollowUpAt)}
+                  </Typography>
                 </TableCell>
-                <TableCell sx={{ padding: '8px 12px', minWidth: 160 }}>
-                  <Typography variant="caption">{leadCampaignLabel(lead)}</Typography>
+                <TableCell sx={{ padding: 0 }}>
+                  <LeadNotesCell
+                    leadId={lead._id}
+                    leadName={lead.name}
+                    notes={notesQuery.data?.notes[lead._id]}
+                    count={notesQuery.data?.counts[lead._id]}
+                    onTap={setNotesOpen}
+                    state={notesQuery.data ? 'ready' : notesQuery.isError ? 'failed' : 'loading'}
+                  />
                 </TableCell>
                 <TableCell sx={{ padding: '8px 12px', minWidth: 130 }}>
                   <StageChip stage={lead.stage} />
@@ -1492,15 +1506,20 @@ const AllLeads: React.FC = () => {
                 <TableCell sx={{ padding: '8px 12px', minWidth: 140 }}>
                   <Typography variant="caption">{lead.projectName || '-'}</Typography>
                 </TableCell>
-                <TableCell sx={{ padding: '8px 12px', whiteSpace: 'nowrap' }}>
-                  <Typography variant="caption">{leadDateIn(lead)}</Typography>
+                <TableCell sx={{ padding: '8px 12px', minWidth: 120 }}>
+                  <SourceChip lead={lead} />
+                  {lead.enquiries && lead.enquiries > 1 && (
+                    <Typography variant="caption" color="text.secondary" display="block">
+                      {lead.enquiries} touches
+                    </Typography>
+                  )}
                 </TableCell>
-                <TableCell sx={{ padding: '8px 12px', whiteSpace: 'nowrap' }}>
-                  <Typography variant="caption">{leadDateOut(lead)}</Typography>
+                <TableCell sx={{ padding: '8px 12px', minWidth: 160 }}>
+                  <Typography variant="caption">{leadCampaignLabel(lead)}</Typography>
                 </TableCell>
-                <TableCell sx={{ padding: '8px 12px', whiteSpace: 'nowrap' }}>
-                  <Typography variant="caption">
-                    {formatLeadDate(lead.nextFollowUpAt)}
+                <TableCell sx={{ padding: '8px 12px' }}>
+                  <Typography variant="caption" noWrap title={lead.company} display="block" sx={{ maxWidth: 240 }}>
+                    {lead.company || '-'}
                   </Typography>
                 </TableCell>
                 <TableCell sx={{ padding: '8px 12px', whiteSpace: 'nowrap' }}>
@@ -1573,6 +1592,12 @@ const AllLeads: React.FC = () => {
                     </Typography>
                   )}
                 </TableCell>
+                <TableCell sx={{ padding: '8px 12px', whiteSpace: 'nowrap' }}>
+                  <Typography variant="caption">{leadDateOut(lead)}</Typography>
+                </TableCell>
+                <TableCell sx={{ padding: '8px 12px', minWidth: 160 }}>
+                  <Typography variant="caption">{realEmail(lead.email) || '-'}</Typography>
+                </TableCell>
               </TableRow>
             ))}
           </TableBody>
@@ -1608,6 +1633,16 @@ const AllLeads: React.FC = () => {
         />
         )}
       </Box>
+
+      <LeadNotesSheet
+        info={notesOpen}
+        onClose={() => setNotesOpen(null)}
+        onOpenLead={(leadId) => {
+          const lead = paginatedRows.find((row) => row._id === leadId);
+          setNotesOpen(null);
+          if (lead) handleRowClick(lead);
+        }}
+      />
 
       {/* Modal */}
       {selectedLead && (

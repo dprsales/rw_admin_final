@@ -10,20 +10,21 @@ interface CustomInputProps extends InputBaseProps {
 
 const CustomInputWrapper = styled(InputBase)(({ theme }) => ({
   'label + &': {
-    marginTop: theme.spacing(2.0),
+    marginTop: 0, // the label sits above and brings its own gap
   },
   '& .MuiInputBase-input': {
     position: 'relative',
-    backgroundColor: tokens.card,
-    border: `1px solid ${tokens.line}`,
-    borderRadius: "6px",
+    backgroundColor: tokens.fieldWell,
+    border: `1px solid ${tokens.fieldBorder}`,
+    borderRadius: "10px",
     fontSize: 14,
-    padding: '6px 10px',
+    padding: '8px 12px',
     transition: theme.transitions.create(['border-color', 'box-shadow']),
+    '&:hover:not(:focus)': { borderColor: tokens.fieldBorderHover },
     '&:focus': {
       borderColor: tokens.gold,
       boxShadow: `0 0 0 3px ${tokens.goldSoft}`,
-      backgroundColor: tokens.card,
+      backgroundColor: tokens.fieldWell,
     },
   },
   '& .MuiInputAdornment-positionEnd': {

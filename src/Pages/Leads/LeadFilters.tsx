@@ -391,7 +391,7 @@ const dateFieldSx = {
     bgcolor: tokens.input,
     borderRadius: '8px',
     fontSize: 13,
-    '& fieldset': { borderColor: tokens.border },
+    '& fieldset': { borderColor: tokens.fieldBorder },
     '&.Mui-focused fieldset': { borderColor: tokens.gold },
   },
   '& input::-webkit-calendar-picker-indicator': { filter: 'invert(0.8)' },
@@ -484,7 +484,7 @@ export function LeadFiltersDrawer({
                   bgcolor: tokens.input,
                   borderRadius: '8px',
                   fontSize: 13,
-                  '& fieldset': { borderColor: tokens.border },
+                  '& fieldset': { borderColor: tokens.fieldBorder },
                   '&.Mui-focused fieldset': { borderColor: tokens.gold },
                 },
               }}

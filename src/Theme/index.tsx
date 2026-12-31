@@ -16,6 +16,38 @@ const {
   topbar,
 } = tokens;
 
+/**
+ * Forms in modals and side panels: the label stays above its field, at full size, and the
+ * outline is a whole box. A label inside the field shrinks once filled and reads like a value.
+ * Same look as ResumeBankTheme. Full-page forms add it to their own box; filter rows keep the compact label.
+ */
+export const labelsAbove = {
+  "& .MuiInputLabel-root": {
+    position: "static",
+    transform: "none",
+    maxWidth: "100%",
+    marginBottom: "6px",
+    fontSize: "13px",
+    lineHeight: 1.35,
+    fontWeight: 600,
+    color: text,
+    whiteSpace: "normal",
+    overflow: "visible",
+    pointerEvents: "auto",
+    "&.Mui-focused": { color: goldHover },
+    "&.Mui-error": { color: tokens.dangerText },
+    "&.Mui-disabled": { color: textMuted },
+  },
+  "& .MuiInputLabel-asterisk": { color: tokens.dangerText },
+  "& .MuiOutlinedInput-root": { backgroundColor: tokens.fieldWell },
+  "& .MuiOutlinedInput-notchedOutline": { top: 0, "& legend": { display: "none" } },
+  // MUI hides these hints while a label sits inside the field. Ours never does.
+  "& .MuiInputLabel-root + .MuiInputBase-root .MuiInputBase-input::placeholder": {
+    opacity: "0.8 !important",
+  },
+  "& .MuiSelect-select > .notranslate::after": { content: '"Choose"', color: textMuted },
+} as const;
+
 /** Team RW admin: one dark surface system across every route. */
 export const theme = createTheme({
   palette: {
@@ -409,15 +441,22 @@ export const theme = createTheme({
           color: text,
           "@media (max-width:600px)": { fontSize: "16px" },
         },
-        notchedOutline: { borderColor: border },
+        notchedOutline: { borderColor: tokens.fieldBorder },
         root: {
           background: input,
-          "&:hover .MuiOutlinedInput-notchedOutline": { borderColor: border },
-          "&.Mui-focused": {
-            background: input,
-            boxShadow: "none",
+          transition: "box-shadow 0.15s ease",
+          "&:hover:not(.Mui-disabled) .MuiOutlinedInput-notchedOutline": {
+            borderColor: tokens.fieldBorderHover,
           },
-          "&.Mui-focused .MuiOutlinedInput-notchedOutline": { borderColor: gold },
+          "&.Mui-focused": { boxShadow: `0 0 0 3px ${goldSoft}` },
+          "&.Mui-focused .MuiOutlinedInput-notchedOutline, &.Mui-focused:hover .MuiOutlinedInput-notchedOutline": {
+            borderColor: gold,
+            borderWidth: 1.5,
+          },
+          "&.Mui-error .MuiOutlinedInput-notchedOutline, &.Mui-error:hover .MuiOutlinedInput-notchedOutline": {
+            borderColor: tokens.dangerText,
+          },
+          "&.Mui-disabled .MuiOutlinedInput-notchedOutline": { borderColor: border },
         },
       },
     },
@@ -511,7 +550,9 @@ export const theme = createTheme({
     },
     MuiDrawer: {
       styleOverrides: {
-        paper: { borderColor: border, backgroundColor: panel },
+        // Side panels open over the top bar, or their own title and close button hide behind it.
+        root: { "&.MuiDrawer-modal:has(> .MuiDrawer-paperAnchorRight)": { zIndex: 1300 } },
+        paper: { borderColor: border, backgroundColor: panel, ...labelsAbove },
       },
     },
     MuiDialog: {
@@ -522,6 +563,7 @@ export const theme = createTheme({
           backgroundColor: panel,
           boxShadow: tokens.shadowStrong,
           backgroundImage: "none",
+          ...labelsAbove,
         },
       },
     },

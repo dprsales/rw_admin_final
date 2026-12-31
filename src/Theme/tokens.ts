@@ -16,6 +16,10 @@ export const tokens = Object.freeze({
   menu: '#1A1F27', // floating menus / popovers
   border: '#2E353F', // cool hairlines
   borderStrong: '#3E4652',
+  // Outline of anything you type or pick in. Over 3:1 on panels, so the box is plain to see.
+  fieldBorder: '#667182',
+  fieldBorderHover: '#8C97A6',
+  fieldWell: '#0F1319', // field background inside modals and side panels
 
   // Brand (accent only)
   gold: '#C39B53',
@@ -74,6 +78,17 @@ export const tokens = Object.freeze({
   glassBorder: '#2E353F',
   glassBlur: 'blur(18px)',
 } as const);
+
+/** Notes people write: one calm blue for the person, light text on a blue-tinted bubble. */
+export const NOTE_TONE = {
+  person: '#9AC6E8',
+  dot: '#5EA9E2',
+  halo: 'rgba(94,169,226,0.24)',
+  bubble: '#22374B',
+  message: '#F4F7FA',
+  when: '#B6BDC8',
+  auto: '#A4ACB8',
+} as const;
 
 export const GOLD = tokens.gold;
 export const GOLD_HOVER = tokens.goldHover;

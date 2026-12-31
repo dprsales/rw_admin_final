@@ -115,10 +115,11 @@ export const ROLE_LABELS: Record<UserRole, string> = {
  * Directors: leadership seats with domain screens (Both by default; custom menus OK).
  */
 const WORKSPACES: Partial<Record<UserRole, string[]>> = {
-  ceo: ['/dashboard', '/money', '/listings', '/crm', '/leads'],
+  ceo: ['/dashboard', '/money', '/projections', '/listings', '/crm', '/leads'],
   director_ops: [
     '/dashboard',
     '/money',
+    '/projections',
     '/projects',
     '/employees',
     '/applications',
@@ -142,6 +143,7 @@ const WORKSPACES: Partial<Record<UserRole, string[]>> = {
   marketing: ['/service-briefs', '/blogs', '/gallery', '/leads'],
 };
 
+/** Admin's default screens. Projection is left out on purpose: super admin gives it by name. */
 export const ADMIN_ROUTES = [
   '/dashboard',
   '/money',
@@ -165,6 +167,7 @@ export const ADMIN_ROUTES = [
 export const ADMIN_MENU_ROUTES = [
   '/dashboard',
   '/money',
+  '/projections',
   '/projects',
   '/leads',
   '/applications',
@@ -205,6 +208,7 @@ export const STAFF_MENU_ROUTES = [
 export const STAFF_MENU_LABELS: Record<string, string> = {
   '/dashboard': 'Dashboard',
   '/money': 'Spend tracker',
+  '/projections': 'Projection (company fees)',
   '/projects': 'Projects',
   '/leads': 'Leads (admin)',
   '/crm': 'Sales CRM: desk login + My Day',
@@ -378,7 +382,7 @@ export function canWriteRoute(
   // CEO and directors are leader-level on leads and the sales CRM (same rule as the API).
   const leaderOnCrm =
     (role === 'ceo' || role === 'director_sales' || role === 'director_ops') &&
-    (menuKey === '/leads' || menuKey === '/crm' || menuKey.startsWith('/crm/'));
+    (menuKey === '/leads' || menuKey === '/crm' || menuKey.startsWith('/crm/') || menuKey === '/projections');
 
   if (Array.isArray(menuAccess)) {
     if (Array.isArray(menuWriteAccess)) {

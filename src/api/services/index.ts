@@ -838,6 +838,29 @@ export const getMentionablePeople = async () => {
   return response.data as { people: { id: string; name: string }[] };
 };
 
+export type LeadListNote = { _id: string; note: string; createdAt?: string; authorName?: string };
+
+/** How many notes a lead has. `written` leaves out the lines the system adds by itself. */
+export type LeadNoteCount = { total: number; written: number };
+
+/** The newest notes of each lead on one list page, with the counts. Only reads, so it is safe to call for a whole page. */
+export const getLeadListNotes = async (ids: string[]) => {
+  const response = await http.get('/leads/meta/notes', { params: { ids: ids.join(',') } });
+  return {
+    notes: (response.data?.notes || {}) as Record<string, LeadListNote[]>,
+    counts: (response.data?.counts || {}) as Record<string, LeadNoteCount>,
+  };
+};
+
+/** One lead's notes, newest first, 30 at a time. Only reads. */
+export const getLeadNotesPage = async (leadId: string, skip: number) => {
+  const response = await http.get('/leads/meta/notes', { params: { ids: leadId, limit: 30, skip } });
+  return {
+    notes: (response.data?.notes?.[leadId] || []) as LeadListNote[],
+    total: Number(response.data?.counts?.[leadId]?.total) || 0,
+  };
+};
+
 export const getLeadActivities = async (leadId: string) => {
   // Cache-bust with query only. Do not send Cache-Control request headers
   // (they trigger CORS preflight and our API allowlist blocks them).
@@ -2696,3 +2719,51 @@ export const getCareerRoleOptions = async (): Promise<CareerRoleOption[]> => {
 
 
 
+
+/** Expected company fees. Confidential: the API opens these only to the people allowed. */
+export type ProjectionStatus = 'open' | 'won' | 'lost';
+
+export type ProjectionInput = {
+  client: string;
+  project: string;
+  service: string;
+  /** yyyy-mm-dd, empty when not decided. Same for the other two dates. */
+  closureDate: string;
+  projectedFee: number | null;
+  invoiceDate: string;
+  nextFollowUp: string;
+  remarks: string;
+  source: string;
+  status: ProjectionStatus;
+  leadId: string | null;
+};
+
+export type Projection = ProjectionInput & {
+  _id: string;
+  leadName: string;
+  createdAt?: string;
+  updatedAt?: string;
+};
+
+export const getProjections = async (leadId?: string): Promise<Projection[]> => {
+  const response = await http.get('/projections', { params: leadId ? { leadId } : undefined });
+  return response.data;
+};
+
+export const createProjection = (data: ProjectionInput) => http.post('/projections', data);
+
+export const updateProjection = (id: string, data: Partial<ProjectionInput>) =>
+  http.patch(`/projections/${id}`, data);
+
+export const deleteProjection = (id: string) => http.delete(`/projections/${id}`);
+
+/** Sidebar menus the signed-in person tucked away. */
+export const getHiddenMenus = async (): Promise<string[]> => {
+  const response = await http.get('/my-menus');
+  return response.data.hidden;
+};
+
+export const saveHiddenMenus = async (hidden: string[]): Promise<string[]> => {
+  const response = await http.patch('/my-menus', { hidden });
+  return response.data.hidden;
+};

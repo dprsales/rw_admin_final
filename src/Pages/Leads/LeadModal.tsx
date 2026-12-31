@@ -67,6 +67,8 @@ import {
 } from '../../api/services';
 import { tokens } from '../../Theme/tokens';
 import { useCanWrite } from '../../utils/menuWrite';
+import { canOpenRoute, menuAccessFromCookie } from '../../utils/roles';
+import LeadProjections from '../Projections/LeadProjections';
 import ProjectPicker, { type PickedProject } from '../../Components/Inputs/ProjectPicker';
 import LeadEmail, { realEmail } from '../../Components/Inputs/LeadEmail';
 import { currentCrmSeat } from '../../crm/crmAccess';
@@ -94,7 +96,7 @@ type WhatsappTemplateOption = {
   ready: boolean;
 };
 
-export type LeadModalTab = 'form' | 'followup';
+export type LeadModalTab = 'form' | 'followup' | 'projection';
 
 interface LeadModalProps {
   open: boolean;
@@ -260,7 +262,11 @@ const LeadModal: React.FC<LeadModalProps> = ({
   const [tab, setTab] = useState<LeadModalTab>(initialTab);
   const [briefIndex, setBriefIndex] = useState(0);
   const [briefEditing, setBriefEditing] = useState(false);
+  const canProjections = canOpenRoute(Cookies.get('user_type'), '/projections', menuAccessFromCookie(Cookies.get('menu_access')));
+  const showProjections = canProjections && tab === 'projection';
   const showForm = hasForm && tab === 'form';
+  const showFollowUp = !showForm && !showProjections;
+  const hasTabs = hasForm || canProjections;
   const briefs = useMemo(() => leadBriefDocs(lead), [lead]);
   const shownBrief = briefs[briefIndex] || briefs[0];
 
@@ -669,6 +675,7 @@ const LeadModal: React.FC<LeadModalProps> = ({
       }
       const normalized = normalizeNote({ ...saved, note: saved.note || text, authorName: saved.authorName || me });
       setNotes((prev) => [normalized, ...prev.filter((n) => n._id !== tempId && n._id !== normalized._id)]);
+      queryClient.invalidateQueries({ queryKey: ['leads', 'notes'] });
       toast.success('Note saved');
     } catch (err: any) {
       setNotes((prev) => prev.filter((n) => n._id !== tempId));
@@ -729,6 +736,7 @@ const LeadModal: React.FC<LeadModalProps> = ({
       }
       setEditingId(null);
       setEditDraft('');
+      queryClient.invalidateQueries({ queryKey: ['leads', 'notes'] });
       toast.success('Note updated');
     } catch (err: any) {
       setNotes((prev) => prev.map((n) => (n._id === id ? { ...n, note: previous } : n)));
@@ -762,6 +770,7 @@ const LeadModal: React.FC<LeadModalProps> = ({
     setNotes((prev) => prev.filter((n) => n._id !== id));
     try {
       await deleteLeadNote(leadId, id);
+      queryClient.invalidateQueries({ queryKey: ['leads', 'notes'] });
       toast.success('Note deleted');
     } catch (err: any) {
       setNotes(previous);
@@ -807,7 +816,7 @@ const LeadModal: React.FC<LeadModalProps> = ({
           sx={{
             px: 3,
             pt: 2.5,
-            pb: hasForm ? 0 : 2,
+            pb: hasTabs ? 0 : 2,
             borderBottom: '1px solid',
             borderColor: 'divider',
             position: 'sticky',
@@ -957,15 +966,18 @@ const LeadModal: React.FC<LeadModalProps> = ({
             )}
           </Box>
         )}
-          {hasForm ? (
+          {hasTabs ? (
             <Tabs
-              value={tab}
+              value={showProjections ? 'projection' : showForm ? 'form' : 'followup'}
               onChange={(_event, next: LeadModalTab) => setTab(next)}
               aria-label="Lead details"
               sx={{ mt: 1, minHeight: 44, '& .MuiTab-root': { minHeight: 44, px: 0, mr: 3, minWidth: 0, textTransform: 'none', fontWeight: 600 } }}
             >
-              <Tab value="form" label="Form details" id="lead-tab-form" aria-controls="lead-panel-form" />
-              <Tab value="followup" label="Follow-up" id="lead-tab-followup" aria-controls="lead-panel-followup" />
+              {hasForm ? <Tab value="form" label="Form details" id="lead-tab-form" aria-controls="lead-panel-form" /> : null}
+              <Tab value="followup" label={hasForm ? 'Follow-up' : 'Lead details'} id="lead-tab-followup" aria-controls="lead-panel-followup" />
+              {canProjections ? (
+                <Tab value="projection" label="Projection" id="lead-tab-projection" aria-controls="lead-panel-projection" />
+              ) : null}
             </Tabs>
           ) : null}
         </Box>
@@ -1003,9 +1015,20 @@ const LeadModal: React.FC<LeadModalProps> = ({
           </Box>
         ) : null}
 
+        {showProjections ? (
+          <Box
+            role="tabpanel"
+            id="lead-panel-projection"
+            aria-labelledby="lead-tab-projection"
+            sx={{ px: 3, py: 2.5, overflowY: 'auto', flex: 1 }}
+          >
+            <LeadProjections lead={lead} />
+          </Box>
+        ) : null}
+
         <Box
-          {...(hasForm ? { role: 'tabpanel', id: 'lead-panel-followup', 'aria-labelledby': 'lead-tab-followup' } : {})}
-          sx={{ px: 3, py: 2.5, overflowY: 'auto', flex: 1, display: showForm ? 'none' : 'block' }}
+          {...(hasTabs ? { role: 'tabpanel', id: 'lead-panel-followup', 'aria-labelledby': 'lead-tab-followup' } : {})}
+          sx={{ px: 3, py: 2.5, overflowY: 'auto', flex: 1, display: showFollowUp ? 'block' : 'none' }}
         >
           <Section title="CRM">
             <Box sx={{ py: 1.5 }}>
@@ -1805,7 +1828,7 @@ const LeadModal: React.FC<LeadModalProps> = ({
               Edit
             </Button>
           ) : null}
-          {canWrite && !showForm ? (
+          {canWrite && showFollowUp ? (
             <Button
               onClick={() => saveMutation.mutate()}
               variant="contained"

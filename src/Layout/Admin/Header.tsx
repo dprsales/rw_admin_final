@@ -28,6 +28,8 @@ import PaymentsRoundedIcon from '@mui/icons-material/PaymentsRounded';
 import DoneAllRoundedIcon from '@mui/icons-material/DoneAllRounded';
 import { rwGoldLogo } from '../../assets';
 import { adminTabs } from './Tabs';
+import { useHiddenMenus } from './hiddenMenus';
+import { useQueryClient } from '@tanstack/react-query';
 import Cookies from 'js-cookie';
 import { useNavigate } from 'react-router-dom';
 import {
@@ -52,6 +54,7 @@ const Header: React.FC<HeaderProps> = ({
   showMenuButton = false,
 }) => {
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const [search, setSearch] = useState('');
   const [searchAnchor, setSearchAnchor] = useState<HTMLElement | null>(null);
   const [mobileSearchAnchor, setMobileSearchAnchor] = useState<HTMLElement | null>(null);
@@ -65,6 +68,7 @@ const Header: React.FC<HeaderProps> = ({
     }
   });
 
+  const { hidden } = useHiddenMenus();
   const role = Cookies.get('user_type');
   const menus = menuAccessFromCookie(Cookies.get('menu_access'));
   const name = (Cookies.get('user_name') || 'Team RW').trim();
@@ -80,6 +84,7 @@ const Header: React.FC<HeaderProps> = ({
     '/dashboard': 'Dashboard',
     '/activity': 'Activity',
     '/projects': 'Projects',
+    '/projections': 'Projection',
     '/leads': 'Leads',
     '/applications': 'Careers',
     '/channel-partners': 'Channel Partners',
@@ -102,10 +107,10 @@ const Header: React.FC<HeaderProps> = ({
     const query = search.trim().toLowerCase();
     if (!query) return [];
     return adminTabs
-      .filter((tab) => canOpenRoute(role, tab.route, menus))
+      .filter((tab) => canOpenRoute(role, tab.route, menus) && !hidden.includes(tab.route))
       .filter((tab) => tab.label.toLowerCase().includes(query))
       .slice(0, 6);
-  }, [search, role, menus]);
+  }, [search, role, menus, hidden]);
 
   const handleLogout = () => {
     Cookies.remove('access_token');
@@ -118,6 +123,8 @@ const Header: React.FC<HeaderProps> = ({
     Cookies.remove('desk_access');
     Cookies.remove('user_department');
     localStorage.clear();
+    // Nothing this person loaded (company fees included) stays in memory for the next sign-in.
+    queryClient.clear();
     navigate('/login');
   };
 

@@ -46,6 +46,7 @@ import EmptyState from '../../Components/EmptyState';
 import ConfirmDialog from '../../Components/ConfirmDialog';
 import { TableSkeleton, PageSkeleton } from '../../Components/LoadingState';
 import { useTableSort, SortableHeadCell } from '../../Components/TableSort';
+import { labelsAbove } from '../../Theme';
 import { tokens } from '../../Theme/tokens';
 
 type VendorStatus = 'active' | 'paused';
@@ -961,7 +962,7 @@ export const VendorFormPage: React.FC = () => {
         }
       />
 
-      <Paper sx={{ p: { xs: 2, sm: 3 }, borderRadius: 3, boxShadow: tokens.shadowSoft }}>
+      <Paper sx={{ p: { xs: 2, sm: 3 }, borderRadius: 3, boxShadow: tokens.shadowSoft, ...labelsAbove }}>
         <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: '1fr 1fr' }, gap: 2 }}>
           {vendor?.replacedNote && (
             <Typography variant="body2" color="text.secondary" sx={{ gridColumn: '1 / -1' }}>
