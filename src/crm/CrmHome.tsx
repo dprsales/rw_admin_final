@@ -1,7 +1,7 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import Cookies from 'js-cookie';
-import { useQueries, useQuery } from '@tanstack/react-query';
+import { keepPreviousData, useQueries, useQuery } from '@tanstack/react-query';
 import CallRoundedIcon from '@mui/icons-material/CallRounded';
 import CheckCircleRoundedIcon from '@mui/icons-material/CheckCircleRounded';
 import OpenInNewRoundedIcon from '@mui/icons-material/OpenInNewRounded';
@@ -16,9 +16,11 @@ import type { CrmLeadRow, CrmTemp } from './crmLeadRows';
 import { loadCrmBucket } from './crmDeskLeads';
 import { getMyDay, type GetLeadsParams } from '../api/services';
 import CrmPersonDays from './CrmPersonDays';
+import CrmTomorrow from './CrmTomorrow';
 import CrmWhatsAppButton from './CrmWhatsApp';
 import { leadListLink, type ListLink } from './crmListLink';
 import { clockText, dayKey, fmt, plural } from './crmWork';
+import { plannedTime } from './followUpTime';
 import CrmWorkChart from './CrmWorkChart';
 import { CALL_OUTCOMES } from './callStage';
 
@@ -39,10 +41,24 @@ function TempPill({ temperature }: { temperature: CrmTemp | null }) {
   return <span className={`crm-temp crm-temp--${temperature}`}>{temperature}</span>;
 }
 
-function DayRow({ row, called }: { row: CrmLeadRow; called?: { at: string; outcome: string } }) {
+type DayRowProps = {
+  row: CrmLeadRow;
+  called?: { at: string; outcome: string };
+  /** Set on the lists that run by follow-up time: the time leads the row. */
+  now?: number;
+};
+
+function DayRow({ row, called, now }: DayRowProps) {
   const phone = row.phone.replace(/\D/g, '').slice(-10);
+  const planned = now && row.followUpAt ? plannedTime(row.followUpAt, now) : null;
   return (
-    <article className="crm-day-row">
+    <article className={`crm-day-row${planned ? ' is-timed' : ''}`}>
+      {planned ? (
+        <p className="crm-day-row__time">
+          <strong>{planned.time}</strong>
+          {planned.late ? <span>{planned.late}</span> : null}
+        </p>
+      ) : null}
       <div className="crm-day-row__main">
         <Link to={`/crm/leads/${row.id}`} className="crm-day-row__name">
           {row.name}
@@ -66,7 +82,7 @@ function DayRow({ row, called }: { row: CrmLeadRow; called?: { at: string; outco
           ) : (
             <>
               {row.source}
-              <span className="crm-day-row__when"> · {row.followUp}</span>
+              {planned ? null : <span className="crm-day-row__when"> · {row.followUp}</span>}
             </>
           )}
         </p>
@@ -90,6 +106,9 @@ function DayRow({ row, called }: { row: CrmLeadRow; called?: { at: string; outco
     </article>
   );
 }
+
+/** My Day opens every follow-up of the day here. The other lists show the first few and link to Leads. */
+const ALL_TODAY = 100;
 
 type GroupKey = 'overdue' | 'today' | 'hot' | 'fresh' | 'noDate' | 'called';
 /** Your calls from today, whatever stage the lead is in now. */
@@ -118,7 +137,7 @@ const GROUPS: {
     zero: 'No missed follow-ups',
     good: true,
     title: 'Call these first',
-    todo: 'You planned to contact them on an earlier day. Call now, or set a new date.',
+    todo: 'You planned to contact them on an earlier day. The oldest is first. Call now, or set a new date.',
     params: { ...MINE, followUp: 'overdue', open: '1' },
     link: { o: 'me', f: 'overdue', open: '1' },
   },
@@ -128,7 +147,7 @@ const GROUPS: {
     hint: 'You planned these for today',
     zero: 'No follow-up is set for today',
     title: 'Contact these today',
-    todo: 'You set today as the day to contact them again.',
+    todo: 'In time order. Start at the top.',
     params: { ...MINE, followUp: 'today', open: '1' },
     link: { o: 'me', f: 'today', open: '1' },
   },
@@ -187,19 +206,36 @@ const CrmHome: React.FC = () => {
   const crmRole = currentCrmRole();
   const name = (Cookies.get('user_name') || 'Team').trim();
   const [picked, setPicked] = useState<GroupKey | ''>('');
+  const [allToday, setAllToday] = useState(false);
+  const [now, setNow] = useState(() => Date.now());
+  // "Late by" keeps counting while the page stays open.
+  useEffect(() => {
+    const tick = setInterval(() => setNow(Date.now()), 60_000);
+    return () => clearInterval(tick);
+  }, []);
   const lists = useQueries({
-    queries: GROUPS.map((g) => ({
-      queryKey: ['crm-my-day', g.key],
-      queryFn: () => loadCrmBucket(typeof g.params === 'function' ? g.params() : g.params),
-      refetchInterval: 60_000,
-      retry: 1,
-    })),
+    queries: GROUPS.map((g) => {
+      const show = g.key === 'today' && allToday ? ALL_TODAY : undefined;
+      return {
+        queryKey: ['crm-my-day', g.key, show || 'first'],
+        queryFn: () => loadCrmBucket(typeof g.params === 'function' ? g.params() : g.params, show),
+        refetchInterval: 60_000,
+        placeholderData: keepPreviousData,
+        retry: 1,
+      };
+    }),
+  });
+  const tomorrow = useQuery({
+    queryKey: ['crm-my-day', 'tomorrow'],
+    queryFn: () => loadCrmBucket({ ...MINE, followUp: 'tomorrow', open: '1' }, ALL_TODAY),
+    refetchInterval: 60_000,
+    retry: 1,
   });
   const mine = useQuery({ queryKey: ['crm-my-day', 'me'], queryFn: getMyDay, refetchInterval: 60_000, retry: 1 });
 
   const totals = lists.map((x) => x.data?.total);
   const loading = lists.some((x) => x.isPending);
-  const failed = lists.some((x) => x.isError) || mine.isError;
+  const failed = lists.some((x) => x.isError) || mine.isError || tomorrow.isError;
   // Nothing clicked, or that group has just been finished: open the most urgent one that has leads.
   const pickedAt = GROUPS.findIndex((g) => g.key === picked);
   const at = pickedAt >= 0 && totals[pickedAt] ? pickedAt : totals.findIndex((n) => Boolean(n));
@@ -299,9 +335,18 @@ const CrmHome: React.FC = () => {
               </header>
               <div className="crm-day-list">
                 {bucket.rows.map((row) => (
-                  <DayRow key={row.id} row={row} called={group.key === 'called' ? day?.calledToday[row.id] : undefined} />
+                  <DayRow
+                    key={row.id}
+                    row={row}
+                    called={group.key === 'called' ? day?.calledToday[row.id] : undefined}
+                    now={group.key === 'today' || group.key === 'overdue' ? now : undefined}
+                  />
                 ))}
-                {bucket.total > bucket.rows.length ? (
+                {group.key === 'today' && !allToday && bucket.total > bucket.rows.length ? (
+                  <button type="button" className="crm-day-list__more" onClick={() => setAllToday(true)}>
+                    Show all {fmt(bucket.total)}
+                  </button>
+                ) : bucket.total > bucket.rows.length ? (
                   <Link to={leadListLink(typeof group.link === 'function' ? group.link() : group.link)} className="crm-day-list__more">
                     See all {fmt(bucket.total)}
                   </Link>
@@ -320,9 +365,10 @@ const CrmHome: React.FC = () => {
               </p>
             </>
           )}
+          {tomorrow.data?.total ? <CrmTomorrow rows={tomorrow.data.rows} total={tomorrow.data.total} /> : null}
         </section>
 
-        {day?.chart.some((s) => s.calls + s.notes + s.stages + s.other) ? (
+        {day?.chart.some((s) => s.calls + (s.whatsapps || 0) + s.notes + s.stages + s.other) ? (
           <div className="crm-today__side">
             <CrmPersonDays work={day} range={{ key: 'last7', words: 'in the last 7 days' }} title="Your last 7 days" />
           </div>

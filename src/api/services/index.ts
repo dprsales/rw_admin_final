@@ -94,7 +94,8 @@ export type GetLeadsParams = {
   source?: string;
   type?: string;
   temperature?: string;
-  followUp?: 'today' | 'overdue' | 'none';
+  /** today, tomorrow and overdue come back in time order, the longest waiting first. */
+  followUp?: 'today' | 'tomorrow' | 'overdue' | 'none';
   q?: string;
   /** CRM source list, comma joined (meta,google). Website also matches blanks. */
   crmSource?: string;
