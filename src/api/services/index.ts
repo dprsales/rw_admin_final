@@ -1309,6 +1309,8 @@ export const updateUserAccessProfile = (
     department?: string;
     deskAccess?: string[];
     marketingHead?: boolean;
+    /** Which leads they can see. */
+    leadScope?: 'all' | 'website_meta';
     jobRole?: string;
     crmRole?: string;
     menuAccess?: string[];

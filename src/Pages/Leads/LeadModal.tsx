@@ -281,7 +281,7 @@ const LeadModal: React.FC<LeadModalProps> = ({
   const queryClient = useQueryClient();
   const marketingLead = isMarketingLead(lead);
   const stageChoices = marketingLead ? MARKETING_STAGE_OPTIONS : STAGE_OPTIONS;
-  const canWrite = useCanWrite();
+  const canWrite = useCanWrite() && !lead.viewOnly;
   const [waOpen, setWaOpen] = useState(false);
   const [waTemplates, setWaTemplates] = useState<WhatsappTemplateOption[]>([]);
   const [waConfigured, setWaConfigured] = useState(false);
@@ -834,6 +834,11 @@ const LeadModal: React.FC<LeadModalProps> = ({
               <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
                 {[realEmail(lead.email), lead.phoneNumber].filter(Boolean).join(' · ')}
               </Typography>
+              {lead.viewOnly ? (
+                <Typography variant="body2" sx={{ mt: 0.5, fontWeight: 600 }}>
+                  {lead.ownerName || 'A teammate'} has this lead. You can see it, but not change it.
+                </Typography>
+              ) : null}
             </Box>
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexShrink: 0 }}>
               {allowHandToSales && canWrite && !marketingLead ? (

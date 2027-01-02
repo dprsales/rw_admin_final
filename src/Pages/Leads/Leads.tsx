@@ -94,6 +94,8 @@ export interface Lead {
   enquiries?: number;
   ownerId?: string;
   ownerName?: string | null;
+  /** A teammate has it and this person may only look (set in Users). */
+  viewOnly?: boolean;
   temperature?: string;
   stage?: string;
   status?: string;
@@ -681,6 +683,8 @@ interface LeadsApiResponse {
   page?: number;
   limit?: number;
   totalPages?: number;
+  /** Set when this person is limited to website and Meta leads. */
+  leadScope?: string;
 }
 
 // ----------------------
@@ -1026,6 +1030,7 @@ const AllLeads: React.FC = () => {
     retry: 1,
   });
   const selectedCount = selectedIds.length;
+  const selectedViewOnly = paginatedRows.some((lead) => lead.viewOnly && selectedIds.includes(lead._id));
   const allPageSelected = pageIds.length > 0 && pageIds.every((id) => selectedIds.includes(id));
   const somePageSelected = pageIds.some((id) => selectedIds.includes(id));
 
@@ -1132,7 +1137,9 @@ const AllLeads: React.FC = () => {
       <PageHeader
         title="Leads"
         description={
-          !canAssignHere && canFilterOwners
+          data?.leadScope === 'website_meta'
+            ? 'Website and Meta leads. If a teammate has the lead, you can see it but not change it.'
+            : !canAssignHere && canFilterOwners
             ? 'All leads and who each one is assigned to. Use Filters to see one person.'
             : canAssignHere
             ? 'All leads. Use Filters for the unassigned pool. Assign to sales, then they only see their own leads. Export is manager-only.'
@@ -1294,7 +1301,7 @@ const AllLeads: React.FC = () => {
                     )}
           {canWrite ? (
             <MenuItem
-              disabled={!selectedCount || deleteMutation.isPending}
+              disabled={!selectedCount || selectedViewOnly || deleteMutation.isPending}
               onClick={() => {
                 setActionsAnchor(null);
                 setDeleteError('');
@@ -1535,6 +1542,7 @@ const AllLeads: React.FC = () => {
                       }
                       loading={ownersQuery.isLoading}
                       disabled={
+                        lead.viewOnly ||
                         assignBusyId === lead._id ||
                         assignMutation.isPending ||
                         ownersQuery.isLoading

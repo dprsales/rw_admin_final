@@ -17,6 +17,8 @@ export type CrmLeadRow = {
   linkedProject: string;
   /** The person asked us not to call or message. */
   doNotCall: boolean;
+  /** A teammate has it and this person may only look (set in Users). */
+  viewOnly: boolean;
   /** Who works the lead; null when nobody does yet. */
   owner: string | null;
   /** Null when API has no temperature yet. */
@@ -45,6 +47,7 @@ type ApiLead = {
   projectId?: string | null;
   projectName?: string;
   doNotCall?: boolean;
+  viewOnly?: boolean;
   temperature?: string;
   stage?: string;
   crmSource?: string;
@@ -160,6 +163,7 @@ export function mapApiLeadToCrmRow(lead: ApiLead): CrmLeadRow | null {
     project: String(lead.projectName || '').trim() || NO_PROJECT,
     linkedProject: lead.projectId ? String(lead.projectName || '').trim() : '',
     doNotCall: Boolean(lead.doNotCall),
+    viewOnly: Boolean(lead.viewOnly),
     owner: lead.ownerName ? String(lead.ownerName) : null,
     temperature: temp,
     temperatureLabel: temp ? TEMPERATURE_LABEL[temp] || temp : 'Not set',

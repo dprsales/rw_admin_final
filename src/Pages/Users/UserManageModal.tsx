@@ -75,6 +75,7 @@ export type ManageUser = {
   deskAccess?: string[] | null;
   accessEnabled?: boolean;
   marketingHead?: boolean;
+  leadScope?: string | null;
 };
 
 type UserManageModalProps = {
@@ -86,6 +87,19 @@ type UserManageModalProps = {
   onSaved: () => void;
   onRequestDelete: (user: ManageUser) => void;
 };
+
+type LeadScope = 'all' | 'website_meta';
+const savedLeadScope = (user: ManageUser): LeadScope => (user.leadScope === 'website_meta' ? 'website_meta' : 'all');
+/** Screens that list company leads. */
+const LEAD_SCREENS = /^\/(leads|service-briefs|crm)(\/|$)/;
+const LEAD_SCOPE_OPTIONS: { value: LeadScope; label: string; hint: string }[] = [
+  { value: 'all', label: 'All leads', hint: 'Every lead their role opens.' },
+  {
+    value: 'website_meta',
+    label: 'Website and Meta leads only',
+    hint: 'Client project lists, walk-ins and leads others add by hand stay hidden. If a teammate has the lead, they can see it but not change it.',
+  },
+];
 
 const assignableRoles = (actorRole: unknown): UserRole[] =>
   USER_ROLES.filter(
@@ -113,12 +127,19 @@ const UserManageModal: React.FC<UserManageModalProps> = ({
   const [department, setDepartment] = useState('');
   const [desks, setDesks] = useState<DeskAccess[]>([]);
   const [marketingHead, setMarketingHead] = useState(false);
+  const [leadScope, setLeadScope] = useState<LeadScope>('all');
   const [useCustomMenus, setUseCustomMenus] = useState(false);
   const [menus, setMenus] = useState<string[]>([]);
   const [writeMenus, setWriteMenus] = useState<string[]>([]);
   const [nextPassword, setNextPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const roleDefaults = useMemo(() => roleDefaultRoutes(usertype), [usertype]);
+  const openScreens = useCustomMenus ? menus : roleDefaults;
+  // A salesperson only ever sees their own leads, so there is nothing to pick for them.
+  const canPickLeads =
+    !['super_admin', 'customer'].includes(usertype) &&
+    !(usertype === 'sales' && crmRole === 'salesperson') &&
+    (openScreens === null || openScreens.some((r) => LEAD_SCREENS.test(r)));
   const phoneDigits = phone.replace(/\D/g, '').slice(-10);
   const canEditEmail = canWrite && !isSelf && actorRole === 'super_admin';
   const nextEmail = fullEmail(email);
@@ -158,6 +179,7 @@ const UserManageModal: React.FC<UserManageModalProps> = ({
         : defaultDeskAccessForRole(user.usertype),
     );
     setMarketingHead(Boolean(user.marketingHead));
+    setLeadScope(savedLeadScope(user));
     setNextPassword('');
     setShowPassword(false);
   }, [open, user]);
@@ -182,6 +204,7 @@ const UserManageModal: React.FC<UserManageModalProps> = ({
         department: department || undefined,
         deskAccess: desks,
         marketingHead: usertype === 'marketing' ? marketingHead : false,
+        ...(canPickLeads && leadScope !== savedLeadScope(user) ? { leadScope } : {}),
         ...(useCustomMenus
           ? {
               menuAccess: menus,
@@ -727,6 +750,43 @@ const UserManageModal: React.FC<UserManageModalProps> = ({
               </Stack>
             )}
           </Box>
+
+          {canPickLeads ? (
+            <>
+              <Divider />
+              <Box>
+                <Typography id="lead-scope-title" variant="subtitle2" sx={{ fontWeight: 700, mb: 0.5 }}>
+                  Which leads can they see
+                </Typography>
+                <Typography variant="caption" color="text.secondary" display="block" sx={{ mb: 1 }}>
+                  Works on every screen that shows leads, and starts as soon as you save.
+                </Typography>
+                <RadioGroup
+                  aria-labelledby="lead-scope-title"
+                  value={leadScope}
+                  onChange={(e) => setLeadScope(e.target.value as LeadScope)}
+                >
+                  {LEAD_SCOPE_OPTIONS.map((option) => (
+                    <FormControlLabel
+                      key={option.value}
+                      value={option.value}
+                      disabled={!canWrite}
+                      control={<Radio size="small" />}
+                      sx={{ alignItems: 'flex-start', mb: 0.5 }}
+                      label={
+                        <Box sx={{ pt: 0.875 }}>
+                          <Typography variant="body2">{option.label}</Typography>
+                          <Typography variant="caption" color="text.secondary" display="block">
+                            {option.hint}
+                          </Typography>
+                        </Box>
+                      }
+                    />
+                  ))}
+                </RadioGroup>
+              </Box>
+            </>
+          ) : null}
 
           {canWrite ? <Divider /> : null}
 

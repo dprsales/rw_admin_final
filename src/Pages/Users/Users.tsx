@@ -81,6 +81,7 @@ export interface AdminUser {
   menuAccess?: string[] | null;
   menuWriteAccess?: string[] | null;
   deskAccess?: string[] | null;
+  leadScope?: string | null;
   accessEnabled?: boolean;
   createdAt?: string;
 }

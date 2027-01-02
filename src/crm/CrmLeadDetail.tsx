@@ -54,6 +54,8 @@ type ApiLeadDetail = LeadWorkFields & {
   ownerId?: string | null;
   ownerName?: string | null;
   ownedByMe?: boolean;
+  /** A teammate has it and this person may only look (set in Users). */
+  viewOnly?: boolean;
 };
 
 /** Funnel colour on the stage chip, same meaning as admin Leads. */
@@ -230,7 +232,7 @@ const CrmLeadDetail: React.FC = () => {
   const hasPhone = row.phone.replace(/\D/g, '').length >= 10;
   const doNotCall = Boolean(api.doNotCall);
   // Leads screen set to Read only in People and access: view the lead, no saving.
-  const canSave = crmCanWrite('leads');
+  const canSave = crmCanWrite('leads') && !api.viewOnly;
   const canLogCall = canSave && hasPhone && !doNotCall;
   // A wrong email is corrected by a super admin or CRM Admin only. The server checks the same.
   const canFixEmail = canSave && crmRole === 'crm_admin';
@@ -284,7 +286,7 @@ const CrmLeadDetail: React.FC = () => {
               Age · {ageLabel(row.ageDays)}
             </span>
           </div>
-          {hasPhone && !doNotCall ? (
+          {hasPhone && !doNotCall && !api.viewOnly ? (
             <p className="crm-lead-tip">After a call, save what happened in After the call. The stage follows the outcome.</p>
           ) : null}
         </div>
@@ -313,6 +315,10 @@ const CrmLeadDetail: React.FC = () => {
           Do not call is on for this lead{api.ndncNote ? `: ${api.ndncNote}` : ''}. Call and WhatsApp are
           blocked. Remove the flag in Requirement and consent only if the person agreed again.
         </p>
+      ) : null}
+
+      {api.viewOnly ? (
+        <p className="crm-banner">{ownerLabel} has this lead. You can see it, but not change it.</p>
       ) : null}
 
       <div className="crm-lead-grid">

@@ -8,7 +8,7 @@ import { crmCanWrite } from './crmAccess';
 import type { CrmLeadRow } from './crmLeadRows';
 import { greeting, sender, WHATSAPP_MESSAGES, whatsappLink, type WhatsAppMessage } from './whatsappMessages';
 
-type Lead = Pick<CrmLeadRow, 'id' | 'name' | 'phone' | 'linkedProject'>;
+type Lead = Pick<CrmLeadRow, 'id' | 'name' | 'phone' | 'linkedProject' | 'viewOnly'>;
 
 const WhatsAppDialog: React.FC<{ lead: Lead; onClose: () => void }> = ({ lead, onClose }) => {
   const queryClient = useQueryClient();
@@ -111,7 +111,7 @@ const CrmWhatsAppButton: React.FC<{ lead: Lead; className: string }> = ({ lead, 
       WhatsApp
     </>
   );
-  if (!crmCanWrite('leads')) {
+  if (lead.viewOnly || !crmCanWrite('leads')) {
     return (
       <a className={className} href={whatsappLink(lead.phone)} target="_blank" rel="noreferrer">
         {label}

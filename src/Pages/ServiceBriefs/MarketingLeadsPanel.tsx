@@ -497,7 +497,7 @@ const MarketingLeadsPanel: React.FC<MarketingLeadsPanelProps> = ({
             <ListItemText>Follow-up and notes</ListItemText>
           </MenuItem>
         ) : null}
-        {menu && canWrite && hasLeadBrief(menu.lead) ? (
+        {menu && canWrite && !menu.lead.viewOnly && hasLeadBrief(menu.lead) ? (
           <MenuItem
             onClick={() => {
               setEditLead(menu.lead);
