@@ -46,7 +46,11 @@ import {
   leadFiltersToParams,
   type LeadFilterValues,
 } from './LeadFilters';
+import TimerOutlinedIcon from '@mui/icons-material/TimerOutlined';
+import CheckCircleOutlineIcon from '@mui/icons-material/CheckCircleOutline';
 import { HeatChip, SourceChip, StageChip } from './leadChips';
+import { clockTime, useLeadClock, type LeadClock } from './leadClock';
+import StatusShare from './StatusShare';
 import { realEmail } from '../../Components/Inputs/LeadEmail';
 
 type OwnerFilterOption = {
@@ -99,6 +103,8 @@ export interface Lead {
   decisionMaker?: string;
   channelPartnerId?: string;
   firstCallAt?: string;
+  clock?: LeadClock;
+  doNotCall?: boolean;
   contentDownloadCount?: number;
   contentDownloads?: Array<{
     title?: string;
@@ -601,6 +607,33 @@ function downloadTextFile(filename: string, content: string, mime: string) {
   URL.revokeObjectURL(url);
 }
 
+const CLOCK_COLOR = { wait: tokens.warningText, late: tokens.dangerText, done: tokens.text, quiet: tokens.textMuted };
+
+/** How long the lead waited until someone attended to it. Counts by itself until then. */
+function ResponseCell({ lead }: { lead: Pick<Lead, 'clock' | 'stage' | 'doNotCall'> }) {
+  const words = useLeadClock(lead);
+  if (!words) return <Typography variant="caption" sx={{ color: tokens.textMuted }}>-</Typography>;
+  return (
+    <Box
+      title={words.title}
+      sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.75, color: CLOCK_COLOR[words.tone], fontVariantNumeric: 'tabular-nums' }}
+    >
+      {words.tone === 'quiet' ? null : words.tone === 'done' ? (
+        <CheckCircleOutlineIcon sx={{ fontSize: 17, color: tokens.successText }} />
+      ) : (
+        <TimerOutlinedIcon sx={{ fontSize: 17 }} />
+      )}
+      {words.tone === 'wait' || words.tone === 'late' ? (
+        <Box component="span" aria-label={`Waiting ${words.value}`} sx={{ fontSize: 14, fontWeight: 700 }}>{words.value}</Box>
+      ) : (
+        <Typography variant="caption">
+          {words.label}{words.value ? <b> {words.value}</b> : null}
+        </Typography>
+      )}
+    </Box>
+  );
+}
+
 export function KrisahStatusChip({ lead }: { lead: Pick<Lead, 'source' | 'pageSource' | 'krisahDone' | 'krisahScore' | 'krisahInviteSentAt'> }) {
   const key = krisahStatusKey(lead);
   if (key === 'none') {
@@ -731,17 +764,23 @@ const AllLeads: React.FC = () => {
   }, [searchText]);
 
   // Every filter runs on the server, so the count and pages are for the whole lead book.
+  const listParams = useMemo(
+    () => ({
+      // Office Leads is the whole company book: Brand, Social and HH leads included.
+      includeMarketing: true,
+      ...serverFilters,
+      ...(phoneFilter ? { phone: phoneFilter } : {}),
+      ...(nameQuery ? { q: nameQuery } : {}),
+    }),
+    [serverFilters, phoneFilter, nameQuery],
+  );
   const { data, isPending, error } = useQuery<LeadsApiResponse, Error>({
     queryKey: ['leads', currentPage, rowsPerPage, serverFilters, phoneFilter, nameQuery],
     queryFn: () =>
       getLeads({
         page: currentPage,
         limit: rowsPerPage,
-        // Office Leads is the whole company book: Brand, Social and HH leads included.
-        includeMarketing: true,
-        ...serverFilters,
-        ...(phoneFilter ? { phone: phoneFilter } : {}),
-        ...(nameQuery ? { q: nameQuery } : {}),
+        ...listParams,
       }),
     placeholderData: (prev) => prev,
   });
@@ -1279,6 +1318,14 @@ const AllLeads: React.FC = () => {
         onApply={applyFilters}
       />
 
+      <StatusShare
+        params={listParams}
+        stages={filters.stages}
+        temperatures={filters.temperatures}
+        onStages={(stages) => applyFilters({ ...filters, stages })}
+        onTemperatures={(temperatures) => applyFilters({ ...filters, temperatures })}
+      />
+
       <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mb: 1 }}>
         Scroll the table sideways to see source, campaign, KRISAH, AI call, email and more.
       </Typography>
@@ -1317,7 +1364,7 @@ const AllLeads: React.FC = () => {
         </Box>
         )}
 
-        <Table stickyHeader sx={{ minWidth: 2140 }}>
+        <Table stickyHeader sx={{ minWidth: 2340 }}>
           <TableHead>
             <TableRow>
               <TableCell
@@ -1338,6 +1385,7 @@ const AllLeads: React.FC = () => {
                 'Name',
                 'Phone',
                 'Date in',
+                'Response time',
                 'Next follow-up',
                 'Notes',
                 'Stage',
@@ -1372,7 +1420,7 @@ const AllLeads: React.FC = () => {
           <TableBody>
             {paginatedRows.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={19}>
+                <TableCell colSpan={20}>
                   <EmptyState
                     title="No leads found"
                     description={
@@ -1417,7 +1465,12 @@ const AllLeads: React.FC = () => {
                   <Typography variant="caption">{lead.phoneNumber || '-'}</Typography>
                 </TableCell>
                 <TableCell sx={{ padding: '8px 12px', whiteSpace: 'nowrap' }}>
-                  <Typography variant="caption">{leadDateIn(lead)}</Typography>
+                  <Typography variant="caption">
+                    {[leadDateIn(lead), clockTime(lead.formSubmittedAt || lead.createdAt)].filter(Boolean).join(', ')}
+                  </Typography>
+                </TableCell>
+                <TableCell sx={{ padding: '8px 12px', whiteSpace: 'nowrap' }}>
+                  <ResponseCell lead={lead} />
                 </TableCell>
                 <TableCell sx={{ padding: '8px 12px', whiteSpace: 'nowrap' }}>
                   <Typography variant="caption">

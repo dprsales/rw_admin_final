@@ -25,6 +25,8 @@ import {
 } from './crmLeadRows';
 import { isPhoneQuery, phoneNeedle } from './crmLeadSearch';
 import { STAGE_LABEL } from '../Pages/Leads/Leads';
+import { useLeadClock } from '../Pages/Leads/leadClock';
+import TimerOutlinedIcon from '@mui/icons-material/TimerOutlined';
 import { linkLabels, linkParams } from './crmListLink';
 
 type FilterKey =
@@ -115,6 +117,20 @@ function FollowUpCell({ row }: { row: CrmLeadRow }) {
       }
     >
       {row.followUpDue && !unset ? `Overdue · ${row.followUp}` : row.followUp}
+    </span>
+  );
+}
+
+function ResponseCell({ row }: { row: CrmLeadRow }) {
+  const words = useLeadClock({ clock: row.clock, stage: row.stageKey, doNotCall: row.doNotCall });
+  if (!words) return <span className="crm-leads__muted">-</span>;
+  return (
+    <span className={`crm-first-call is-${words.tone}`} title={words.title}>
+      {words.tone === 'wait' || words.tone === 'late' ? <TimerOutlinedIcon fontSize="inherit" aria-hidden="true" /> : null}
+      <span>
+        {words.label}
+        {words.value ? <strong> {words.value}</strong> : null}
+      </span>
     </span>
   );
 }
@@ -420,6 +436,7 @@ const CrmLeads: React.FC = () => {
                 <th scope="col">Temp</th>
                 <th scope="col">Stage</th>
                 <th scope="col">Source</th>
+                <th scope="col">Response time</th>
                 <th scope="col">Next follow-up</th>
                 <th scope="col">Age</th>
               </tr>
@@ -427,13 +444,13 @@ const CrmLeads: React.FC = () => {
             <tbody>
               {firstLoad ? (
                 <tr>
-                  <td colSpan={8} className="crm-leads-empty">
+                  <td colSpan={9} className="crm-leads-empty">
                     <CrmEmpty title="Loading leads" hint="One moment." />
                   </td>
                 </tr>
               ) : rows.length === 0 ? (
                 <tr>
-                  <td colSpan={8} className="crm-leads-empty">
+                  <td colSpan={9} className="crm-leads-empty">
                     <CrmEmpty
                       title={
                         error
@@ -501,6 +518,9 @@ const CrmLeads: React.FC = () => {
                       </span>
                     </td>
                     <td>
+                      <ResponseCell row={row} />
+                    </td>
+                    <td>
                       <FollowUpCell row={row} />
                     </td>
                     <td>
@@ -559,6 +579,9 @@ const CrmLeads: React.FC = () => {
                   {row.stage}
                   <span aria-hidden="true"> · </span>
                   {row.source}
+                </p>
+                <p className="crm-leads-card__meta">
+                  Response time: <ResponseCell row={row} />
                 </p>
                 <p className="crm-leads-card__meta">
                   Follow-up: <FollowUpCell row={row} />

@@ -124,6 +124,38 @@ export type GetLeadsParams = {
   src?: string;
 };
 
+/** The list's filters as the API reads them. */
+const leadFilterQuery = (params: GetLeadsParams) => ({
+  ...(params.ownerId ? { ownerId: params.ownerId } : {}),
+  ...(params.projectId ? { projectId: params.projectId } : {}),
+  ...(params.stage ? { stage: params.stage } : {}),
+  ...(params.phone ? { phone: params.phone } : {}),
+  ...(params.source ? { source: params.source } : {}),
+  ...(params.type ? { type: params.type } : {}),
+  ...(params.temperature ? { temperature: params.temperature } : {}),
+  ...(params.followUp ? { followUp: params.followUp } : {}),
+  ...(params.q ? { q: params.q } : {}),
+  ...(params.crmSource ? { crmSource: params.crmSource } : {}),
+  ...(params.service ? { service: params.service } : {}),
+  ...(params.track ? { track: params.track } : {}),
+  ...(params.includeMarketing ? { includeMarketing: '1' } : {}),
+  ...(params.krisah ? { krisah: params.krisah } : {}),
+  ...(params.createdFrom ? { createdFrom: params.createdFrom } : {}),
+  ...(params.createdTo ? { createdTo: params.createdTo } : {}),
+  open: params.open,
+  untouched: params.untouched,
+  work: params.work,
+  calledFrom: params.calledFrom,
+  calledTo: params.calledTo,
+  calledBy: params.calledBy,
+  closedFrom: params.closedFrom,
+  closedTo: params.closedTo,
+  visitFrom: params.visitFrom,
+  visitTo: params.visitTo,
+  projectText: params.projectText,
+  src: params.src,
+});
+
 /**
  * Day 11: paged list; optional owner / project / stage / phone filters.
  * Pass ownerId `unassigned` for the open pool (managers), or `me` for the signed-in user.
@@ -132,40 +164,17 @@ export type GetLeadsParams = {
  */
 export const getLeads = async (params: GetLeadsParams = {}) => {
   const response = await http.get('/leads', {
-    params: {
-      page: params.page ?? 1,
-      limit: params.limit ?? 25,
-      ...(params.ownerId ? { ownerId: params.ownerId } : {}),
-      ...(params.projectId ? { projectId: params.projectId } : {}),
-      ...(params.stage ? { stage: params.stage } : {}),
-      ...(params.phone ? { phone: params.phone } : {}),
-      ...(params.source ? { source: params.source } : {}),
-      ...(params.type ? { type: params.type } : {}),
-      ...(params.temperature ? { temperature: params.temperature } : {}),
-      ...(params.followUp ? { followUp: params.followUp } : {}),
-      ...(params.q ? { q: params.q } : {}),
-      ...(params.crmSource ? { crmSource: params.crmSource } : {}),
-      ...(params.service ? { service: params.service } : {}),
-      ...(params.track ? { track: params.track } : {}),
-      ...(params.includeMarketing ? { includeMarketing: '1' } : {}),
-      ...(params.krisah ? { krisah: params.krisah } : {}),
-      ...(params.createdFrom ? { createdFrom: params.createdFrom } : {}),
-      ...(params.createdTo ? { createdTo: params.createdTo } : {}),
-      open: params.open,
-      untouched: params.untouched,
-      work: params.work,
-      calledFrom: params.calledFrom,
-      calledTo: params.calledTo,
-      calledBy: params.calledBy,
-      closedFrom: params.closedFrom,
-      closedTo: params.closedTo,
-      visitFrom: params.visitFrom,
-      visitTo: params.visitTo,
-      projectText: params.projectText,
-      src: params.src,
-    },
+    params: { page: params.page ?? 1, limit: params.limit ?? 25, ...leadFilterQuery(params) },
   });
   return response.data; // { totalCount, page, limit, totalPages, leads }
+};
+
+export type ShareCounts = { total: number; counts: Record<string, number> };
+
+/** Each stage and heat of the same leads the list is showing. */
+export const getLeadStatusShare = async (params: GetLeadsParams = {}) => {
+  const response = await http.get('/leads/meta/status-share', { params: leadFilterQuery(params) });
+  return response.data as { stages: ShareCounts; temperatures: ShareCounts };
 };
 
 export const getLeadDetails = (leadId: string) => {

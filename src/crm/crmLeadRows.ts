@@ -4,6 +4,7 @@ import {
   STAGE_LABEL,
   TEMPERATURE_LABEL,
 } from '../Pages/Leads/Leads';
+import type { LeadClock } from '../Pages/Leads/leadClock';
 
 export type CrmTemp = 'hot' | 'warm' | 'cold' | 'dead';
 
@@ -29,6 +30,7 @@ export type CrmLeadRow = {
   followUpAt: string | null;
   ageDays: number;
   createdAt: string | null;
+  clock: LeadClock | null;
 };
 
 /** Shown when a lead has no project yet ("Unassigned" is kept for no owner). */
@@ -50,6 +52,7 @@ type ApiLead = {
   source?: string;
   nextFollowUpAt?: string;
   createdAt?: string;
+  clock?: LeadClock;
 };
 
 function asTemp(value?: string): CrmTemp | null {
@@ -169,5 +172,6 @@ export function mapApiLeadToCrmRow(lead: ApiLead): CrmLeadRow | null {
     followUpAt: follow.at,
     ageDays: ageDaysFrom(lead.createdAt),
     createdAt,
+    clock: lead.clock || null,
   };
 }

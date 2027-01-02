@@ -6884,3 +6884,23 @@ button.crm-day-list__more { width: 100%; border: 0; background: none; font-famil
   .crm-day-row.is-timed .crm-day-row__actions { margin-top: 6px; }
 }
 @media (max-width: 560px) { .crm-tmrw__time { flex-basis: 84px; } }
+
+/* Response time: how long the lead waited */
+.crm-first-call { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.crm-first-call.is-quiet, .crm-leads-table .crm-first-call.is-quiet { color: var(--crm-muted); }
+.crm-first-call.is-wait, .crm-day-row__time.is-wait span { color: #f2b857; }
+.crm-first-call.is-late, .crm-day-row__time.is-late span { color: #ff8a80; }
+p.crm-day-row__time.crm-first-call { white-space: normal; }
+.crm-day-row__time.is-quiet strong { font-size: 13px; color: var(--crm-muted); }
+/* Nine columns since Response time was added: tighter cells so names stay on one line. */
+.crm-list-v2 .crm-leads-table th, .crm-list-v2 .crm-leads-table td { padding-left: 11px; padding-right: 11px; }
+.crm-list-v2 .crm-leads-table th:first-child, .crm-list-v2 .crm-leads-table td:first-child { padding-left: 16px; }
+.crm-leads-table .crm-leads__who { min-width: 148px; }
+.crm-leads-table .crm-first-call strong { display: block; }
+.crm-first-call { display: inline-flex; align-items: center; gap: 6px; vertical-align: middle; }
+.crm-first-call > svg { flex: none; font-size: 17px; }
+p.crm-day-row__time.crm-first-call { display: block; }
+.crm-day-row__time.crm-first-call strong { display: flex; align-items: center; gap: 5px; white-space: nowrap; }
+.crm-day-row__time.is-wait svg { color: #f2b857; }
+.crm-day-row__time.is-late svg { color: #ff8a80; }
+.crm-day-row__time.is-done span { color: var(--crm-muted); }

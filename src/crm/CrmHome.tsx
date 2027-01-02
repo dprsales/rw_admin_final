@@ -21,6 +21,8 @@ import CrmWhatsAppButton from './CrmWhatsApp';
 import { leadListLink, type ListLink } from './crmListLink';
 import { clockText, dayKey, fmt, plural } from './crmWork';
 import { plannedTime } from './followUpTime';
+import { useLeadClock } from '../Pages/Leads/leadClock';
+import TimerOutlinedIcon from '@mui/icons-material/TimerOutlined';
 import CrmWorkChart from './CrmWorkChart';
 import { CALL_OUTCOMES } from './callStage';
 
@@ -41,18 +43,37 @@ function TempPill({ temperature }: { temperature: CrmTemp | null }) {
   return <span className={`crm-temp crm-temp--${temperature}`}>{temperature}</span>;
 }
 
+/** The first-call list: how long this person has been waiting leads the row. */
+function WaitTime({ row }: { row: CrmLeadRow }) {
+  const words = useLeadClock({ clock: row.clock, stage: row.stageKey, doNotCall: row.doNotCall });
+  if (!words) return <p className="crm-day-row__time" />;
+  const running = words.tone === 'wait' || words.tone === 'late';
+  return (
+    <p className={`crm-day-row__time crm-first-call is-${words.tone}`} title={words.title}>
+      <strong>
+        {running ? <TimerOutlinedIcon fontSize="inherit" aria-hidden="true" /> : null}
+        {running ? words.value : words.tone === 'done' ? 'No call yet' : words.label}
+      </strong>
+      {running || words.tone === 'done' ? <span>{`${words.label} ${running ? '' : words.value}`.trim()}</span> : null}
+    </p>
+  );
+}
+
 type DayRowProps = {
   row: CrmLeadRow;
   called?: { at: string; outcome: string };
   /** Set on the lists that run by follow-up time: the time leads the row. */
   now?: number;
+  /** Set on the first-call list. */
+  waiting?: boolean;
 };
 
-function DayRow({ row, called, now }: DayRowProps) {
+function DayRow({ row, called, now, waiting }: DayRowProps) {
   const phone = row.phone.replace(/\D/g, '').slice(-10);
   const planned = now && row.followUpAt ? plannedTime(row.followUpAt, now) : null;
   return (
-    <article className={`crm-day-row${planned ? ' is-timed' : ''}`}>
+    <article className={`crm-day-row${planned || waiting ? ' is-timed' : ''}`}>
+      {waiting ? <WaitTime row={row} /> : null}
       {planned ? (
         <p className="crm-day-row__time">
           <strong>{planned.time}</strong>
@@ -339,6 +360,7 @@ const CrmHome: React.FC = () => {
                     key={row.id}
                     row={row}
                     called={group.key === 'called' ? day?.calledToday[row.id] : undefined}
+                    waiting={group.key === 'fresh'}
                     now={group.key === 'today' || group.key === 'overdue' ? now : undefined}
                   />
                 ))}
