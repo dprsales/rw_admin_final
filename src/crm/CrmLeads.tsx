@@ -433,7 +433,7 @@ const CrmLeads: React.FC = () => {
                 <th scope="col">Name</th>
                 <th scope="col">Owner</th>
                 <th scope="col">Project</th>
-                <th scope="col">Temp</th>
+                <th scope="col">Status</th>
                 <th scope="col">Stage</th>
                 <th scope="col">Source</th>
                 <th scope="col">Response time</th>

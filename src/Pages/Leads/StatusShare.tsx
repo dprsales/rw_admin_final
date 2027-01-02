@@ -32,7 +32,7 @@ type Props = {
   onTemperatures: (next: string[]) => void;
 };
 
-/** All leads in the list as 100%, split by stage or by heat. Tap one to show only those leads. */
+/** All leads in the list as 100%, split by stage or by status (hot, warm, cold, dead). Tap one to show only those leads. */
 export default function StatusShare({ params, stages, temperatures, onStages, onTemperatures }: Props) {
   const [view, setView] = useState<'stage' | 'heat'>('stage');
   // Under the 'leads' key, so saving anything on a lead refreshes it with the table.
@@ -57,7 +57,7 @@ export default function StatusShare({ params, stages, temperatures, onStages, on
   return (
     <Paper
       component="section"
-      aria-label="Leads by stage and heat"
+      aria-label="Leads by stage and status"
       elevation={0}
       sx={{ mb: 2, px: 2, pt: 1.5, pb: 1, borderRadius: '10px', border: `1px solid ${tokens.border}` }}
     >
@@ -80,7 +80,7 @@ export default function StatusShare({ params, stages, temperatures, onStages, on
           }}
         >
           <ToggleButton value="stage">Stage</ToggleButton>
-          <ToggleButton value="heat">Heat</ToggleButton>
+          <ToggleButton value="heat">Status</ToggleButton>
         </ToggleButtonGroup>
       </Box>
 

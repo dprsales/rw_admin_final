@@ -238,7 +238,7 @@ export function CallOutcomeCard({ lead }: { lead: LeadWorkFields }) {
           </div>
         </div>
         <div className="crm-form__field">
-          <FieldLabel id={`call-temp-${lead._id}`} info="Temperature" />
+          <FieldLabel id={`call-temp-${lead._id}`} info="Status" />
           <CrmSelect
             labelledBy={`call-temp-${lead._id}`}
             value={closing || lead.stage === 'lost' ? 'dead' : temperature}
@@ -623,7 +623,7 @@ export function AssignOwnerCard({
 /** What each field is for, one tap away on the small info icon. */
 const FIELD_INFO = {
   Stage: 'How far this lead has reached. It moves by itself after each call. Change it here for a site visit done, token or booking.',
-  Temperature: 'How likely they are to buy. Hot: ready soon. Warm: interested. Cold: not sure yet. Dead: will not buy, so the lead becomes Lost.',
+  Status: 'How likely they are to buy. Hot: ready soon. Warm: interested. Cold: not sure yet. Dead: will not buy, so the lead becomes Lost.',
   'Lost reason': 'Why they are not buying. Saving it moves the lead to Lost and marks it Dead.',
   'Next follow-up': 'When to contact them again. The lead shows in My Day on that day.',
 } as const;
@@ -733,7 +733,7 @@ export function WorkingFieldsCard({
         </div>
         {withTemperature ? (
           <div className="crm-form__field">
-            <FieldLabel id={`temp-${lead._id}`} info="Temperature" />
+            <FieldLabel id={`temp-${lead._id}`} info="Status" />
             <CrmSelect
               labelledBy={`temp-${lead._id}`}
               value={form.temperature}

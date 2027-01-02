@@ -263,7 +263,7 @@ const MarketingLeadsPanel: React.FC<MarketingLeadsPanelProps> = ({
     detailColumn.header,
     ...(showSourceColumn ? ['Source'] : []),
     'Stage',
-    'Heat',
+    'Status',
     'Phone',
     'Next follow-up',
     'Added',

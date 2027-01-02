@@ -322,7 +322,7 @@ const AddLeadDialog: React.FC<AddLeadDialogProps> = ({ open, onClose, onCreated,
             {formTrack ? null : (
             <Grid item xs={12} sm={6}>
               <ProjectPicker
-                label="Project (optional)"
+                label="Project name (optional)"
                 value={project}
                 onChange={(next) => {
                   setProjectTouched(true);
@@ -407,7 +407,7 @@ const AddLeadDialog: React.FC<AddLeadDialogProps> = ({ open, onClose, onCreated,
             )}
             <Grid item xs={12} sm={6}>
               <TextField
-                label="Campaign / label"
+                label="Campaign name"
                 value={formTrack ? serviceName : campaign}
                 onChange={(e) => setCampaign(e.target.value)}
                 disabled={Boolean(formTrack)}
@@ -446,7 +446,7 @@ const AddLeadDialog: React.FC<AddLeadDialogProps> = ({ open, onClose, onCreated,
                 disableClearable
                 blurOnSelect
                 renderInput={(params) => (
-                  <TextField {...params} label="Temperature" placeholder="Search" />
+                  <TextField {...params} label="Status" placeholder="Search" />
                 )}
               />
             </Grid>

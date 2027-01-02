@@ -4,6 +4,7 @@ import {
   NEXT_ACTION_OPTIONS,
   STAGE_LABEL,
   TEMPERATURE_LABEL,
+  enquiryTypeLabel,
 } from '../Pages/Leads/Leads';
 import { RESUME_STATUS_LABELS } from '../Pages/Applications/resumeBankShared';
 import { CALL_OUTCOMES } from './callStage';
@@ -15,7 +16,7 @@ const FIELD: Record<string, string> = {
   email: 'Email',
   stage: 'Stage',
   status: 'Status',
-  temperature: 'Temperature',
+  temperature: 'Status',
   ownerId: 'Owner',
   projectId: 'Project link',
   projectName: 'Project',
@@ -34,7 +35,7 @@ const FIELD: Record<string, string> = {
   crmSource: 'Source',
   sourceLabel: 'Source name',
   channelPartnerId: 'Channel partner link',
-  type: 'Form type',
+  type: 'Enquiry for',
   formTrack: 'Service',
   recommendedService: 'Suggested service',
   message: 'Message',
@@ -101,6 +102,7 @@ export function valueText(field: string, value: unknown): string {
   if (field === 'stage') return STAGE_LABEL[text] || text;
   if (field === 'temperature') return TEMPERATURE_LABEL[text] || text;
   if (field === 'lostReason') return LOST_REASON_LABEL[text] || text;
+  if (field === 'type') return enquiryTypeLabel(text);
   if (field === 'crmSource') return CRM_SOURCE_LABEL[text] || text;
   if (field === 'nextAction') return NEXT[text] || text;
   if (Array.isArray(value)) return value.map(String).join(', ');

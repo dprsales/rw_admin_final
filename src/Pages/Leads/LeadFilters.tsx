@@ -47,6 +47,7 @@ export type LeadFilterField =
   | 'temperature'
   | 'service'
   | 'krisah'
+  | 'contact'
   | 'followUp'
   | 'created';
 
@@ -57,6 +58,8 @@ export type LeadFilterValues = {
   temperatures: string[];
   services: string[];
   krisah: Exclude<KrisahStatus, 'none'> | '';
+  hasEmail: '' | 'yes' | 'no';
+  hasPhone: '' | 'yes' | 'no';
   followUp: '' | 'today' | 'overdue' | 'none';
   createdFrom: string;
   createdTo: string;
@@ -69,12 +72,19 @@ export const EMPTY_LEAD_FILTERS: LeadFilterValues = {
   temperatures: [],
   services: [],
   krisah: '',
+  hasEmail: '',
+  hasPhone: '',
   followUp: '',
   createdFrom: '',
   createdTo: '',
 };
 
 export type OwnerOption = { value: string; label: string };
+
+const ownerText = (owner: string, options: OwnerOption[]) =>
+  owner === 'unassigned'
+    ? 'Unassigned pool'
+    : `Assigned to: ${options.find((o) => o.value === owner)?.label || 'Selected'}`;
 
 // Leads.tsx imports this file and this file imports Leads.tsx labels, so read those labels
 // only inside functions (at render), never at module load.
@@ -96,6 +106,15 @@ const KRISAH_OPTIONS: { value: Exclude<KrisahStatus, 'none'>; label: string }[] 
   { value: 'invite_sent', label: 'Invite sent' },
   { value: 'completed', label: 'Completed' },
 ];
+
+const CONTACT_OPTIONS = [
+  { field: 'hasEmail', value: 'yes', label: 'Has email' },
+  { field: 'hasEmail', value: 'no', label: 'No email' },
+  { field: 'hasPhone', value: 'yes', label: 'Has phone' },
+  { field: 'hasPhone', value: 'no', label: 'No phone' },
+] as const;
+
+const pickedContact = (value: LeadFilterValues) => CONTACT_OPTIONS.filter((o) => value[o.field] === o.value);
 
 const FOLLOW_UP_OPTIONS: { value: LeadFilterValues['followUp']; label: string }[] = [
   { value: 'today', label: 'Due today' },
@@ -125,6 +144,7 @@ export function countActiveLeadFilters(value: LeadFilterValues): number {
   if (value.temperatures.length) n += 1;
   if (value.services.length) n += 1;
   if (value.krisah) n += 1;
+  if (value.hasEmail || value.hasPhone) n += 1;
   if (value.followUp) n += 1;
   if (value.createdFrom || value.createdTo) n += 1;
   return n;
@@ -134,17 +154,18 @@ export function countActiveLeadFilters(value: LeadFilterValues): number {
 export function describeLeadFilters(value: LeadFilterValues, ownerOptions: OwnerOption[] = []): string[] {
   const lines: string[] = [];
   if (value.owner) {
-    lines.push(`Owner: ${ownerOptions.find((o) => o.value === value.owner)?.label || value.owner}`);
+    lines.push(ownerText(value.owner, ownerOptions));
   }
   if (value.crmSources.length) {
-    lines.push(`Source: ${value.crmSources.map((s) => CRM_SOURCE_LABEL[s] || s).join(', ')}`);
+    lines.push(`Lead source: ${value.crmSources.map((s) => CRM_SOURCE_LABEL[s] || s).join(', ')}`);
   }
   if (value.stages.length) lines.push(`Stage: ${value.stages.map(stageShortLabel).join(', ')}`);
   if (value.temperatures.length) {
-    lines.push(`Heat: ${value.temperatures.map((t) => TEMPERATURE_LABEL[t] || t).join(', ')}`);
+    lines.push(`Status: ${value.temperatures.map((t) => TEMPERATURE_LABEL[t] || t).join(', ')}`);
   }
   if (value.services.length) lines.push(`Service: ${value.services.map((s) => SERVICE_LABEL[s] || s).join(', ')}`);
   if (value.krisah) lines.push(`KRISAH: ${KRISAH_OPTIONS.find((o) => o.value === value.krisah)?.label}`);
+  if (pickedContact(value).length) lines.push(`Contact details: ${pickedContact(value).map((o) => o.label).join(', ')}`);
   if (value.followUp) lines.push(`Follow-up: ${FOLLOW_UP_OPTIONS.find((o) => o.value === value.followUp)?.label}`);
   if (value.createdFrom || value.createdTo) {
     lines.push(`Added: ${dayLabel(value.createdFrom) || 'any'} to ${dayLabel(value.createdTo) || 'today'}`);
@@ -161,6 +182,8 @@ export function leadFiltersToParams(value: LeadFilterValues) {
     ...(value.temperatures.length ? { temperature: value.temperatures.join(',') } : {}),
     ...(value.services.length ? { service: value.services.join(',') } : {}),
     ...(value.krisah ? { krisah: value.krisah } : {}),
+    ...(value.hasEmail ? { hasEmail: value.hasEmail } : {}),
+    ...(value.hasPhone ? { hasPhone: value.hasPhone } : {}),
     ...(value.followUp ? { followUp: value.followUp } : {}),
     ...(value.createdFrom ? { createdFrom: value.createdFrom } : {}),
     ...(value.createdTo ? { createdTo: value.createdTo } : {}),
@@ -221,7 +244,7 @@ export function ActiveLeadFilterChips({
   if (value.owner) {
     chips.push({
       key: 'owner',
-      label: `Owner: ${ownerOptions.find((o) => o.value === value.owner)?.label || 'Selected'}`,
+      label: ownerText(value.owner, ownerOptions),
       tone: neutralTone,
       remove: () => set({ owner: '' }),
     });
@@ -266,6 +289,14 @@ export function ActiveLeadFilterChips({
       remove: () => set({ krisah: '' }),
     });
   }
+  pickedContact(value).forEach((o) =>
+    chips.push({
+      key: o.field,
+      label: o.label,
+      tone: neutralTone,
+      remove: () => set({ [o.field]: '' }),
+    }),
+  );
   if (value.followUp) {
     chips.push({
       key: 'followUp',
@@ -469,7 +500,7 @@ export function LeadFiltersDrawer({
 
       <Stack spacing={3} sx={{ px: 2.5, py: 2.5, overflowY: 'auto', flex: 1 }}>
         {has('owner') && ownerOptions.length > 0 ? (
-          <Section title="Owner" hint="Unassigned pool is open work. Sales never see peers' leads.">
+          <Section title="Assigned to" hint="Unassigned pool is open work. Sales never see peers' leads.">
             <Autocomplete
               size="small"
               options={ownerOptions}
@@ -478,7 +509,7 @@ export function LeadFiltersDrawer({
               getOptionLabel={(o) => o.label}
               isOptionEqualToValue={(a, b) => a.value === b.value}
               disableClearable
-              renderInput={(params) => <TextField {...params} placeholder="Search owner" />}
+              renderInput={(params) => <TextField {...params} placeholder="Search by name" />}
               sx={{
                 '& .MuiOutlinedInput-root': {
                   bgcolor: tokens.input,
@@ -493,7 +524,7 @@ export function LeadFiltersDrawer({
         ) : null}
 
         {has('crmSource') ? (
-          <Section title="Source" hint="Where the lead came from. Pick one or more.">
+          <Section title="Lead source" hint="Where the lead came from. Pick one or more.">
             <Box sx={{ display: 'flex', gap: 0.75, flexWrap: 'wrap' }}>
               {crmSourceOptions().map((o) => (
                 <OptionChip
@@ -552,7 +583,7 @@ export function LeadFiltersDrawer({
         ) : null}
 
         {has('temperature') ? (
-          <Section title="Heat">
+          <Section title="Status">
             <Box sx={{ display: 'flex', gap: 0.75, flexWrap: 'wrap' }}>
               {TEMPERATURE_OPTIONS.map((o) => (
                 <OptionChip
@@ -591,6 +622,21 @@ export function LeadFiltersDrawer({
                   label={o.label}
                   selected={draft.services.includes(o.value)}
                   onClick={() => set({ services: toggle(draft.services, o.value) })}
+                />
+              ))}
+            </Box>
+          </Section>
+        ) : null}
+
+        {has('contact') ? (
+          <Section title="Contact details" hint="Pick one for email, one for phone, or both.">
+            <Box sx={{ display: 'grid', gap: 0.75, gridTemplateColumns: 'repeat(2, max-content)' }}>
+              {CONTACT_OPTIONS.map((o) => (
+                <OptionChip
+                  key={`${o.field}-${o.value}`}
+                  label={o.label}
+                  selected={draft[o.field] === o.value}
+                  onClick={() => set({ [o.field]: draft[o.field] === o.value ? '' : o.value })}
                 />
               ))}
             </Box>

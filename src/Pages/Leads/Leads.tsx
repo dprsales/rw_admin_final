@@ -63,6 +63,12 @@ function isLeadManagerSeat(): boolean {
   return role === 'admin' || role === 'super_admin';
 }
 
+/** They see every lead and who has it. Assigning and exporting here stay with admins. */
+function isLeadershipSeat(): boolean {
+  const role = String(Cookies.get('user_type') || '').toLowerCase();
+  return role === 'ceo' || role === 'director_sales' || role === 'director_ops';
+}
+
 // ----------------------
 // Type Declarations
 // ----------------------
@@ -254,6 +260,20 @@ export const FORM_TRACK_LABEL: Record<string, string> = {
   social_media: 'Social Media',
   happening_hyderabad: 'HH',
 };
+
+/** What the person asked about: the service form they filled, otherwise the lead type. */
+export function enquiryForLabel(lead: { type?: string; formTrack?: string | null }): string {
+  if (lead.formTrack) {
+    return (FORM_TRACK_LABEL[lead.formTrack] || lead.formTrack).replace(/ form$/, '');
+  }
+  return enquiryTypeLabel(lead.type);
+}
+
+export function enquiryTypeLabel(type?: string): string {
+  if (!type) return '-';
+  if (type === 'contact') return 'General enquiry';
+  return type.charAt(0).toUpperCase() + type.slice(1).replace(/_/g, ' ');
+}
 
 /** Brand, Social and HH brief leads: worked only on Branding and Marketing, never the sales desk. */
 export const MARKETING_TRACKS = ['branding', 'social_media', 'happening_hyderabad'] as const;
@@ -513,6 +533,10 @@ function leadDateIn(lead: Pick<Lead, 'formSubmittedAt' | 'createdAt'>): string {
   return formatLeadDate(lead.formSubmittedAt || lead.createdAt);
 }
 
+function leadDateTimeIn(lead: Pick<Lead, 'formSubmittedAt' | 'createdAt'>): string {
+  return [leadDateIn(lead), clockTime(lead.formSubmittedAt || lead.createdAt)].filter(Boolean).join(', ');
+}
+
 /**
  * Date out: closedAt when won / lost.
  * Falls back to updatedAt for older closed leads created before closedAt existed.
@@ -548,19 +572,19 @@ function buildLeadsCsv(
 ): string {
   const headers = [
     'Name',
-    'Company',
+    'Company name',
     'Phone',
     'Email',
-    'Source',
-    'Campaign',
+    'Lead source',
+    'Campaign name',
     'Stage',
-    'Heat',
+    'Status',
     'Owner',
-    'Project',
-    'Date in',
+    'Project name',
+    'Date in & time',
     'Date out',
     'Next follow-up',
-    'Type',
+    'Enquiry for',
   ];
   const lines = rows.map((lead) =>
     [
@@ -579,15 +603,13 @@ function buildLeadsCsv(
         ? TEMPERATURE_LABEL[lead.temperature] || lead.temperature
         : '',
       lead.ownerId
-        ? ownerNameById.get(String(lead.ownerId)) || 'Assigned'
+        ? ownerNameById.get(String(lead.ownerId)) || lead.ownerName || 'Assigned'
         : 'Unassigned',
       lead.projectName || '',
-      leadDateIn(lead),
+      leadDateTimeIn(lead),
       leadDateOut(lead),
       formatLeadDate(lead.nextFollowUpAt),
-      lead.formTrack
-        ? FORM_TRACK_LABEL[lead.formTrack] || lead.formTrack
-        : lead.type,
+      enquiryForLabel(lead),
     ]
       .map(csvEscape)
       .join(','),
@@ -606,6 +628,9 @@ function downloadTextFile(filename: string, content: string, mime: string) {
   link.remove();
   URL.revokeObjectURL(url);
 }
+
+/** Hidden from the table for now (2 Jan 2027). Both are still inside the lead. */
+const SHOW_KRISAH_AND_AI_CALL = false as boolean;
 
 const CLOCK_COLOR = { wait: tokens.warningText, late: tokens.dangerText, done: tokens.text, quiet: tokens.textMuted };
 
@@ -717,9 +742,10 @@ const AllLeads: React.FC = () => {
   const [exportRequestOpen, setExportRequestOpen] = useState(false);
   const [exportBusy, setExportBusy] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
-  const canFilterOwners = isLeadManagerSeat();
-  const canExportLeads = canFilterOwners;
-  const canImportLeads = canFilterOwners && canWrite;
+  const canAssignHere = isLeadManagerSeat();
+  const canFilterOwners = canAssignHere || isLeadershipSeat();
+  const canExportLeads = canAssignHere;
+  const canImportLeads = canAssignHere && canWrite;
 
   const ownersQuery = useQuery({
     queryKey: ['assignable-lead-owners', 'admin'],
@@ -734,7 +760,7 @@ const AllLeads: React.FC = () => {
       label: owner.name || owner.email || owner._id,
     }));
     return [
-      { value: '', label: 'All owners' },
+      { value: '', label: 'Everyone' },
       { value: 'unassigned', label: 'Unassigned pool' },
       ...people,
     ];
@@ -1106,7 +1132,9 @@ const AllLeads: React.FC = () => {
       <PageHeader
         title="Leads"
         description={
-          canFilterOwners
+          !canAssignHere && canFilterOwners
+            ? 'All leads and who each one is assigned to. Use Filters to see one person.'
+            : canAssignHere
             ? 'All leads. Use Filters for the unassigned pool. Assign to sales, then they only see their own leads. Export is manager-only.'
             : 'Your assigned leads only. Add a lead or ask a manager to assign from the open pool.'
         }
@@ -1307,6 +1335,7 @@ const AllLeads: React.FC = () => {
           "crmSource",
           "stage",
           "temperature",
+          "contact",
           "followUp",
           "service",
           "krisah",
@@ -1327,7 +1356,7 @@ const AllLeads: React.FC = () => {
       />
 
       <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mb: 1 }}>
-        Scroll the table sideways to see source, campaign, KRISAH, AI call, email and more.
+        Scroll the table sideways to see lead source, campaign, company, email and more.
       </Typography>
 
       {/* Wide interim columns: horizontal + vertical scroll */}
@@ -1364,7 +1393,7 @@ const AllLeads: React.FC = () => {
         </Box>
         )}
 
-        <Table stickyHeader sx={{ minWidth: 2340 }}>
+        <Table stickyHeader sx={{ minWidth: SHOW_KRISAH_AND_AI_CALL ? 2340 : 2120 }}>
           <TableHead>
             <TableRow>
               <TableCell
@@ -1384,20 +1413,19 @@ const AllLeads: React.FC = () => {
                 'S.No',
                 'Name',
                 'Phone',
-                'Date in',
+                'Date in & time',
                 'Response time',
                 'Next follow-up',
                 'Notes',
                 'Stage',
-                'Heat',
-                canFilterOwners ? 'Assign to' : 'Owner',
-                'Project',
-                'Source',
-                'Campaign',
-                'Company',
-                'Type',
-                'KRISAH',
-                'AI call',
+                'Status',
+                canAssignHere ? 'Assign to' : 'Assigned to',
+                'Project name',
+                'Lead source',
+                'Campaign name',
+                'Company name',
+                'Enquiry for',
+                ...(SHOW_KRISAH_AND_AI_CALL ? ['KRISAH', 'AI call'] : []),
                 'Date out',
                 'Email',
               ].map((text) => (
@@ -1420,7 +1448,7 @@ const AllLeads: React.FC = () => {
           <TableBody>
             {paginatedRows.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={20}>
+                <TableCell colSpan={SHOW_KRISAH_AND_AI_CALL ? 20 : 18}>
                   <EmptyState
                     title="No leads found"
                     description={
@@ -1466,7 +1494,7 @@ const AllLeads: React.FC = () => {
                 </TableCell>
                 <TableCell sx={{ padding: '8px 12px', whiteSpace: 'nowrap' }}>
                   <Typography variant="caption">
-                    {[leadDateIn(lead), clockTime(lead.formSubmittedAt || lead.createdAt)].filter(Boolean).join(', ')}
+                    {leadDateTimeIn(lead)}
                   </Typography>
                 </TableCell>
                 <TableCell sx={{ padding: '8px 12px', whiteSpace: 'nowrap' }}>
@@ -1494,10 +1522,10 @@ const AllLeads: React.FC = () => {
                   <HeatChip temperature={lead.temperature} />
                 </TableCell>
                 <TableCell
-                  sx={{ padding: '8px 12px', minWidth: canFilterOwners ? 220 : 120 }}
+                  sx={{ padding: '8px 12px', minWidth: canAssignHere ? 220 : 140 }}
                   onClick={(event) => event.stopPropagation()}
                 >
-                  {canFilterOwners ? (
+                  {canAssignHere ? (
                     <Autocomplete
                       size="small"
                       options={owners}
@@ -1545,7 +1573,7 @@ const AllLeads: React.FC = () => {
                     />
                   ) : lead.ownerId ? (
                     <Typography variant="caption" sx={{ fontWeight: 600 }}>
-                      {ownerNameById.get(String(lead.ownerId)) || 'Assigned'}
+                      {lead.ownerName || ownerNameById.get(String(lead.ownerId)) || 'Assigned'}
                     </Typography>
                   ) : (
                     <Chip
@@ -1578,19 +1606,12 @@ const AllLeads: React.FC = () => {
                 <TableCell sx={{ padding: '8px 12px', whiteSpace: 'nowrap' }}>
                   <Chip
                     size="small"
-                    label={
-                      lead.formTrack
-                        ? FORM_TRACK_LABEL[lead.formTrack] || lead.formTrack
-                        : lead.type
-                    }
-                    sx={{
-                      height: 22,
-                      fontSize: 11,
-                      fontWeight: 600,
-                      textTransform: 'capitalize',
-                    }}
+                    label={enquiryForLabel(lead)}
+                    sx={{ height: 22, fontSize: 11, fontWeight: 600 }}
                   />
                 </TableCell>
+                {SHOW_KRISAH_AND_AI_CALL && (
+                <>
                 <TableCell sx={{ padding: '8px 12px' }}>
                   <KrisahStatusChip lead={lead} />
                 </TableCell>
@@ -1645,6 +1666,8 @@ const AllLeads: React.FC = () => {
                     </Typography>
                   )}
                 </TableCell>
+                </>
+                )}
                 <TableCell sx={{ padding: '8px 12px', whiteSpace: 'nowrap' }}>
                   <Typography variant="caption">{leadDateOut(lead)}</Typography>
                 </TableCell>

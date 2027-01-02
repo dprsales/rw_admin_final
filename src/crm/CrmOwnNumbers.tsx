@@ -381,7 +381,7 @@ const CrmOwnNumbers: React.FC = () => {
         <section className="crm-dsh-card" aria-labelledby="dsh-temps">
           <header className="crm-dsh-card__head">
             <div>
-              <h2 id="dsh-temps">Lead temperature</h2>
+              <h2 id="dsh-temps">Lead status</h2>
               <p>How warm all {fmt(total)} leads are</p>
             </div>
           </header>
@@ -428,7 +428,7 @@ const CrmOwnNumbers: React.FC = () => {
                 ))}
               </ul>
               {total - tempTotal > 0 ? (
-                <p className="crm-dsh-card__foot">No temperature set: {fmt(total - tempTotal)}</p>
+                <p className="crm-dsh-card__foot">No status set: {fmt(total - tempTotal)}</p>
               ) : null}
             </>
           )}

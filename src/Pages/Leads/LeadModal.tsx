@@ -34,6 +34,7 @@ import {
   KrisahStatusChip,
   Lead,
   leadSourceLabel,
+  enquiryForLabel,
   LOST_REASON_OPTIONS,
   NEXT_ACTION_OPTIONS,
   SERVICE_LABEL,
@@ -847,7 +848,7 @@ const LeadModal: React.FC<LeadModalProps> = ({
           </Box>
 
           <Stack direction="row" spacing={1} useFlexGap flexWrap="wrap" sx={{ mt: 1.75 }}>
-            <Chip size="small" label={trackLabel || lead.type} sx={{ fontWeight: 600, textTransform: 'capitalize' }} />
+            <Chip size="small" label={enquiryForLabel(lead)} sx={{ fontWeight: 600 }} />
             {hasForm ? <Chip size="small" variant="outlined" label={stageDeskLabel(lead.stage, marketingLead)} /> : null}
             {hasBrief ? null : <Chip size="small" variant="outlined" label={leadSourceLabel(lead)} />}
             {lead.handedToSalesAt ? (
@@ -1074,7 +1075,7 @@ const LeadModal: React.FC<LeadModalProps> = ({
                 {!canAssign && lead.ownerId && (
                   <Grid item xs={12}>
                     <Typography variant="body2" color="text.secondary">
-                      Owner: {lead.ownerName || 'Assigned'}
+                      Assigned to: {lead.ownerName || 'a teammate'}
                     </Typography>
                   </Grid>
                 )}
@@ -1103,10 +1104,10 @@ const LeadModal: React.FC<LeadModalProps> = ({
                 </Grid>
                 <Grid item xs={12} sm={6}>
                   <FormControl fullWidth size="small" disabled={!canWrite}>
-                    <InputLabel id="lead-temp-label">Temperature</InputLabel>
+                    <InputLabel id="lead-temp-label">Status</InputLabel>
                     <Select
                       labelId="lead-temp-label"
-                      label="Temperature"
+                      label="Status"
                       value={temperature}
                       onChange={(e) => {
                         setTemperature(e.target.value);
@@ -1139,7 +1140,7 @@ const LeadModal: React.FC<LeadModalProps> = ({
                 )}
                 <Grid item xs={12}>
                   <ProjectPicker
-                    label="Project"
+                    label="Project name"
                     value={project}
                     onChange={(next) => next && setProject(next)}
                     disabled={!canWrite}
@@ -1706,19 +1707,19 @@ const LeadModal: React.FC<LeadModalProps> = ({
             {lead.company && (
               <>
                 <Divider />
-                <FieldRow label="Company">{lead.company}</FieldRow>
+                <FieldRow label="Company name">{lead.company}</FieldRow>
               </>
             )}
             {lead.projectName && (
               <>
                 <Divider />
-                <FieldRow label="Project">{lead.projectName}</FieldRow>
+                <FieldRow label="Project name">{lead.projectName}</FieldRow>
               </>
             )}
           </Section>
 
           <Section title="Capture">
-            <FieldRow label="Source">
+            <FieldRow label="Lead source">
               {leadSourceLabel(lead)}
               {lead.pageSource ? ` · ${lead.pageSource}` : ''}
             </FieldRow>

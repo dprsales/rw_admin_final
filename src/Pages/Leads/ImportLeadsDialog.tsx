@@ -295,8 +295,8 @@ const ImportLeadsDialog: React.FC<ImportLeadsDialogProps> = ({ open, onClose }) 
                     <TableCell>Line</TableCell>
                     <TableCell>Name</TableCell>
                     <TableCell>Phone</TableCell>
-                    <TableCell>{kind === 'meta' ? 'Campaign' : 'Owner'}</TableCell>
-                    <TableCell>Source</TableCell>
+                    <TableCell>{kind === 'meta' ? 'Campaign name' : 'Owner'}</TableCell>
+                    <TableCell>Lead source</TableCell>
                     <TableCell>Status</TableCell>
                   </TableRow>
                 </TableHead>

@@ -862,7 +862,7 @@ const Temperature: React.FC<{ data?: LeadershipDashboard; base: ListLink }> = ({
     <section className="crm-dsh-card" aria-labelledby="ld-temps">
       <header className="crm-dsh-card__head">
         <div>
-          <h2 id="ld-temps">How warm open leads are</h2>
+          <h2 id="ld-temps">Open leads by status</h2>
           <p>{data ? `${plural(total, 'open lead')} right now` : 'Right now'}</p>
         </div>
       </header>

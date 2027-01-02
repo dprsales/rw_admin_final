@@ -106,6 +106,8 @@ export type GetLeadsParams = {
   /** Office Leads only: include Brand / Social / HH leads (the sales desk never does). */
   includeMarketing?: boolean;
   krisah?: 'completed' | 'invite_sent' | 'not_started' | '';
+  hasEmail?: 'yes' | 'no';
+  hasPhone?: 'yes' | 'no';
   /** yyyy-mm-dd, India day. */
   createdFrom?: string;
   createdTo?: string;
@@ -140,6 +142,8 @@ const leadFilterQuery = (params: GetLeadsParams) => ({
   ...(params.track ? { track: params.track } : {}),
   ...(params.includeMarketing ? { includeMarketing: '1' } : {}),
   ...(params.krisah ? { krisah: params.krisah } : {}),
+  ...(params.hasEmail ? { hasEmail: params.hasEmail } : {}),
+  ...(params.hasPhone ? { hasPhone: params.hasPhone } : {}),
   ...(params.createdFrom ? { createdFrom: params.createdFrom } : {}),
   ...(params.createdTo ? { createdTo: params.createdTo } : {}),
   open: params.open,
